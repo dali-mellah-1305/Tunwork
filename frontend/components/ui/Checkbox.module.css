@@ -1,0 +1,30 @@
+.wrapper {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--color-accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.label {
+  cursor: pointer;
+}
+
+.label a {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.label a:hover {
+  color: var(--color-accent-hover);
+}

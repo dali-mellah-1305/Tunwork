@@ -1,0 +1,191 @@
+/* Design system — jetons extraits de TunWork - Design webapp.html */
+
+:root {
+  /* Surfaces claires */
+  --color-paper: #f5f3ed;
+  --color-ink: #1c1b17;
+  --color-surface: #ffffff;
+  --color-surface-alt: #faf9f4;
+  --color-surface-muted: #f0ede3;
+  --color-surface-sunken: #ece9df;
+
+  /* Bordures */
+  --color-border: #ebe7dc;
+  --color-border-strong: #ddd8c9;
+  --color-border-soft: #e4e0d4;
+
+  /* Texte */
+  --color-text: var(--color-ink);
+  --color-text-muted: #57534a;
+  --color-text-subtle: #8a8578;
+
+  /* Accent (vert) */
+  --color-accent: oklch(0.55 0.17 155);
+  --color-accent-hover: oklch(0.48 0.15 155);
+  --color-accent-strong: oklch(0.45 0.14 155);
+  --color-accent-soft: oklch(0.94 0.03 155);
+  --color-accent-surface: oklch(0.96 0.02 155);
+  --color-accent-border: oklch(0.88 0.05 155);
+  --color-accent-glow: oklch(0.65 0.17 155 / 0.3);
+  --color-accent-on: #ffffff;
+
+  /* Danger */
+  --color-danger: oklch(0.55 0.19 25);
+  --color-danger-surface: oklch(0.97 0.015 25);
+  --color-danger-border: oklch(0.85 0.07 25);
+
+  /* Bande sombre (temoignages, footer) */
+  --color-dark-bg: #1c1b17;
+  --color-dark-surface: #26241f;
+  --color-dark-border: #35322b;
+  --color-dark-text: #e8e4d8;
+  --color-dark-muted: #a9a493;
+
+  /* Typographie */
+  --font-sans: "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+
+  /* Rayons / ombres / rythme */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(28, 27, 23, 0.06);
+  --shadow-md: 0 8px 24px rgba(28, 27, 23, 0.08);
+  --shadow-lg: 0 24px 48px rgba(28, 27, 23, 0.12);
+  --container-max: 1240px;
+  --header-height: 64px;
+}
+
+/* Fonts (fallback systeme si hors-ligne) */
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Newsreader:ital,wght@1,400;1,500&display=swap");
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+::selection {
+  background: oklch(0.88 0.07 155);
+}
+
+.italic-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Utilitaire : pas de scroll horizontal quelle que soit la largeur */
+html,
+body {
+  overflow-x: hidden;
+}
+
+/* Impression / export PDF du CV : n'imprime que #cv-print-root (CvDocument),
+   quel que soit l'endroit de l'arbre ou il se trouve (sidebar/formulaire/
+   barre d'action masques). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  #cv-print-root,
+  #cv-print-root * {
+    visibility: visible;
+  }
+
+  #cv-print-root {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 210mm;
+    min-height: 0;
+    margin: 0;
+    box-shadow: none;
+    background-image: none;
+  }
+
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}

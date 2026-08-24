@@ -1,0 +1,27 @@
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1s ease infinite;
+}
+
+.saving {
+  color: var(--color-text-subtle);
+}
+
+.saved {
+  color: var(--color-accent-strong);
+}
+
+.error {
+  color: var(--color-danger);
+}

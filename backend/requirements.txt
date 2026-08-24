@@ -1,0 +1,39 @@
+# --- API ---
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+python-multipart==0.0.20
+
+# --- Base de donnees ---
+SQLAlchemy==2.0.36
+# Dependance de SQLAlchemy. Version figee car les suivantes ne fournissent plus
+# de wheel pre-compile pour Python 3.9 (compilation C++ sinon necessaire).
+greenlet==3.1.1
+psycopg[binary]==3.2.3
+alembic==1.14.0
+
+# --- Validation / configuration ---
+pydantic==2.10.4
+pydantic-settings==2.7.0
+email-validator==2.2.0
+phonenumbers==9.0.35
+
+# --- Securite ---
+bcrypt==4.2.1
+PyJWT==2.10.1
+
+# --- IA (client compatible OpenAI, utilise contre un endpoint NVIDIA) ---
+openai==2.48.0
+
+# --- Import de CV (extraction de texte PDF / DOCX) ---
+pypdf==6.15.0
+python-docx==1.2.0
+Pillow==11.3.0
+
+# --- OCR (CV scannes / images : PNG, JPG, JPEG) ---
+# Le moteur (EasyOCR) tourne dans le runtime isole ocr-runtime/ (voir
+# ocr-runtime/requirements.txt), appele en HTTP par app/services/ocr_service.py
+# via httpx.
+httpx==0.28.1
+
+# --- Tests ---
+pytest==8.3.4

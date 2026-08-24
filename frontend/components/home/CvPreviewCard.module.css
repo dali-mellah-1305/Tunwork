@@ -1,0 +1,124 @@
+.wrapper {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+
+.card {
+  width: 100%;
+  max-width: 340px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 24px;
+  animation: fadeUp 0.5s ease both;
+}
+
+.avatarRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
+}
+
+.nameLine {
+  height: 12px;
+  width: 60%;
+  border-radius: 4px;
+  background: var(--color-surface-sunken);
+  margin-bottom: 6px;
+}
+
+.roleLine {
+  height: 10px;
+  width: 40%;
+  border-radius: 4px;
+  background: var(--color-surface-muted);
+}
+
+.block {
+  height: 9px;
+  border-radius: 4px;
+  background: var(--color-surface-sunken);
+  margin-bottom: 8px;
+}
+
+.badge {
+  position: absolute;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  animation: badgeFadeUp 0.5s ease both;
+}
+
+.badgeScore {
+  top: -6px;
+  right: -12px;
+  color: var(--color-accent-strong);
+  animation-delay: 0.15s;
+}
+
+.badgeMatch {
+  bottom: 12px;
+  left: -18px;
+  color: var(--color-text);
+  animation-delay: 0.3s;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes badgeFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .badgeMatch {
+    left: 0;
+  }
+
+  .badgeScore {
+    right: 0;
+  }
+}

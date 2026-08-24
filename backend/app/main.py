@@ -1,0 +1,146 @@
+"""Point d'entree de l'API TunWork (FastAPI).
+
+Lancement en developpement :
+    uvicorn app.main:app --reload --port 8000
+"""
+
+import logging
+from contextlib import asynccontextmanager
+from typing import Any, Dict
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.api.routers import ai_router, auth_router, cv_import_router, cv_router, cv_sections_router
+from app.core.config import settings
+from app.services import ocr_service
+
+def _configure_logging() -> None:
+    """Installe un handler dedie sur le logger applicatif "tunwork".
+
+    Sans cela, aucune configuration n'existe : le logger racine reste au niveau
+    WARNING par defaut et tous les `logger.info(...)` de l'application sont
+    silencieusement jetes — ce qui rend l'instrumentation (etapes et durees de
+    l'import de CV, bascules du service IA) invisible au moment ou l'on en a
+    justement besoin pour diagnostiquer.
+
+    Le handler est pose sur "tunwork" et non sur la racine, avec `propagate`
+    desactive, afin que les bibliotheques HTTP/IA ne modifient ni le format ni
+    le niveau des traces applicatives. EasyOCR vit dans un autre processus.
+    """
+    app_logger = logging.getLogger("tunwork")
+    app_logger.setLevel(logging.INFO)
+    app_logger.propagate = False
+    if not app_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter(
+                fmt="%(asctime)s %(levelname)-7s %(name)s | %(message)s",
+                datefmt="%H:%M:%S",
+            )
+        )
+        app_logger.addHandler(handler)
+
+
+_configure_logging()
+logger = logging.getLogger("tunwork")
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """Libere proprement les pools HTTP partages a l'arret."""
+
+    try:
+        yield
+    finally:
+        ocr_service.close_client()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="0.1.0",
+    description="API d'authentification de la WebApp TunWork.",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    lifespan=_lifespan,
+)
+
+# Le frontend Next.js appelle l'API via son proxy (meme origine). CORS reste
+# configure pour les appels directs (outils, tests, environnements separes).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Normalise les erreurs de validation en `{message, errors}`.
+
+    `errors` associe chaque champ a son message, ce qui permet a l'interface
+    de les afficher directement sous le bon input.
+    """
+    field_errors: Dict[str, str] = {}
+    for error in exc.errors():
+        location = [str(part) for part in error.get("loc", []) if part not in ("body", "query", "path")]
+        field = ".".join(location) or "_"
+        message = str(error.get("msg", "Valeur invalide."))
+        # Pydantic prefixe les ValueError personnalisees.
+        for prefix in ("Value error, ", "Assertion failed, "):
+            if message.startswith(prefix):
+                message = message[len(prefix) :]
+        field_errors.setdefault(field, message)
+
+    first_message = next(iter(field_errors.values()), "Les donnees envoyees sont invalides.")
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"message": first_message, "errors": field_errors},
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """Uniformise les erreurs HTTP au format `{message}` attendu par l'interface."""
+    detail: Any = exc.detail
+    content = detail if isinstance(detail, dict) else {"message": str(detail)}
+    return JSONResponse(status_code=exc.status_code, content=content, headers=exc.headers)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Empeche toute fuite de detail technique vers le client."""
+    logger.exception("Erreur non geree sur %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"message": "Une erreur interne est survenue. Merci de reessayer."},
+    )
+
+
+@app.get("/api/health", tags=["health"], summary="Verifier l'etat de l'API")
+def health() -> Dict[str, str]:
+    """Sonde de sante utilisee par le frontend et l'outillage."""
+    return {"status": "ok", "environment": settings.ENVIRONMENT}
+
+
+app.include_router(auth_router, prefix=settings.API_PREFIX)
+app.include_router(cv_router, prefix=settings.API_PREFIX)
+app.include_router(cv_sections_router, prefix=settings.API_PREFIX)
+app.include_router(ai_router, prefix=settings.API_PREFIX)
+app.include_router(cv_import_router, prefix=settings.API_PREFIX)
+
+# Fichiers uploades (photos de profil) : servis sous le meme prefixe /api afin
+# de rester derriere le proxy same-origin de Next.js sans configuration dediee.
+_uploads_dir = Path(settings.UPLOAD_DIR)
+_uploads_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/api/uploads", StaticFiles(directory=str(_uploads_dir)), name="uploads")

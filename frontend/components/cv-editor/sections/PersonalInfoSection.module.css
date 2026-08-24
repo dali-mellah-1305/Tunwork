@@ -1,0 +1,136 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.title {
+  font-size: 20px;
+}
+
+.subtitle {
+  font-size: 15px;
+  margin-top: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.spanTwo {
+  grid-column: span 2;
+}
+
+.otherLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.otherLinkRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.otherLinkLabel {
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.otherLinkUrl {
+  flex: 1;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.otherLinkUrl:hover {
+  color: var(--color-accent-strong);
+}
+
+.removeLink {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-subtle);
+  font-size: 12px;
+  padding: 4px;
+}
+
+.removeLink:hover {
+  color: var(--color-danger);
+}
+
+.addLinkRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.optionalChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.optionalChip {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px dashed var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.optionalChip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-strong);
+}
+
+.optionalField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hideField {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--color-text-subtle);
+  padding: 0;
+}
+
+.hideField:hover {
+  color: var(--color-danger);
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .spanTwo {
+    grid-column: span 1;
+  }
+
+  .addLinkRow {
+    grid-template-columns: 1fr;
+  }
+}

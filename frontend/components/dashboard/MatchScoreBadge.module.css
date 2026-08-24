@@ -1,0 +1,44 @@
+.badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.score {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.excellent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  border-color: var(--color-accent-border);
+}
+
+.very-good {
+  background: var(--color-accent-surface);
+  color: var(--color-accent);
+  border-color: var(--color-accent-border);
+}
+
+.good {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  border-color: var(--color-border-strong);
+}
+
+.low {
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+}

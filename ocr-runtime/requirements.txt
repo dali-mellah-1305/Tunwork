@@ -1,0 +1,28 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Runtime CPU isole du backend FastAPI. Ne jamais installer une roue torch
+# CUDA sur ce poste : la GeForce MX330 locale (2 Gio) n'est pas visee par ce
+# pipeline, qui reste CPU par defaut (voir README).
+#
+# torch==2.7.0 / torchvision==0.22.0 sont la derniere paire encore publiee en
+# roue Windows cp39 (Python 3.9) au moment de l'ecriture ; les versions
+# suivantes de torch exigent Python >= 3.10. Si ce runtime est un jour migre
+# vers un Python plus recent, ces deux pins peuvent etre leves vers les
+# dernieres versions disponibles.
+torch==2.7.0
+torchvision==0.22.0
+
+# Detection (CRAFT) + reconnaissance (CRNN) de texte, CPU ou GPU.
+easyocr==1.7.2
+
+# Rasterisation PDF -> image. Choisi plutot que pdf2image pour ne pas ajouter
+# de dependance binaire externe (poppler) sur ce poste Windows. 1.26.4 est la
+# derniere version encore publiee en roue win_amd64 cp39 ; les versions
+# suivantes exigent Python >= 3.10.
+pymupdf==1.26.4
+
+# Serveur HTTP du runtime : memes versions que le backend, deja validees sur
+# ce poste.
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+PyYAML==6.0.2

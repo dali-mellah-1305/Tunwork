@@ -1,0 +1,8 @@
+.wrapper {
+  min-height: calc(100vh - var(--header-height));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  background: radial-gradient(circle at 50% 0%, var(--color-accent-surface) 0%, var(--color-paper) 55%);
+}

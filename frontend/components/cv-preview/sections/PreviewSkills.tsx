@@ -1,0 +1,52 @@
+import { memo } from "react";
+import type { CvSkill, SkillCategory } from "@/types/cv";
+import shared from "./PreviewShared.module.css";
+
+const CATEGORY_LABELS: Record<SkillCategory, string> = {
+  technique: "Techniques",
+  metier: "Métier",
+  management: "Management",
+  outils: "Outils",
+  soft_skills: "Savoir-être",
+  langage: "Langages",
+  framework: "Frameworks",
+  bibliotheque: "Bibliothèques",
+  base_de_donnees: "Bases de données",
+  cloud: "Cloud",
+  devops: "DevOps",
+  outil: "Outils",
+  methodologie: "Méthodologies",
+  systeme: "Systèmes",
+  fonctionnel: "Fonctionnel",
+  soft_skill: "Savoir-être",
+  autre: "Autres",
+};
+
+export const PreviewSkills = memo(function PreviewSkills({ items }: { items: CvSkill[] }) {
+  const byCategory = new Map<SkillCategory, CvSkill[]>();
+  for (const skill of items) {
+    const list = byCategory.get(skill.category) ?? [];
+    list.push(skill);
+    byCategory.set(skill.category, list);
+  }
+
+  return (
+    <section className={shared.section}>
+      <h2 className={shared.sectionLabel}>Compétences</h2>
+      {Array.from(byCategory.entries()).map(([category, skills]) => (
+        <div key={category} className={shared.entry}>
+          <span className={shared.entrySubtitle}>{CATEGORY_LABELS[category]}</span>
+          <div className={shared.tagRow}>
+            {skills.map((skill) => (
+              <span key={skill.client_id} className={shared.tag}>
+                {skill.name}
+                {skill.level ? ` · ${skill.level}` : ""}
+                {skill.years_experience != null ? ` · ${skill.years_experience} an(s)` : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+});

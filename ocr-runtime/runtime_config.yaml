@@ -1,0 +1,31 @@
+# Configuration du runtime EasyOCR. Remplace l'ancien pipeline_config.yaml
+# (PaddleX), qui configurait un pipeline de layout complet sans equivalent
+# ici : EasyOCR ne fait que detection + reconnaissance de texte ligne par
+# ligne (voir app/services/ocr_layout.py cote backend pour la reconstruction
+# de l'ordre de lecture).
+
+languages:
+  - fr
+  - en
+
+# GPU non retenu sur ce poste (voir requirements.txt) : la GeForce MX330
+# locale n'a pas ete validee pour ce pipeline. A activer uniquement apres
+# verification sur le materiel cible.
+gpu: false
+
+# Nombre maximal de pages traitees par le runtime pour un meme document. Le
+# backend applique deja sa propre limite (OCR_MAX_PAGES) avant meme d'appeler
+# ce service ; cette valeur est une seconde ligne de defense independante.
+max_pages: 5
+
+# Parametres de reader.readtext() (voir la documentation EasyOCR). Les
+# valeurs ci-dessous sont les valeurs par defaut de la bibliotheque, rendues
+# explicites pour pouvoir etre ajustees sans modifier le code.
+decoder: greedy
+text_threshold: 0.7
+low_text: 0.4
+link_threshold: 0.4
+canvas_size: 2560
+mag_ratio: 1.0
+contrast_ths: 0.1
+adjust_contrast: 0.5

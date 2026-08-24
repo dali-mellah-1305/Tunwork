@@ -1,0 +1,31 @@
+{
+  "generated": true,
+  "contains_personal_data": false,
+  "fixtures": {
+    "fr_une_colonne_texte.pdf": [
+      "CAMILLE EXEMPLE",
+      "Python",
+      "2022-05"
+    ],
+    "en_deux_colonnes_texte.pdf": [
+      "ALEX EXAMPLE",
+      "EXPERIENCE",
+      "SKILLS"
+    ],
+    "fr_scan_basse_resolution.pdf": [
+      "CV SYNTHETIQUE FR",
+      "Analyste",
+      "SQL"
+    ],
+    "en_scan_multipage.pdf": [
+      "PAGE 1",
+      "PAGE 2",
+      "Monitoring Lab"
+    ],
+    "fr_photo_inclinee.jpg": [
+      "PHOTO CV SYNTHETIQUE",
+      "Product Designer",
+      "Figma"
+    ]
+  }
+}

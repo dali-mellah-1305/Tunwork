@@ -1,0 +1,33 @@
+.page {
+  width: 210mm;
+  /* Pas de min-height fixe a 297mm : un CV encore peu rempli (juste les
+     coordonnees, par exemple) ne doit pas reserver une page A4 entiere
+     vide a l'ecran. La hauteur reelle d'impression n'est pas affectee :
+     @media print (styles/globals.css) force deja min-height: 0 sur
+     #cv-print-root, l'impression suit la pagination navigateur native
+     quel que soit ce reglage ecran. */
+  padding: 20mm 18mm;
+  background: #ffffff;
+  color: #1c1b17;
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-sans);
+  font-size: calc(13px * var(--cv-font-size-scale, 1));
+  line-height: 1.45;
+  box-sizing: border-box;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(297mm - 1px),
+    var(--color-border-strong) calc(297mm - 1px),
+    var(--color-border-strong) 297mm
+  );
+}
+
+.page :global(section) {
+  margin-bottom: var(--cv-density-gap, 18px);
+}
+
+.page :global(h2) {
+  color: var(--cv-primary-color, var(--color-accent-strong));
+  border-bottom-color: var(--cv-primary-color, var(--color-accent-border));
+}

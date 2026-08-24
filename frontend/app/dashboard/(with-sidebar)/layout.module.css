@@ -1,0 +1,34 @@
+.shell {
+  display: flex;
+  align-items: flex-start;
+}
+
+.sidebarWrap {
+  flex-shrink: 0;
+  width: 240px;
+  padding: 32px 16px;
+  border-right: 1px solid var(--color-border);
+  min-height: calc(100vh - var(--header-height));
+  position: sticky;
+  top: var(--header-height);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebarWrap {
+    width: 100%;
+    position: static;
+    min-height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+    padding: 16px 20px;
+  }
+}

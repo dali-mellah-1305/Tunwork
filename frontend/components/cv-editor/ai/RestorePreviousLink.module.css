@@ -1,0 +1,15 @@
+.link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+  padding: 0;
+  margin-top: 4px;
+}
+
+.link:hover {
+  color: var(--color-accent-strong);
+}

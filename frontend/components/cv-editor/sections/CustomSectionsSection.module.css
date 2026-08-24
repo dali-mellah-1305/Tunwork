@@ -1,0 +1,43 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+.description {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  max-width: 480px;
+}
+
+.addRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.kindSelect {
+  width: auto;
+  min-width: 200px;
+  height: 40px;
+}
+
+@media (max-width: 640px) {
+  .addRow {
+    width: 100%;
+  }
+
+  .kindSelect {
+    flex: 1;
+    min-width: 0;
+  }
+}

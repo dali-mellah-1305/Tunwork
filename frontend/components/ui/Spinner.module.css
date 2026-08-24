@@ -1,0 +1,15 @@
+.spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  animation: localSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes localSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
