@@ -8,7 +8,7 @@ import re
 import unicodedata
 from typing import List, Set
 
-from app.models.cv import Cv
+from app.models_mongo.cv import Cv
 
 FRENCH_STOPWORDS: Set[str] = {
     "le", "la", "les", "un", "une", "des", "de", "du", "et", "ou", "a", "au", "aux",

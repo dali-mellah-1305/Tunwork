@@ -4,14 +4,15 @@ Les routes restent fines : toute la logique (unicite de l'email, hachage,
 verification des identifiants) est centralisee ici.
 """
 
+from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
 
 from app.core.security import hash_password, verify_password
-from app.models.user import User
+from app.models_mongo.counters import next_id
+from app.models_mongo.user import User
 from app.schemas.user import UserCreate
 
 
@@ -31,45 +32,53 @@ class InactiveUserError(AuthError):
     """Le compte existe mais a ete desactive."""
 
 
-def get_user_by_email(db: Session, email: str) -> Optional[User]:
+class UserNotFoundError(AuthError):
+    """Aucun compte n'est associe a cette adresse email."""
+
+
+def get_user_by_email(db: Database, email: str) -> Optional[User]:
     """Recherche un utilisateur par email (insensible a la casse)."""
     normalized = email.strip().lower()
-    return db.execute(select(User).where(User.email == normalized)).scalar_one_or_none()
+    document = db.users.find_one({"email": normalized})
+    return User.from_document(document) if document else None
 
 
-def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
+def get_user_by_id(db: Database, user_id: int) -> Optional[User]:
     """Recherche un utilisateur par identifiant."""
-    return db.get(User, user_id)
+    document = db.users.find_one({"_id": user_id})
+    return User.from_document(document) if document else None
 
 
-def create_user(db: Session, payload: UserCreate) -> User:
+def create_user(db: Database, payload: UserCreate) -> User:
     """Cree un compte utilisateur.
 
     Leve `EmailAlreadyRegisteredError` si l'email est deja utilise.
     """
-    if get_user_by_email(db, payload.email) is not None:
+    normalized_email = payload.email.strip().lower()
+    if get_user_by_email(db, normalized_email) is not None:
         raise EmailAlreadyRegisteredError(payload.email)
 
-    user = User(
-        full_name=payload.full_name,
-        email=payload.email,
-        password_hash=hash_password(payload.password),
-        is_active=True,
-    )
-    db.add(user)
+    now = datetime.now(timezone.utc)
+    document = {
+        "_id": next_id(db, "users"),
+        "full_name": payload.full_name,
+        "email": normalized_email,
+        "password_hash": hash_password(payload.password),
+        "is_active": True,
+        "created_at": now,
+        "updated_at": now,
+    }
     try:
-        db.commit()
-    except IntegrityError as exc:
+        db.users.insert_one(document)
+    except DuplicateKeyError as exc:
         # Filet de securite : deux inscriptions simultanees avec le meme email.
-        # La contrainte UNIQUE en base reste la source de verite.
-        db.rollback()
+        # L'index unique sur `email` reste la source de verite.
         raise EmailAlreadyRegisteredError(payload.email) from exc
 
-    db.refresh(user)
-    return user
+    return User.from_document(document)
 
 
-def authenticate_user(db: Session, email: str, password: str) -> User:
+def authenticate_user(db: Database, email: str, password: str) -> User:
     """Verifie les identifiants et retourne l'utilisateur correspondant.
 
     Leve `InvalidCredentialsError` si l'email est inconnu ou le mot de passe
@@ -90,4 +99,25 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
     if not user.is_active:
         raise InactiveUserError(email)
 
+    return user
+
+
+def reset_password(db: Database, email: str, new_password: str) -> User:
+    """Reinitialise directement le mot de passe d'un utilisateur.
+
+    Leve `UserNotFoundError` si l'email est inconnu. Pas de verification par
+    token/email : voir `ForgotPasswordRequest` pour le contexte.
+    """
+    user = get_user_by_email(db, email)
+    if user is None:
+        raise UserNotFoundError(email)
+
+    now = datetime.now(timezone.utc)
+    new_hash = hash_password(new_password)
+    db.users.update_one(
+        {"_id": user.id},
+        {"$set": {"password_hash": new_hash, "updated_at": now}},
+    )
+    user.password_hash = new_hash
+    user.updated_at = now
     return user

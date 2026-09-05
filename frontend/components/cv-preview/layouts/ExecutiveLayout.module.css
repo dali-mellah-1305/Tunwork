@@ -1,0 +1,70 @@
+.root {
+  display: block;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) 1fr;
+  gap: calc(24px * var(--cv-fit-space, 1));
+  align-items: start;
+}
+
+.columns.noSidebar {
+  grid-template-columns: 1fr;
+}
+
+.main {
+  min-width: 0;
+}
+
+.sidebar {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  padding: calc(14px * var(--cv-fit-space, 1));
+  /* Les fonds appliques ici doivent survivre a l'impression (Playwright
+     capture deja avec print_background=True, cette regle couvre en plus
+     l'impression directe depuis un navigateur). */
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* "Colonne laterale colorée" : teinte douce derivee de la couleur du modele
+   plutot qu'un aplat sature - les composants Preview* reutilises tels quels
+   (tags, libelles) restent lisibles sans aucune surcharge de leurs propres
+   couleurs (voir plan4.md D5/D7). */
+.sidebarMode .sidebar {
+  background: color-mix(in srgb, var(--cv-primary-color, var(--color-accent)) 10%, white);
+  border-left: 4px solid var(--cv-primary-color, var(--color-accent));
+}
+
+/* "Exécutif Premium" utilise la meme structure sidebar avec un preset plus
+   soutenu (voir cv_template_catalog.py) : la difference visuelle vient de la
+   palette/typo choisies, pas d'une regle CSS distincte ici. */
+
+.twoColumnMode .sidebar {
+  border-left: 1px solid var(--color-border-strong);
+  padding-left: calc(20px * var(--cv-fit-space, 1));
+}
+
+/* Frise chronologique (show_timeline) : decore les entrees d'experience
+   sans toucher a PreviewExperiences.tsx (reutilise tel quel - D7). */
+.timeline :global(article) {
+  position: relative;
+  padding-left: calc(16px * var(--cv-fit-space, 1));
+  border-left: 2px solid var(--cv-accent-color, var(--color-accent-border));
+}
+
+.timeline :global(article)::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: calc(4px * var(--cv-fit-space, 1));
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cv-primary-color, var(--color-accent-strong));
+}
+
+.timeline :global(article):last-child {
+  border-left-color: transparent;
+}

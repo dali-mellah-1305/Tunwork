@@ -4,12 +4,7 @@ uvicorn[standard]==0.32.1
 python-multipart==0.0.20
 
 # --- Base de donnees ---
-SQLAlchemy==2.0.36
-# Dependance de SQLAlchemy. Version figee car les suivantes ne fournissent plus
-# de wheel pre-compile pour Python 3.9 (compilation C++ sinon necessaire).
-greenlet==3.1.1
-psycopg[binary]==3.2.3
-alembic==1.14.0
+pymongo==4.17.0
 
 # --- Validation / configuration ---
 pydantic==2.10.4
@@ -21,7 +16,7 @@ phonenumbers==9.0.35
 bcrypt==4.2.1
 PyJWT==2.10.1
 
-# --- IA (client compatible OpenAI, utilise contre un endpoint NVIDIA) ---
+# --- IA (client compatible OpenAI, utilise contre Baseten, NVIDIA et Gemini) ---
 openai==2.48.0
 
 # --- Import de CV (extraction de texte PDF / DOCX) ---
@@ -29,11 +24,24 @@ pypdf==6.15.0
 python-docx==1.2.0
 Pillow==11.3.0
 
+# --- Export de CV (PDF/PNG/JPEG via navigateur headless, DOCX via python-docx
+# ci-dessus) - voir services/cv_export_service.py. Apres installation,
+# executer une fois : python -m playwright install chromium
+playwright==1.60.0
+
 # --- OCR (CV scannes / images : PNG, JPG, JPEG) ---
 # Le moteur (EasyOCR) tourne dans le runtime isole ocr-runtime/ (voir
 # ocr-runtime/requirements.txt), appele en HTTP par app/services/ocr_service.py
 # via httpx.
 httpx==0.28.1
 
+# --- Scraping d'offres d'emploi (voir app/services/scraping/) ---
+# selectolax : parsing HTML/CSS rapide (liaison C), pour le listing et les
+# pages detail. nh3 : liaison Rust du sanitizer Ammonia, pour assainir le HTML
+# externe (description d'offre) avant stockage/affichage - voir sanitize.py.
+selectolax==0.4.11
+nh3==0.3.7
+
 # --- Tests ---
 pytest==8.3.4
+mongomock==4.3.0

@@ -1,0 +1,9 @@
+.root {
+  display: block;
+}
+
+/* Aucun element graphique complexe : pas de colonnes, pas de fond colore. */
+.root :global(h2) {
+  color: var(--cv-primary-color, var(--color-ink));
+  border-bottom-color: var(--cv-primary-color, var(--color-border-strong));
+}

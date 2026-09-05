@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPersonalStepErrors, hasPersonalStepErrors } from "./cvStepValidation";
-import { DEFAULT_DESIGN_SETTINGS, type Cv } from "@/types/cv";
+import { DEFAULT_DESIGN_SETTINGS, DEFAULT_TEMPLATE_ID, type Cv } from "@/types/cv";
 
 function makeCv(overrides: Partial<Cv> = {}): Cv {
   return {
@@ -11,6 +11,7 @@ function makeCv(overrides: Partial<Cv> = {}): Cv {
     other_links: [],
     visible_optional_fields: [],
     design_settings: DEFAULT_DESIGN_SETTINGS,
+    template_id: DEFAULT_TEMPLATE_ID,
     sections_order: [],
     hidden_sections: [],
     experiences: [],

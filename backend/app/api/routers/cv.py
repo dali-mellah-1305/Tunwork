@@ -2,22 +2,23 @@
 
 from typing import List
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from pymongo.database import Database
 
 from app.api.deps import get_current_user
 from app.core.config import settings
-from app.database.session import get_db
-from app.models.user import User
+from app.database import get_db
+from app.models_mongo.user import User
 from app.schemas.ats import AtsAnalysisRequest, AtsAnalysisResponse
 from app.schemas.cv import CvCreate, CvListItem, CvRead, CvUpdate, PhotoUploadResponse
 from app.schemas.job import RecommendedJob
-from app.services import ats_service, cv_photo_service, cv_service, job_matching
+from app.services import ats_service, cv_export_service, cv_photo_service, cv_service, job_matching
+from app.services.cv_export_service import CvExportFormat
 
 router = APIRouter(prefix="/cv", tags=["cv"])
 
 
-def _get_owned_cv(db: Session, cv_id: int, current_user: User):
+def _get_owned_cv(db: Database, cv_id: int, current_user: User):
     try:
         return cv_service.get_cv_or_404(db, cv_id, current_user.id)
     except cv_service.CvNotFoundError:
@@ -26,7 +27,7 @@ def _get_owned_cv(db: Session, cv_id: int, current_user: User):
 
 @router.get("", response_model=List[CvListItem], summary="Lister mes CV")
 def list_my_cvs(
-    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> List[CvListItem]:
     cvs = cv_service.list_cvs(db, current_user.id)
     return [cv_service.to_list_item(cv) for cv in cvs]
@@ -34,7 +35,7 @@ def list_my_cvs(
 
 @router.post("", response_model=CvRead, status_code=status.HTTP_201_CREATED, summary="Creer un CV")
 def create_my_cv(
-    payload: CvCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    payload: CvCreate, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> CvRead:
     cv = cv_service.create_cv(db, current_user.id, payload)
     return cv_service.to_read_model(cv)
@@ -42,7 +43,7 @@ def create_my_cv(
 
 @router.get("/{cv_id}", response_model=CvRead, summary="Recuperer un CV")
 def read_my_cv(
-    cv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    cv_id: int, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> CvRead:
     cv = _get_owned_cv(db, cv_id, current_user)
     return cv_service.to_read_model(cv)
@@ -52,7 +53,7 @@ def read_my_cv(
 def update_my_cv(
     cv_id: int,
     payload: CvUpdate,
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CvRead:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -62,7 +63,7 @@ def update_my_cv(
 
 @router.delete("/{cv_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Supprimer un CV")
 def delete_my_cv(
-    cv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    cv_id: int, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> None:
     cv = _get_owned_cv(db, cv_id, current_user)
     cv_service.delete_cv(db, cv)
@@ -72,7 +73,7 @@ def delete_my_cv(
 async def upload_my_cv_photo(
     cv_id: int,
     file: UploadFile = File(...),
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PhotoUploadResponse:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -92,20 +93,17 @@ async def upload_my_cv_photo(
         )
 
     cv_photo_service.delete_photo(cv.photo_url)
-    cv.photo_url = photo_url
-    db.commit()
+    cv_service.set_photo_url(db, cv, photo_url)
     return PhotoUploadResponse(photo_url=photo_url)
 
 
 @router.delete("/{cv_id}/photo", response_model=CvRead, summary="Supprimer la photo de profil")
 def delete_my_cv_photo(
-    cv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    cv_id: int, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> CvRead:
     cv = _get_owned_cv(db, cv_id, current_user)
     cv_photo_service.delete_photo(cv.photo_url)
-    cv.photo_url = None
-    db.commit()
-    db.refresh(cv)
+    cv = cv_service.set_photo_url(db, cv, None)
     return cv_service.to_read_model(cv)
 
 
@@ -113,7 +111,7 @@ def delete_my_cv_photo(
 def analyze_my_cv_ats(
     cv_id: int,
     payload: AtsAnalysisRequest,
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> AtsAnalysisResponse:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -127,7 +125,7 @@ def analyze_my_cv_ats(
     summary="Offres d'emploi recommandees pour ce CV",
 )
 def recommended_jobs_for_my_cv(
-    cv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    cv_id: int, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> List[RecommendedJob]:
     cv = _get_owned_cv(db, cv_id, current_user)
     try:
@@ -140,6 +138,28 @@ def recommended_jobs_for_my_cv(
     return [RecommendedJob(**job) for job in jobs]
 
 
+@router.get("/{cv_id}/export", summary="Exporter le CV (PDF, DOCX, PNG ou JPEG)")
+async def export_my_cv(
+    cv_id: int,
+    format: CvExportFormat,
+    db: Database = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    cv = _get_owned_cv(db, cv_id, current_user)
+    try:
+        content, media_type, filename = await cv_export_service.export_cv(cv, current_user.id, format)
+    except cv_export_service.CvExportUnavailableError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="L'export du CV est momentanément indisponible.",
+        )
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": 'attachment; filename="{0}"'.format(filename)},
+    )
+
+
 @router.post(
     "/{cv_id}/duplicate",
     response_model=CvRead,
@@ -147,7 +167,7 @@ def recommended_jobs_for_my_cv(
     summary="Dupliquer un CV",
 )
 def duplicate_my_cv(
-    cv_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    cv_id: int, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> CvRead:
     cv = _get_owned_cv(db, cv_id, current_user)
     clone = cv_service.duplicate_cv(db, cv)

@@ -6,11 +6,11 @@ explicite du candidat cote frontend.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.api.deps import get_current_user
-from app.database.session import get_db
-from app.models.user import User
+from app.database import get_db
+from app.models_mongo.user import User
 from app.schemas.ai import (
     AiExperienceImproveRequest,
     AiGenerateRequest,
@@ -27,7 +27,7 @@ from app.services.ai import service as ai_service
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 
-def _get_owned_cv(db: Session, cv_id: int, current_user: User):
+def _get_owned_cv(db: Database, cv_id: int, current_user: User):
     try:
         return cv_service.get_cv_or_404(db, cv_id, current_user.id)
     except cv_service.CvNotFoundError:
@@ -48,7 +48,7 @@ def get_status(current_user: User = Depends(get_current_user)) -> AiStatus:
 
 @router.post("/summary", response_model=AiSuggestionResponse, summary="Générer/améliorer le résumé professionnel")
 def generate_summary(
-    payload: AiSummaryRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    payload: AiSummaryRequest, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> AiSuggestionResponse:
     cv = _get_owned_cv(db, payload.cv_id, current_user)
     profile_text = ai_service.build_profile_text(cv, cv.target_job_title, cv.target_sector, cv.target_job_description)
@@ -85,7 +85,7 @@ def improve_experience(
 
 @router.post("/generate", response_model=AiGenerateResponse, summary="Assistant IA guidé")
 def generate(
-    payload: AiGenerateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    payload: AiGenerateRequest, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> AiGenerateResponse:
     cv = _get_owned_cv(db, payload.cv_id, current_user)
     try:

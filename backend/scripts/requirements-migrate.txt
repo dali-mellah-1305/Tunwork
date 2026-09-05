@@ -1,0 +1,7 @@
+# Dependance additionnelle pour executer migrate_postgres_to_mongodb.py une
+# fois. Volontairement absente de backend/requirements.txt : le reste de
+# l'application n'a plus aucune dependance PostgreSQL.
+#
+#   venv/Scripts/pip.exe install -r scripts/requirements-migrate.txt
+#
+psycopg[binary]==3.2.3

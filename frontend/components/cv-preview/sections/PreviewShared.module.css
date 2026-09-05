@@ -1,21 +1,21 @@
 .section {
-  margin-bottom: 18px;
+  margin-bottom: calc(18px * var(--cv-fit-space, 1));
   break-inside: avoid;
 }
 
 .sectionLabel {
-  font-size: 12px;
+  font-size: calc(12px * var(--cv-fit-font, 1));
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-accent-strong);
-  margin-bottom: 8px;
-  padding-bottom: 4px;
+  margin-bottom: calc(8px * var(--cv-fit-space, 1));
+  padding-bottom: calc(4px * var(--cv-fit-space, 1));
   border-bottom: 1.5px solid var(--color-accent-border);
 }
 
 .entry {
-  margin-bottom: 12px;
+  margin-bottom: calc(12px * var(--cv-fit-space, 1));
   break-inside: avoid;
 }
 
@@ -27,63 +27,63 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: calc(12px * var(--cv-fit-space, 1));
   flex-wrap: wrap;
 }
 
 .entryTitle {
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--cv-fit-font, 1));
   color: var(--color-ink);
 }
 
 .entrySubtitle {
-  font-size: 13px;
+  font-size: calc(13px * var(--cv-fit-font, 1));
   color: var(--color-text-muted);
 }
 
 .entryMeta {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--cv-fit-font, 1));
   color: var(--color-text-subtle);
   white-space: nowrap;
 }
 
 .entryDescription {
-  margin-top: 4px;
-  font-size: 12.5px;
-  line-height: 1.5;
+  margin-top: calc(4px * var(--cv-fit-space, 1));
+  font-size: calc(12.5px * var(--cv-fit-font, 1));
+  line-height: calc(1.5 * var(--cv-fit-space, 1));
   color: var(--color-text-muted);
   white-space: pre-line;
 }
 
 .linkLine,
 .extraLine {
-  margin-top: 4px;
+  margin-top: calc(4px * var(--cv-fit-space, 1));
   color: var(--color-text-subtle);
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: calc(11px * var(--cv-fit-font, 1));
+  line-height: calc(1.4 * var(--cv-fit-space, 1));
   overflow-wrap: anywhere;
 }
 
 .bulletList {
-  margin: 4px 0 0;
+  margin: calc(4px * var(--cv-fit-space, 1)) 0 0;
   padding-left: 16px;
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: calc(12.5px * var(--cv-fit-font, 1));
+  line-height: calc(1.5 * var(--cv-fit-space, 1));
   color: var(--color-text-muted);
 }
 
 .tagRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 6px;
+  gap: calc(5px * var(--cv-fit-space, 1));
+  margin-top: calc(6px * var(--cv-fit-space, 1));
 }
 
 .tag {
-  font-size: 11px;
+  font-size: calc(11px * var(--cv-fit-font, 1));
   font-weight: 600;
-  padding: 2px 8px;
+  padding: calc(2px * var(--cv-fit-space, 1)) calc(8px * var(--cv-fit-space, 1));
   border-radius: var(--radius-pill);
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);

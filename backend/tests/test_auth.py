@@ -1,7 +1,6 @@
 """Tests d'integration des routes d'authentification."""
 
 from app.core.config import settings
-from app.models.user import User
 
 
 def test_health(client):
@@ -27,9 +26,9 @@ def test_register_creates_user(client, valid_payload, db_session):
     assert "password" not in body
     assert "password_hash" not in body
 
-    user = db_session.query(User).filter_by(email="camille@example.com").one()
-    assert user.password_hash != valid_payload["password"]
-    assert user.password_hash.startswith("$2b$")
+    user = db_session.users.find_one({"email": "camille@example.com"})
+    assert user["password_hash"] != valid_payload["password"]
+    assert user["password_hash"].startswith("$2b$")
 
 
 def test_register_normalizes_email_and_name(client, valid_payload):
@@ -169,9 +168,7 @@ def test_login_unknown_user_returns_401_with_same_message(client):
 
 def test_login_inactive_user_returns_403(client, valid_payload, db_session):
     client.post("/api/auth/register", json=valid_payload)
-    user = db_session.query(User).filter_by(email=valid_payload["email"]).one()
-    user.is_active = False
-    db_session.commit()
+    db_session.users.update_one({"email": valid_payload["email"]}, {"$set": {"is_active": False}})
 
     response = client.post(
         "/api/auth/login",
@@ -179,6 +176,82 @@ def test_login_inactive_user_returns_403(client, valid_payload, db_session):
     )
 
     assert response.status_code == 403
+
+
+# --------------------------------------------------------------------------
+# Mot de passe oublie
+# --------------------------------------------------------------------------
+
+
+def test_forgot_password_resets_and_allows_relogin(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={
+            "email": valid_payload["email"],
+            "new_password": "NouveauMdp123",
+            "new_password_confirm": "NouveauMdp123",
+        },
+    )
+    assert response.status_code == 200
+
+    old_password_login = client.post(
+        "/api/auth/login",
+        json={"email": valid_payload["email"], "password": valid_payload["password"]},
+    )
+    assert old_password_login.status_code == 401
+
+    new_password_login = client.post(
+        "/api/auth/login",
+        json={"email": valid_payload["email"], "password": "NouveauMdp123"},
+    )
+    assert new_password_login.status_code == 200
+
+
+def test_forgot_password_unknown_email_returns_404(client):
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={
+            "email": "inconnu@example.com",
+            "new_password": "NouveauMdp123",
+            "new_password_confirm": "NouveauMdp123",
+        },
+    )
+
+    assert response.status_code == 404
+
+
+def test_forgot_password_mismatch_returns_422(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={
+            "email": valid_payload["email"],
+            "new_password": "NouveauMdp123",
+            "new_password_confirm": "AutreMdp123",
+        },
+    )
+
+    assert response.status_code == 422
+    assert "correspondent pas" in response.json()["message"]
+
+
+def test_forgot_password_weak_password_returns_422(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={
+            "email": valid_payload["email"],
+            "new_password": "court",
+            "new_password_confirm": "court",
+        },
+    )
+
+    assert response.status_code == 422
+    assert "new_password" in response.json()["errors"]
 
 
 # --------------------------------------------------------------------------
@@ -226,6 +299,80 @@ def test_me_rejects_invalid_token(client):
     response = client.get("/api/auth/me")
 
     assert response.status_code == 401
+
+
+def test_update_me_requires_authentication(client):
+    response = client.patch("/api/auth/me", json={"full_name": "Nouveau Nom"})
+
+    assert response.status_code == 401
+
+
+def test_update_me_changes_full_name_and_email(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+    client.post(
+        "/api/auth/login",
+        json={"email": valid_payload["email"], "password": valid_payload["password"]},
+    )
+
+    response = client.patch(
+        "/api/auth/me", json={"full_name": "Camille Dupont", "email": "camille.dupont@example.com"}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["full_name"] == "Camille Dupont"
+    assert body["email"] == "camille.dupont@example.com"
+    # La session reste valide avec le nouvel email : pas besoin de se reconnecter.
+    assert client.get("/api/auth/me").json()["email"] == "camille.dupont@example.com"
+
+
+def test_update_me_rejects_email_already_used_by_another_account(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+    other_payload = dict(valid_payload, email="autre@example.com", full_name="Autre Personne")
+    client.post("/api/auth/register", json=other_payload)
+    client.post(
+        "/api/auth/login",
+        json={"email": valid_payload["email"], "password": valid_payload["password"]},
+    )
+
+    response = client.patch("/api/auth/me", json={"email": "autre@example.com"})
+
+    assert response.status_code == 409
+
+
+def test_update_me_changes_password_with_correct_current_password(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+    client.post(
+        "/api/auth/login",
+        json={"email": valid_payload["email"], "password": valid_payload["password"]},
+    )
+
+    response = client.patch(
+        "/api/auth/me",
+        json={"current_password": valid_payload["password"], "new_password": "NouveauMdp123"},
+    )
+    assert response.status_code == 200
+
+    client.post("/api/auth/logout")
+    relogin = client.post(
+        "/api/auth/login", json={"email": valid_payload["email"], "password": "NouveauMdp123"}
+    )
+    assert relogin.status_code == 200
+
+
+def test_update_me_rejects_password_change_with_wrong_current_password(client, valid_payload):
+    client.post("/api/auth/register", json=valid_payload)
+    client.post(
+        "/api/auth/login",
+        json={"email": valid_payload["email"], "password": valid_payload["password"]},
+    )
+
+    response = client.patch(
+        "/api/auth/me",
+        json={"current_password": "mauvais-mot-de-passe", "new_password": "NouveauMdp123"},
+    )
+
+    assert response.status_code == 422
 
 
 def test_logout_clears_session(client, valid_payload):

@@ -1,0 +1,26 @@
+.root {
+  display: block;
+}
+
+.root :global(h2) {
+  color: var(--cv-primary-color, var(--color-accent-strong));
+  border-bottom-color: var(--cv-primary-color, var(--color-accent-border));
+}
+
+/* Bandeau d'en-tete teinte (modele "Europass Moderne") : teinte douce plutot
+   qu'un aplat sature, pour que PreviewHeader (reutilise tel quel, couleurs de
+   texte fixes) reste lisible sans aucune surcharge de ses propres styles. */
+.band {
+  margin: 0 0 calc(8px * var(--cv-fit-space, 1));
+  padding: calc(10px * var(--cv-fit-space, 1));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--cv-primary-color, var(--color-accent)) 12%, white);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.band :global(header) {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}

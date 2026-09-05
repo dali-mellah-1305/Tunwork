@@ -3,7 +3,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { ToastProvider } from "@/context/ToastContext";
 import { CvEditorProvider } from "@/context/CvEditorContext";
 import { cvService } from "@/services/cv";
-import { DEFAULT_DESIGN_SETTINGS, type Cv } from "@/types/cv";
+import { cvVersionService } from "@/services/cvVersions";
+import { DEFAULT_DESIGN_SETTINGS, DEFAULT_TEMPLATE_ID, type Cv } from "@/types/cv";
 import { CvEditorShell } from "./CvEditorShell";
 
 const push = vi.fn();
@@ -29,6 +30,22 @@ vi.mock("@/services/cv", () => ({
   },
 }));
 
+// L'editeur relit l'etat Annuler/Retablir au montage : hors sujet pour ces
+// tests de navigation, et sans mock la requete partirait vraiment.
+vi.mock("@/services/cvVersions", () => ({
+  cvVersionService: {
+    history: vi.fn(),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    applyProposals: vi.fn(),
+    validateProposals: vi.fn(),
+    snapshot: vi.fn(),
+    restore: vi.fn(),
+    setPinned: vi.fn(),
+    diff: vi.fn(),
+  },
+}));
+
 // AiAssistantModal/SummarySection appellent le service IA au montage : hors
 // sujet pour ces tests de navigation, on le neutralise pour eviter des
 // requetes non pertinentes et des actes async parasites.
@@ -36,6 +53,15 @@ vi.mock("@/services/ai", () => ({
   aiService: {
     generateSummary: vi.fn(),
     generateExperienceDescription: vi.fn(),
+  },
+}));
+
+// TemplateStep (etape "Modèle de CV") charge le catalogue au montage : hors
+// sujet pour ces tests de navigation entre etapes.
+vi.mock("@/services/cvTemplates", () => ({
+  cvTemplatesService: {
+    list: vi.fn().mockResolvedValue([]),
+    recommendation: vi.fn().mockResolvedValue(null),
   },
 }));
 
@@ -48,6 +74,7 @@ function makeCv(overrides: Partial<Cv> = {}): Cv {
     other_links: [],
     visible_optional_fields: [],
     design_settings: DEFAULT_DESIGN_SETTINGS,
+    template_id: DEFAULT_TEMPLATE_ID,
     sections_order: [],
     hidden_sections: [],
     experiences: [],
@@ -77,6 +104,12 @@ function renderShell(cv: Cv) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(cvVersionService.history).mockResolvedValue({
+    versions: [],
+    current_version_id: null,
+    can_undo: false,
+    can_redo: false,
+  });
   vi.mocked(cvService.update).mockResolvedValue(makeCv());
   vi.mocked(cvService.replaceExperiences).mockResolvedValue([]);
   vi.mocked(cvService.replaceEducation).mockResolvedValue([]);
@@ -166,10 +199,13 @@ describe("CvEditorShell - stepper", () => {
 });
 
 describe("CvEditorShell - dernier pas de saisie et aperçu final", () => {
-  it("affiche 'Voir mon CV' sur la derniere etape de saisie (Autres sections)", async () => {
+  // "Modèle de CV" est desormais la derniere etape de saisie, juste avant
+  // "Aperçu final" (voir plan4.md §6) : "Autres sections" precede maintenant
+  // "Modèle de CV" et affiche donc "Suivant →", pas "Voir mon CV →".
+  it("affiche 'Voir mon CV' sur la derniere etape de saisie (Modèle de CV)", async () => {
     renderShell(makeCv());
     const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Autres sections"));
+    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
 
     await screen.findByRole("button", { name: "Voir mon CV →" });
     expect(screen.queryByRole("button", { name: "Suivant →" })).not.toBeInTheDocument();
@@ -179,31 +215,31 @@ describe("CvEditorShell - dernier pas de saisie et aperçu final", () => {
     const cv = makeCv({ first_name: "Camille", last_name: "Moreau", email: "camille@example.com" });
     renderShell(cv);
     const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Autres sections"));
+    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Voir mon CV →" }));
 
     await screen.findByRole("heading", { name: "Aperçu final" });
     expect(screen.getByRole("button", { name: "Finaliser mon CV" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Télécharger en PDF" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Télécharger" })).toBeInTheDocument();
   });
 
   it("« Modifier mes informations » depuis l'apercu revient a la derniere etape de saisie", async () => {
     renderShell(makeCv());
     const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Autres sections"));
+    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
     fireEvent.click(await screen.findByRole("button", { name: "Voir mon CV →" }));
     await screen.findByRole("heading", { name: "Aperçu final" });
 
     fireEvent.click(screen.getByRole("button", { name: "Modifier mes informations" }));
 
-    await screen.findByRole("heading", { name: "Autres sections" });
+    await screen.findByRole("heading", { name: "Modèle de CV" });
   });
 
   it("« Finaliser mon CV » enregistre le statut completed et retourne au tableau de bord", async () => {
     renderShell(makeCv());
     const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Autres sections"));
+    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
     fireEvent.click(await screen.findByRole("button", { name: "Voir mon CV →" }));
     await screen.findByRole("heading", { name: "Aperçu final" });
 

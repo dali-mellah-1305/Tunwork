@@ -1,4 +1,4 @@
-import { AI_TIMEOUT_MS, CV_IMPORT_TIMEOUT_MS, apiClient } from "@/services/apiClient";
+import { AI_TIMEOUT_MS, CV_EXPORT_TIMEOUT_MS, CV_IMPORT_TIMEOUT_MS, apiClient } from "@/services/apiClient";
 import { newClientId, toWritePayload, withClientIds } from "@/utils/cvClientId";
 import type {
   Cv,
@@ -6,6 +6,7 @@ import type {
   CvCustomSection,
   CvEducation,
   CvExperience,
+  CvExportFormat,
   CvLanguage,
   CvListItem,
   CvProject,
@@ -71,6 +72,11 @@ async function create(name?: string): Promise<Cv> {
   return hydrateCv(raw);
 }
 
+async function exportCv(cvId: number, format: CvExportFormat): Promise<{ blob: Blob; filename: string }> {
+  const { blob, filename } = await apiClient.getBlob(`/cv/${cvId}/export?format=${format}`, CV_EXPORT_TIMEOUT_MS);
+  return { blob, filename: filename ?? `cv.${format}` };
+}
+
 async function duplicate(cvId: number): Promise<Cv> {
   const raw = await apiClient.post<Cv>(`/cv/${cvId}/duplicate`);
   return hydrateCv(raw);
@@ -86,22 +92,26 @@ async function replaceExperiences(
   items: CvExperience[],
   init?: RequestInit
 ): Promise<CvExperience[]> {
-  const raw = await apiClient.put<CvExperience[]>(`/cv/${cvId}/experiences`, toWritePayload(items), init);
+  const complete = items.filter((item) => item.job_title.trim() && item.company.trim());
+  const raw = await apiClient.put<CvExperience[]>(`/cv/${cvId}/experiences`, toWritePayload(complete), init);
   return withClientIds(raw);
 }
 
 async function replaceEducation(cvId: number, items: CvEducation[], init?: RequestInit): Promise<CvEducation[]> {
-  const raw = await apiClient.put<CvEducation[]>(`/cv/${cvId}/education`, toWritePayload(items), init);
+  const complete = items.filter((item) => item.degree.trim() && item.institution.trim());
+  const raw = await apiClient.put<CvEducation[]>(`/cv/${cvId}/education`, toWritePayload(complete), init);
   return withClientIds(raw);
 }
 
 async function replaceSkills(cvId: number, items: CvSkill[], init?: RequestInit): Promise<CvSkill[]> {
-  const raw = await apiClient.put<CvSkill[]>(`/cv/${cvId}/skills`, toWritePayload(items), init);
+  const complete = items.filter((item) => item.name.trim());
+  const raw = await apiClient.put<CvSkill[]>(`/cv/${cvId}/skills`, toWritePayload(complete), init);
   return withClientIds(raw);
 }
 
 async function replaceLanguages(cvId: number, items: CvLanguage[], init?: RequestInit): Promise<CvLanguage[]> {
-  const raw = await apiClient.put<CvLanguage[]>(`/cv/${cvId}/languages`, toWritePayload(items), init);
+  const complete = items.filter((item) => item.name.trim());
+  const raw = await apiClient.put<CvLanguage[]>(`/cv/${cvId}/languages`, toWritePayload(complete), init);
   return withClientIds(raw);
 }
 
@@ -110,12 +120,14 @@ async function replaceCertifications(
   items: CvCertification[],
   init?: RequestInit
 ): Promise<CvCertification[]> {
-  const raw = await apiClient.put<CvCertification[]>(`/cv/${cvId}/certifications`, toWritePayload(items), init);
+  const complete = items.filter((item) => item.name.trim());
+  const raw = await apiClient.put<CvCertification[]>(`/cv/${cvId}/certifications`, toWritePayload(complete), init);
   return withClientIds(raw);
 }
 
 async function replaceProjects(cvId: number, items: CvProject[], init?: RequestInit): Promise<CvProject[]> {
-  const raw = await apiClient.put<CvProject[]>(`/cv/${cvId}/projects`, toWritePayload(items), init);
+  const complete = items.filter((item) => item.name.trim());
+  const raw = await apiClient.put<CvProject[]>(`/cv/${cvId}/projects`, toWritePayload(complete), init);
   return withClientIds(raw);
 }
 
@@ -145,6 +157,7 @@ export const cvService = {
   update,
   remove: (cvId: number) => apiClient.delete<void>(`/cv/${cvId}`),
   duplicate,
+  exportCv,
   uploadPhoto,
   deletePhoto,
   importCv,

@@ -8,8 +8,8 @@ que de bloquer completement l'import.
 
 Choix DOCX / OCR :
 - `.docx`                    -> extraction native (python-docx), jamais d'OCR.
-- `.pdf`                     -> pipeline EasyOCR complet (reconstruction de mise en page incluse).
-- `.png` / `.jpg` / `.jpeg`  -> pipeline EasyOCR complet.
+- `.pdf`                     -> pipeline OCR complet (reconstruction de mise en page incluse).
+- `.png` / `.jpg` / `.jpeg`  -> pipeline OCR complet.
 
 Pour un PDF textuel, pypdf sert uniquement a valider le document, compter ses
 pages et fournir un secours si le service OCR est indisponible. Le chemin

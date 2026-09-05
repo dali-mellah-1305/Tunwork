@@ -7,6 +7,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.models_mongo.cv import DEFAULT_TEMPLATE_ID
 from app.schemas.common import HEX_COLOR_RE, validate_optional_url
 from app.schemas.cv_custom_section import CvCustomSectionRead
 from app.schemas.cv_sections import (
@@ -24,6 +25,9 @@ MAX_OTHER_LINKS = 10
 
 CvStatus = Literal["draft", "completed"]
 ExperienceLevel = Literal["etudiant", "junior", "confirme", "senior", "manager"]
+# Pays de candidature : pilote les regles d'audit dependantes du contexte
+# (photo, age, situation familiale, format de date) - voir cv_audit_service.
+CountryProfile = Literal["FR", "DE", "TN", "UK", "US", "CA", "INT"]
 CvSectionKey = Literal[
     "summary", "experiences", "education", "skills", "languages", "certifications", "projects", "custom"
 ]
@@ -56,19 +60,75 @@ class OtherLink(BaseModel):
 
 
 class DesignSettings(BaseModel):
-    """Parametres de mise en forme (variante IA + reglages manuels)."""
+    """Parametres de mise en forme (choix de modele + variante IA + reglages manuels).
+
+    Le CV choisit un modele dans la bibliotheque de gabarits (`Cv.template_id`,
+    voir `services/cv_template_catalog.py`), qui applique un PRESET de ces
+    reglages ; ceux-ci restent ensuite ajustables un a un via le panneau
+    Design, sans jamais etre verrouilles par le modele choisi. Le modele pose
+    donc une base coherente, ces champs demeurent les leviers de mise en forme
+    fins - le panneau Design du frontend et l'axe "design" du service IA
+    n'ecrivent rien d'autre.
+
+    Tous les champs ajoutes sont optionnels et valent `None` par defaut, afin
+    que les CV crees avant leur introduction restent valides et rendus
+    exactement comme avant.
+    """
 
     visual_style: str = Field(default="default", max_length=40)
+
+    # Couleurs : `primary_color` existe de longue date (titres, filets),
+    # `accent_color` et `text_color` completent la palette choisie.
+    palette_key: Optional[str] = Field(None, max_length=40)
     primary_color: Optional[str] = None
+    accent_color: Optional[str] = None
+    text_color: Optional[str] = None
+
+    # Typographie : `font` reste la police du corps (compatibilite),
+    # `heading_font` celle des titres.
+    font_pair_key: Optional[str] = Field(None, max_length=40)
     font: Optional[str] = Field(None, max_length=40)
+    heading_font: Optional[str] = Field(None, max_length=40)
+
+    # Densite : `font_size`/`density` (existants, discrets) coexistent avec les
+    # reglages fins du panneau Design.
     font_size: Optional[Literal["sm", "md", "lg"]] = None
     density: Optional[Literal["compact", "comfortable", "spacious"]] = None
+    body_size_pt: Optional[float] = Field(None, ge=9, le=12)
+    line_height: Optional[Literal["compact", "balanced", "airy"]] = None
+    margins: Optional[Literal["narrow", "normal", "wide"]] = None
+    section_gap_px: Optional[int] = Field(None, ge=4, le=20)
+    target_length: Optional[Literal["one_page", "two_pages", "auto"]] = None
+
+    # Mise en page. `columns` est conserve (utilise par l'existant) et reste
+    # coherent avec `layout` : voir `_sync_columns`.
+    layout: Optional[Literal["single", "two_column", "sidebar", "header_band"]] = None
     columns: int = Field(default=1, ge=1, le=2)
 
+    # Elements visuels (interrupteurs du panneau Design).
+    show_photo: Optional[bool] = None
+    show_contact_icons: Optional[bool] = None
+    show_skill_bars: Optional[bool] = None
+    show_section_dividers: Optional[bool] = None
+    show_timeline: Optional[bool] = None
+    show_page_numbers: Optional[bool] = None
+    show_watermark: Optional[bool] = None
+
     @model_validator(mode="after")
-    def _validate_color(self) -> "DesignSettings":
-        if self.primary_color is not None and not HEX_COLOR_RE.match(self.primary_color):
-            raise ValueError("La couleur doit etre au format hexadecimal (#rrggbb).")
+    def _validate_colors(self) -> "DesignSettings":
+        for field in ("primary_color", "accent_color", "text_color"):
+            value = getattr(self, field)
+            if value is not None and not HEX_COLOR_RE.match(value):
+                raise ValueError("Les couleurs doivent etre au format hexadecimal (#rrggbb).")
+        return self
+
+    @model_validator(mode="after")
+    def _sync_columns(self) -> "DesignSettings":
+        # `columns` precede `layout` dans le modele : les garder alignes evite
+        # qu'un ancien lecteur de `columns` et le nouveau rendu ne se
+        # contredisent sur la meme mise en page.
+        if self.layout is not None:
+            self.columns = 2 if self.layout in ("two_column", "sidebar") else 1
         return self
 
 
@@ -89,6 +149,7 @@ class CvUpdate(BaseModel):
     name: Optional[str] = Field(None, max_length=CV_NAME_MAX_LENGTH)
     status: Optional[CvStatus] = None
     language: Optional[str] = Field(None, max_length=10)
+    country_profile: Optional[CountryProfile] = None
 
     first_name: Optional[str] = Field(None, max_length=80)
     last_name: Optional[str] = Field(None, max_length=80)
@@ -123,6 +184,7 @@ class CvUpdate(BaseModel):
     design_settings: Optional[DesignSettings] = None
     sections_order: Optional[List[CvSectionKey]] = None
     hidden_sections: Optional[List[CvSectionKey]] = None
+    template_id: Optional[str] = Field(None, max_length=60)
 
     @model_validator(mode="after")
     def _validate_urls(self) -> "CvUpdate":
@@ -142,6 +204,7 @@ class CvRead(BaseModel):
     name: str
     status: CvStatus
     language: str
+    country_profile: CountryProfile = "FR"
 
     first_name: Optional[str] = None
     last_name: Optional[str] = None
@@ -177,6 +240,7 @@ class CvRead(BaseModel):
     design_settings: DesignSettings = Field(default_factory=DesignSettings)
     sections_order: List[str] = Field(default_factory=lambda: list(DEFAULT_SECTIONS_ORDER))
     hidden_sections: List[str] = Field(default_factory=list)
+    template_id: str = DEFAULT_TEMPLATE_ID
 
     experiences: List[CvExperienceRead] = Field(default_factory=list)
     education_entries: List[CvEducationRead] = Field(default_factory=list)

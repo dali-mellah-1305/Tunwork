@@ -4,23 +4,15 @@ Les routes restent fines : toute la logique est centralisee ici, comme pour
 `auth_service`.
 """
 
+import copy
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import inspect as sa_inspect
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from pymongo import ReturnDocument
+from pymongo.database import Database
 
-from app.models.cv import Cv
-from app.models.cv_custom_section import CvCustomSection, CvCustomSectionEntry
-from app.models.cv_section_items import (
-    CvCertification,
-    CvEducation,
-    CvExperience,
-    CvLanguage,
-    CvProject,
-    CvSkill,
-)
+from app.models_mongo.counters import next_id
+from app.models_mongo.cv import DEFAULT_TEMPLATE_ID, Cv
 from app.schemas.cv import DEFAULT_SECTIONS_ORDER, CvCreate, CvListItem, CvRead, CvUpdate, DesignSettings
 
 COMPLETENESS_WEIGHTS = {
@@ -33,15 +25,6 @@ COMPLETENESS_WEIGHTS = {
     "languages": 10,
 }
 
-_REPEATABLE_RELATIONSHIPS = (
-    "experiences",
-    "education_entries",
-    "skills",
-    "languages",
-    "certifications",
-    "projects",
-)
-
 
 class CvError(Exception):
     """Erreur metier liee aux CV."""
@@ -51,158 +34,115 @@ class CvNotFoundError(CvError):
     """Le CV demande n'existe pas ou n'appartient pas a l'utilisateur."""
 
 
-def _eager_load_options():
-    return (
-        selectinload(Cv.experiences),
-        selectinload(Cv.education_entries),
-        selectinload(Cv.skills),
-        selectinload(Cv.languages),
-        selectinload(Cv.certifications),
-        selectinload(Cv.projects),
-        selectinload(Cv.custom_sections).selectinload(CvCustomSection.entries),
-    )
-
-
-def list_cvs(db: Session, user_id: int) -> List[Cv]:
+def list_cvs(db: Database, user_id: int) -> List[Cv]:
     """Liste les CV d'un utilisateur, du plus recemment modifie au plus ancien."""
-    stmt = (
-        select(Cv)
-        .where(Cv.user_id == user_id)
-        .order_by(Cv.updated_at.desc())
-        .options(*_eager_load_options())
-    )
-    return list(db.execute(stmt).unique().scalars().all())
+    cursor = db.cvs.find({"user_id": user_id}).sort("updated_at", -1)
+    return [Cv.from_document(document) for document in cursor]
 
 
-def get_cv_owned(db: Session, cv_id: int, user_id: int) -> Cv:
-    """Recupere un CV appartenant a l'utilisateur, sans charger ses sections.
-
-    Reserve aux operations qui n'ont besoin que de verifier la propriete
-    (ex : remplacement en masse d'une section) : charger les sections ici
-    les ferait entrer dans la map d'identite de la session juste avant
-    qu'elles soient supprimees puis recreees, ce qui declenche des
-    avertissements SQLAlchemy inutiles en cas de reutilisation d'id (SQLite).
+def get_cv_owned(db: Database, cv_id: int, user_id: int) -> Cv:
+    """Recupere un CV appartenant a l'utilisateur.
 
     Leve `CvNotFoundError` si le CV n'existe pas OU appartient a un autre
     utilisateur : on ne distingue jamais les deux cas cote client, afin de ne
     pas reveler l'existence de CV d'autrui (meme convention que l'auth).
     """
-    stmt = select(Cv).where(Cv.id == cv_id, Cv.user_id == user_id)
-    cv = db.execute(stmt).scalar_one_or_none()
-    if cv is None:
+    document = db.cvs.find_one({"_id": cv_id, "user_id": user_id})
+    if document is None:
         raise CvNotFoundError(cv_id)
-    return cv
+    return Cv.from_document(document)
 
 
-def get_cv_or_404(db: Session, cv_id: int, user_id: int) -> Cv:
-    """Recupere un CV appartenant a l'utilisateur, avec ses sections chargees.
+def get_cv_or_404(db: Database, cv_id: int, user_id: int) -> Cv:
+    """Recupere un CV appartenant a l'utilisateur, sections incluses.
 
-    Leve `CvNotFoundError` si le CV n'existe pas OU appartient a un autre
-    utilisateur : on ne distingue jamais les deux cas cote client, afin de ne
-    pas reveler l'existence de CV d'autrui (meme convention que l'auth).
+    Un document Mongo revient toujours complet en un seul aller-retour (pas
+    d'equivalent au chargement paresseux SQLAlchemy) : cette fonction est
+    equivalente a `get_cv_owned`, conservee sous ce nom pour ne pas changer
+    la signature utilisee par les routes existantes.
     """
-    stmt = select(Cv).where(Cv.id == cv_id, Cv.user_id == user_id).options(*_eager_load_options())
-    cv = db.execute(stmt).unique().scalar_one_or_none()
-    if cv is None:
-        raise CvNotFoundError(cv_id)
-    return cv
+    return get_cv_owned(db, cv_id, user_id)
 
 
-def create_cv(db: Session, user_id: int, payload: CvCreate) -> Cv:
+def create_cv(db: Database, user_id: int, payload: CvCreate) -> Cv:
     """Cree un CV vierge pour l'utilisateur."""
-    cv = Cv(
-        user_id=user_id,
-        name=payload.name,
-        language=payload.language,
-        other_links=[],
-        visible_optional_fields=[],
-        design_settings=DesignSettings().model_dump(),
-        sections_order=list(DEFAULT_SECTIONS_ORDER),
-        hidden_sections=[],
-    )
-    db.add(cv)
-    db.commit()
-    db.refresh(cv)
-    return cv
+    now = datetime.now(timezone.utc)
+    document = {
+        "_id": next_id(db, "cvs"),
+        "user_id": user_id,
+        "name": payload.name,
+        "status": "draft",
+        "language": payload.language,
+        "country_profile": "FR",
+        "other_links": [],
+        "visible_optional_fields": [],
+        "design_settings": DesignSettings().model_dump(),
+        "sections_order": list(DEFAULT_SECTIONS_ORDER),
+        "hidden_sections": [],
+        "template_id": DEFAULT_TEMPLATE_ID,
+        "experiences": [],
+        "education_entries": [],
+        "skills": [],
+        "languages": [],
+        "certifications": [],
+        "projects": [],
+        "custom_sections": [],
+        "created_at": now,
+        "updated_at": now,
+    }
+    db.cvs.insert_one(document)
+    return Cv.from_document(document)
 
 
-def update_cv(db: Session, cv: Cv, payload: CvUpdate) -> Cv:
+def update_cv(db: Database, cv: Cv, payload: CvUpdate) -> Cv:
     """Applique une mise a jour partielle des champs plats du CV."""
-    updates = payload.model_dump(exclude_unset=True)
-    for field, value in updates.items():
-        setattr(cv, field, value)
-    db.commit()
-    db.refresh(cv)
-    return cv
+    # `mode="json"` : serialise `birth_date` (type `date`) en ISO, seul format
+    # que BSON accepte pour un champ date - voir cv_section_service.py.
+    updates = payload.model_dump(mode="json", exclude_unset=True)
+    updates["updated_at"] = datetime.now(timezone.utc)
+    document = db.cvs.find_one_and_update(
+        {"_id": cv.id},
+        {"$set": updates},
+        return_document=ReturnDocument.AFTER,
+    )
+    return Cv.from_document(document)
 
 
-def touch(db: Session, cv: Cv) -> None:
-    """Marque le CV comme modifie (par ex. apres remplacement d'une section enfant).
-
-    Les sections repetables sont dans des tables distinctes : les modifier ne
-    met pas a jour `cvs.updated_at` automatiquement, alors que la liste du
-    tableau de bord trie et affiche justement cette date.
-    """
-    cv.updated_at = datetime.now(timezone.utc)
-    db.add(cv)
-    db.commit()
+def touch(db: Database, cv: Cv) -> None:
+    """Marque le CV comme modifie (par ex. apres remplacement d'une section enfant)."""
+    db.cvs.update_one({"_id": cv.id}, {"$set": {"updated_at": datetime.now(timezone.utc)}})
 
 
-def delete_cv(db: Session, cv: Cv) -> None:
-    db.delete(cv)
-    db.commit()
+def set_photo_url(db: Database, cv: Cv, photo_url: Optional[str]) -> Cv:
+    """Met a jour la photo de profil (et `updated_at`, comme le declenchait l'`onupdate` SQL)."""
+    document = db.cvs.find_one_and_update(
+        {"_id": cv.id},
+        {"$set": {"photo_url": photo_url, "updated_at": datetime.now(timezone.utc)}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return Cv.from_document(document)
 
 
-def _clone_row(source, model_cls, *, exclude):
-    mapper = sa_inspect(source).mapper
-    data = {
-        column.key: getattr(source, column.key)
-        for column in mapper.column_attrs
-        if column.key not in exclude
-    }
-    return model_cls(**data)
+def delete_cv(db: Database, cv: Cv) -> None:
+    db.cvs.delete_one({"_id": cv.id})
+    db.cv_versions.delete_many({"cv_id": cv.id})
 
 
-_CHILD_ROW_EXCLUDE = {"id", "cv_id", "created_at", "updated_at"}
-
-
-def duplicate_cv(db: Session, cv: Cv, new_name: Optional[str] = None) -> Cv:
+def duplicate_cv(db: Database, cv: Cv, new_name: Optional[str] = None) -> Cv:
     """Duplique un CV et l'integralite de ses sections (copie profonde)."""
-    clone = _clone_row(cv, Cv, exclude={"id", "user_id", "created_at", "updated_at"})
-    clone.user_id = cv.user_id
-    clone.name = new_name or "{0} (copie)".format(cv.name)
-    db.add(clone)
-    db.flush()
+    source = db.cvs.find_one({"_id": cv.id})
+    if source is None:
+        raise CvNotFoundError(cv.id)
 
-    model_by_relationship = {
-        "experiences": CvExperience,
-        "education_entries": CvEducation,
-        "skills": CvSkill,
-        "languages": CvLanguage,
-        "certifications": CvCertification,
-        "projects": CvProject,
-    }
-    for relationship_name, model_cls in model_by_relationship.items():
-        for item in getattr(cv, relationship_name):
-            child = _clone_row(item, model_cls, exclude=_CHILD_ROW_EXCLUDE)
-            child.cv_id = clone.id
-            db.add(child)
+    clone = copy.deepcopy(source)
+    now = datetime.now(timezone.utc)
+    clone["_id"] = next_id(db, "cvs")
+    clone["name"] = new_name or "{0} (copie)".format(source["name"])
+    clone["created_at"] = now
+    clone["updated_at"] = now
 
-    for section in cv.custom_sections:
-        section_clone = _clone_row(section, CvCustomSection, exclude=_CHILD_ROW_EXCLUDE)
-        section_clone.cv_id = clone.id
-        db.add(section_clone)
-        db.flush()
-        for entry in section.entries:
-            entry_clone = _clone_row(
-                entry, CvCustomSectionEntry, exclude={"id", "custom_section_id", "created_at", "updated_at"}
-            )
-            entry_clone.custom_section_id = section_clone.id
-            db.add(entry_clone)
-
-    db.commit()
-    db.refresh(clone)
-    return clone
+    db.cvs.insert_one(clone)
+    return Cv.from_document(clone)
 
 
 def compute_completeness(cv: Cv) -> int:

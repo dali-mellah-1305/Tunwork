@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { cvService } from "@/services/cv";
+import { cvVersionService } from "@/services/cvVersions";
+import { cvImproveService, type StyleUpdate } from "@/services/cvImprove";
 import { useDebouncedAutosave, type SaveStatus } from "@/hooks/useDebouncedAutosave";
 import { ApiError } from "@/types";
 import type {
@@ -15,6 +17,7 @@ import type {
   CvSkill,
   CvUpdatePayload,
 } from "@/types/cv";
+import type { Proposal, ProposalApplyResult, VersionSource } from "@/types/cvVersion";
 
 function pickCoreUpdatePayload(cv: Cv): CvUpdatePayload {
   return {
@@ -83,7 +86,7 @@ function useSectionChannel<K extends keyof Cv>(
     [autosave, field, setCv]
   );
 
-  return { status: autosave.status, update };
+  return { status: autosave.status, update, flush: autosave.flush };
 }
 
 export interface CvEditorContextValue {
@@ -92,6 +95,37 @@ export interface CvEditorContextValue {
   loadError: string | null;
   saveStatus: SaveStatus;
   reload: () => Promise<void>;
+  /**
+   * Force la sauvegarde immediate de tout ce qui est en attente (tous les
+   * canaux), sans attendre le debounce. Ne fait aucune requete pour un canal
+   * deja a jour. Retourne `true` uniquement si tout est effectivement
+   * persiste - a utiliser avant toute navigation qui doit garantir que rien
+   * n'est perdu (bouton "Suivant" du wizard, finalisation).
+   */
+  flushPending: () => Promise<boolean>;
+  /** Vrai s'il existe une version anterieure vers laquelle revenir. */
+  canUndo: boolean;
+  /** Vrai si une modification vient d'etre annulee et peut etre retablie. */
+  canRedo: boolean;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  /**
+   * Applique les propositions retenues en une seule version, puis resynchronise
+   * l'etat local depuis le serveur. Chemin d'ecriture unique des actions
+   * d'amelioration : le validateur anti-invention tourne cote serveur.
+   */
+  applyProposals: (
+    proposals: Proposal[],
+    proposalIds: string[],
+    source: VersionSource,
+    label?: string
+  ) => Promise<ProposalApplyResult>;
+  /**
+   * Applique des reglages de mise en forme (bouton Design). Ecriture directe
+   * et versionnee : un reglage de forme est immediatement visible et sans
+   * risque factuel, le soumettre a une revue avant/apres n'apporterait rien.
+   */
+  applyStyle: (update: StyleUpdate) => Promise<void>;
   updateCore: (patch: CvUpdatePayload) => void;
   setPhotoUrl: (photoUrl: string | null) => void;
   updateExperiences: (items: CvExperience[]) => void;
@@ -109,6 +143,8 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
   const [cv, setCv] = useState<Cv | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -123,9 +159,24 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
     }
   }, [cvId]);
 
+  // L'etat des commandes Annuler/Retablir vit cote serveur (chaine de
+  // versions) : on le relit plutot que de le deduire localement, sinon deux
+  // onglets ouverts sur le meme CV afficheraient des commandes incoherentes.
+  const refreshHistoryFlags = useCallback(async () => {
+    try {
+      const history = await cvVersionService.history(cvId);
+      setCanUndo(history.can_undo);
+      setCanRedo(history.can_redo);
+    } catch {
+      // L'historique est un confort : son indisponibilite ne doit jamais
+      // empecher d'editer le CV.
+    }
+  }, [cvId]);
+
   useEffect(() => {
     load();
-  }, [load]);
+    refreshHistoryFlags();
+  }, [load, refreshHistoryFlags]);
 
   const coreAutosave = useDebouncedAutosave<CvUpdatePayload>((patch, options) =>
     cvService.update(cvId, patch, options?.keepalive ? { keepalive: true } : undefined)
@@ -173,6 +224,69 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
         ? "saved"
         : "idle";
 
+  const flushPending = useCallback(async () => {
+    const results = await Promise.all([
+      coreAutosave.flush(),
+      experiences.flush(),
+      education.flush(),
+      skills.flush(),
+      languages.flush(),
+      certifications.flush(),
+      projects.flush(),
+      customSections.flush(),
+    ]);
+    return results.every(Boolean);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coreAutosave, experiences, education, skills, languages, certifications, projects, customSections]);
+
+  const undo = useCallback(async () => {
+    // Vider la file d'autosave AVANT de remonter dans l'historique : une
+    // ecriture encore en attente atterrirait apres l'annulation et
+    // reappliquerait silencieusement ce que le candidat vient d'annuler.
+    await flushPending();
+    const restored = await cvVersionService.undo(cvId);
+    setCv(restored);
+    await refreshHistoryFlags();
+  }, [cvId, flushPending, refreshHistoryFlags]);
+
+  const redo = useCallback(async () => {
+    await flushPending();
+    const restored = await cvVersionService.redo(cvId);
+    setCv(restored);
+    await refreshHistoryFlags();
+  }, [cvId, flushPending, refreshHistoryFlags]);
+
+  const applyProposals = useCallback(
+    async (
+      proposals: Proposal[],
+      proposalIds: string[],
+      source: VersionSource,
+      label?: string
+    ): Promise<ProposalApplyResult> => {
+      await flushPending();
+      const result = await cvVersionService.applyProposals(cvId, proposals, proposalIds, source, label);
+      if (result.applied.length > 0) {
+        // Le serveur a ecrit : on relit plutot que de rejouer les changements
+        // localement, pour ne pas maintenir deux implementations de
+        // l'application des propositions.
+        setCv(await cvService.get(cvId));
+      }
+      setCanUndo(result.can_undo);
+      setCanRedo(result.can_redo);
+      return result;
+    },
+    [cvId, flushPending]
+  );
+
+  const applyStyle = useCallback(
+    async (update: StyleUpdate) => {
+      const updated = await cvImproveService.updateStyle(cvId, update);
+      setCv(updated);
+      await refreshHistoryFlags();
+    },
+    [cvId, refreshHistoryFlags]
+  );
+
   const value: CvEditorContextValue = useMemo(
     () => ({
       cv,
@@ -180,6 +294,13 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
       loadError,
       saveStatus,
       reload: load,
+      flushPending,
+      canUndo,
+      canRedo,
+      undo,
+      redo,
+      applyProposals,
+      applyStyle,
       updateCore,
       setPhotoUrl,
       updateExperiences: experiences.update,
@@ -191,7 +312,7 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
       updateCustomSections: customSections.update,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cv, isLoading, loadError, saveStatus]
+    [cv, isLoading, loadError, saveStatus, canUndo, canRedo]
   );
 
   return <CvEditorContext.Provider value={value}>{children}</CvEditorContext.Provider>;

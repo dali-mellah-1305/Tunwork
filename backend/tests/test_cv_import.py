@@ -181,6 +181,7 @@ def ai_rate_limited_then_recovers(monkeypatch):
             self.chat = _FakeChat()
 
     fake_client = _FakeClient()
+    monkeypatch.setattr(ai_service, "get_baseten_client", lambda: fake_client)
     monkeypatch.setattr(ai_service, "get_client", lambda: fake_client)
     return fake_client
 
@@ -295,8 +296,8 @@ def test_import_survives_rate_limit_via_fallback_model(client, valid_payload, ai
     assert body["ai_structured"] is True
     assert body["personal_info"]["first_name"] == "Camille"
     assert ai_rate_limited_then_recovers.chat.completions.calls_by_model == [
+        settings.BASETEN_MODEL,
         settings.AI_MODEL,
-        settings.AI_FALLBACK_MODEL,
     ]
     assert any("secours" in warning.lower() for warning in body["warnings"])
 

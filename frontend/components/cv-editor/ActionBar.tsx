@@ -4,9 +4,16 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import { SaveStatusIndicator } from "./SaveStatusIndicator";
+import { UndoRedoControls } from "./shared/UndoRedoControls";
 import styles from "./ActionBar.module.css";
 
-export function ActionBar({ onOpenAiAssistant }: { onOpenAiAssistant: () => void }) {
+interface ActionBarProps {
+  onOpenImprovementHub: () => void;
+  /** L'amelioration IA n'a de sens qu'une fois le CV complet : reservee a l'etape "Apercu final". */
+  showImprovementAction: boolean;
+}
+
+export function ActionBar({ onOpenImprovementHub, showImprovementAction }: ActionBarProps) {
   const { cv, saveStatus } = useCvEditor();
 
   return (
@@ -15,12 +22,15 @@ export function ActionBar({ onOpenAiAssistant }: { onOpenAiAssistant: () => void
         ← Mes CV
       </Link>
       <span className={styles.name}>{cv?.name}</span>
+      <UndoRedoControls />
       <div className={styles.status}>
         <SaveStatusIndicator status={saveStatus} />
       </div>
-      <Button type="button" variant="secondary" small onClick={onOpenAiAssistant}>
-        <span aria-hidden="true">✨</span> Générer avec l&rsquo;IA
-      </Button>
+      {showImprovementAction ? (
+        <Button type="button" small onClick={onOpenImprovementHub}>
+          <span aria-hidden="true">🤖</span> Améliorer avec l&rsquo;IA
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -17,6 +17,17 @@ const DEFAULT_DELAY_MS = 900;
  * retenue et sauvegardee des que la precedente se termine, jamais en
  * parallele (cf. decision d'architecture sur les endpoints de remplacement
  * en masse).
+ *
+ * `flush()` est aussi appele explicitement (bouton "Suivant" du wizard, cf.
+ * `CvEditorContext.flushPending`) et doit donc refleter fidelement l'etat
+ * reel de la persistance :
+ * - s'il y a deja une ecriture en vol, on l'attend au lieu d'ignorer l'appel
+ *   (sinon un flush declenche pile pendant le debounce naturel repondrait
+ *   "sauvegarde" avant que la requete n'ait reellement abouti) ;
+ * - en cas d'echec, la valeur est remise en file (au lieu d'etre perdue)
+ *   pour qu'un nouvel appel a `flush` - un nouveau clic sur "Suivant" par
+ *   exemple - la renvoie reellement, sans jamais la renvoyer seule en boucle
+ *   serree.
  */
 export function useDebouncedAutosave<T>(
   save: (value: T, options?: SaveOptions) => Promise<unknown>,
@@ -25,32 +36,42 @@ export function useDebouncedAutosave<T>(
   const [status, setStatus] = useState<SaveStatus>("idle");
   const timerRef = useRef<number | null>(null);
   const pendingRef = useRef<T | null>(null);
-  const savingRef = useRef(false);
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  const flush = useCallback(async (options?: SaveOptions) => {
+  const flush = useCallback(async (options?: SaveOptions): Promise<boolean> => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    if (pendingRef.current === null || savingRef.current) return;
+    if (inFlightRef.current) {
+      await inFlightRef.current;
+    }
 
-    const value = pendingRef.current;
-    pendingRef.current = null;
-    savingRef.current = true;
-    setStatus("saving");
-    try {
-      await saveRef.current(value, options);
-      setStatus("saved");
-    } catch {
-      setStatus("error");
-    } finally {
-      savingRef.current = false;
-      if (pendingRef.current !== null) {
-        flush(options);
+    let ok = true;
+    while (pendingRef.current !== null) {
+      const value = pendingRef.current;
+      pendingRef.current = null;
+      setStatus("saving");
+      const attempt = saveRef.current(value, options).then(
+        () => true,
+        () => false
+      );
+      inFlightRef.current = attempt;
+      ok = await attempt;
+      inFlightRef.current = null;
+      if (ok) {
+        setStatus("saved");
+      } else {
+        setStatus("error");
+        if (pendingRef.current === null) {
+          pendingRef.current = value;
+        }
+        break;
       }
     }
+    return ok;
   }, []);
 
   const schedule = useCallback(
@@ -73,7 +94,7 @@ export function useDebouncedAutosave<T>(
       }
       // La page se demonte (navigation) : on tente une derniere ecriture
       // "best effort" avec keepalive pour ne pas perdre la derniere saisie.
-      if (pendingRef.current !== null && !savingRef.current) {
+      if (pendingRef.current !== null) {
         flush({ keepalive: true });
       }
     };

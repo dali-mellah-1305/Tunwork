@@ -15,9 +15,10 @@ export interface WizardStep {
 
 /**
  * Parcours guide (Precedent/Suivant). Sous-ensemble ordonne de
- * `EDITOR_SECTIONS` : "ats" n'en fait pas partie (outil a la demande, non
- * lie aux donnees du CV - voir le lien depuis `CvReviewPanel`), "review" est
- * toujours la derniere etape.
+ * `EDITOR_SECTIONS` : "review" est toujours la derniere etape. Les 4 boutons
+ * d'amelioration IA (voir `AiImprovementHub`) sont des outils a la demande,
+ * accessibles depuis l'`ActionBar` uniquement sur cette derniere etape -
+ * ils n'en font pas partie.
  */
 export const WIZARD_STEPS: WizardStep[] = [
   {
@@ -37,6 +38,11 @@ export const WIZARD_STEPS: WizardStep[] = [
   { id: "certifications", label: "Certifications", isComplete: (cv) => cv.certifications.length > 0 },
   { id: "projects", label: "Projets", isComplete: (cv) => cv.projects.length > 0 },
   { id: "custom", label: "Autres sections", isComplete: (cv) => cv.custom_sections.length > 0 },
+  // Toujours "complete" : `template_id` porte un defaut (voir DEFAULT_TEMPLATE_ID,
+  // types/cv.ts), un CV n'a donc jamais d'etape "modele" reellement vide. La
+  // coche du stepper reste informative ; le blocage reel de la generation
+  // vit dans CvReviewPanel (etape "Apercu final"), pas ici.
+  { id: "template", label: "Modèle de CV", isComplete: (cv) => Boolean(cv.template_id) },
   { id: "review", label: "Aperçu final", isComplete: () => true },
 ];
 

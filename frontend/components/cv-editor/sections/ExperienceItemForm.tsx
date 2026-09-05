@@ -1,16 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { Spinner } from "@/components/ui/Spinner";
 import { Textarea } from "@/components/ui/Textarea";
-import { useToast } from "@/hooks/useToast";
-import { aiService } from "@/services/ai";
-import { ApiError } from "@/types";
 import { isDateRangeValid } from "@/utils/cvValidation";
 import type { CvExperience } from "@/types/cv";
 import { AiMicroActionButton } from "../ai/AiMicroActionButton";
@@ -38,10 +33,8 @@ interface ExperienceItemFormProps {
 
 export function ExperienceItemForm({ item, onCommit }: ExperienceItemFormProps) {
   const [local, setLocal] = useState(item);
-  const [isImproving, setIsImproving] = useState(false);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [previousDescription, setPreviousDescription] = useState<string | null>(null);
-  const { showToast } = useToast();
 
   useEffect(() => setLocal(item), [item]);
 
@@ -51,32 +44,6 @@ export function ExperienceItemForm({ item, onCommit }: ExperienceItemFormProps) 
 
   function commit() {
     onCommit(local);
-  }
-
-  async function handleImprove() {
-    if (!local.description?.trim()) {
-      showToast("Renseignez d'abord une description à améliorer.", "info");
-      return;
-    }
-    setIsImproving(true);
-    try {
-      const response = await aiService.improveExperience({
-        job_title: local.job_title,
-        company: local.company,
-        description: local.description ?? "",
-        missions: local.missions,
-        achievements: local.achievements,
-      });
-      setSuggestion(response.suggestion);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 503) {
-        showToast("Le service IA est momentanément indisponible.", "error");
-      } else {
-        showToast(error instanceof ApiError ? error.message : "Échec de la suggestion IA.", "error");
-      }
-    } finally {
-      setIsImproving(false);
-    }
   }
 
   function acceptSuggestion(finalText: string) {
@@ -207,9 +174,6 @@ export function ExperienceItemForm({ item, onCommit }: ExperienceItemFormProps) 
             />
           </FormField>
           <div className={styles.aiActions}>
-            <Button type="button" variant="ghost" small onClick={handleImprove} disabled={isImproving}>
-              {isImproving ? <Spinner size={14} /> : <span aria-hidden="true">✨</span>} Améliorer avec l&rsquo;IA
-            </Button>
             <AiMicroActionButton text={local.description ?? ""} onSuggestion={setSuggestion} />
           </div>
           {suggestion !== null ? (

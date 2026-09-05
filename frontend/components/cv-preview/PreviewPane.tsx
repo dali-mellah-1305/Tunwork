@@ -3,12 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useCvEditor } from "@/hooks/useCvEditor";
+import { PAGE_HEIGHT_PX } from "@/utils/pageDimensions";
 import { CvDocument } from "./CvDocument";
 import styles from "./PreviewPane.module.css";
-
-const A4_HEIGHT_MM = 297;
-const PX_PER_MM = 96 / 25.4;
-const PAGE_HEIGHT_PX = A4_HEIGHT_MM * PX_PER_MM;
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 1.3;

@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user
 from app.core.config import settings
-from app.models.user import User
+from app.models_mongo.user import User
 from app.schemas.cv_import import CvImportDraft
 from app.services import cv_import_service
 

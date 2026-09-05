@@ -34,6 +34,7 @@ const richCv: Cv = {
   years_experience: 4,
   target_job_title: "Lead développeuse",
   design_settings: { visual_style: "default", columns: 1 },
+  template_id: "europass_classic",
   sections_order: [
     "summary", "experiences", "education", "skills", "languages", "certifications", "projects", "custom",
   ],
@@ -123,5 +124,32 @@ describe("CvDocument enrichi", () => {
     expect(screen.getByText("Publications")).toBeInTheDocument();
     expect(screen.getByText(/langue : fr/i)).toBeInTheDocument();
     expect(screen.getByText("Espagnol")).toBeInTheDocument();
+  });
+});
+
+describe("CvDocument — dispatch du modele choisi", () => {
+  it("le modèle Canadien ATS n'affiche jamais de photo, même si photo_url est renseigné", () => {
+    const { container } = render(
+      <CvDocument cv={{ ...richCv, template_id: "ats_canadian_classic", photo_url: "https://example.test/photo.jpg" }} />
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("aside")).toBeNull();
+    expect(screen.getByText("Camille Exemple")).toBeInTheDocument();
+  });
+
+  it("le modèle Exécutif Moderne rend une colonne latérale (compétences, langues, certifications)", () => {
+    const { container } = render(<CvDocument cv={{ ...richCv, template_id: "executive_modern" }} />);
+
+    const sidebar = container.querySelector("aside");
+    expect(sidebar).not.toBeNull();
+    expect(sidebar).toHaveTextContent("Python");
+    expect(sidebar).toHaveTextContent("Espagnol");
+  });
+
+  it("un template_id inconnu retombe sur un rendu par défaut sans erreur", () => {
+    render(<CvDocument cv={{ ...richCv, template_id: "modele-jamais-publie" }} />);
+
+    expect(screen.getByText("Camille Exemple")).toBeInTheDocument();
   });
 });

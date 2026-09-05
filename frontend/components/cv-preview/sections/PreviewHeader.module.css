@@ -1,16 +1,16 @@
 .header {
   display: flex;
   align-items: center;
-  gap: 18px;
-  margin-bottom: 22px;
-  padding-bottom: 16px;
+  gap: calc(18px * var(--cv-fit-space, 1));
+  margin-bottom: calc(22px * var(--cv-fit-space, 1));
+  padding-bottom: calc(16px * var(--cv-fit-space, 1));
   border-bottom: 2px solid var(--color-ink);
   break-inside: avoid;
 }
 
 .photo {
-  width: 64px;
-  height: 64px;
+  width: calc(64px * var(--cv-fit-font, 1));
+  height: calc(64px * var(--cv-fit-font, 1));
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
@@ -22,7 +22,7 @@
 }
 
 .name {
-  font-size: 24px;
+  font-size: calc(24px * var(--cv-fit-font, 1));
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--color-ink);
@@ -32,27 +32,27 @@
   font-family: var(--font-serif);
   font-style: italic;
   font-weight: 500;
-  font-size: 14px;
+  font-size: calc(14px * var(--cv-fit-font, 1));
   color: var(--color-accent-strong);
-  margin-top: 2px;
+  margin-top: calc(2px * var(--cv-fit-space, 1));
 }
 
 .target {
-  margin-top: 2px;
+  margin-top: calc(2px * var(--cv-fit-space, 1));
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--cv-fit-font, 1));
   font-weight: 600;
 }
 
 .contactLine {
-  margin-top: 6px;
-  font-size: 11.5px;
+  margin-top: calc(6px * var(--cv-fit-space, 1));
+  font-size: calc(11.5px * var(--cv-fit-font, 1));
   color: var(--color-text-muted);
   word-break: break-word;
 }
 
 .optionalLine {
-  margin-top: 3px;
+  margin-top: calc(3px * var(--cv-fit-space, 1));
   color: var(--color-text-subtle);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--cv-fit-font, 1));
 }

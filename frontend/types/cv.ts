@@ -10,6 +10,8 @@
 
 export type CvStatus = "draft" | "completed";
 
+export type CvExportFormat = "pdf" | "docx" | "png" | "jpeg";
+
 export type ContractType =
   | "cdi"
   | "cdd"
@@ -79,11 +81,29 @@ export interface OtherLink {
 
 export interface DesignSettings {
   visual_style: string;
+  palette_key?: string | null;
   primary_color?: string | null;
+  accent_color?: string | null;
+  text_color?: string | null;
+  font_pair_key?: string | null;
   font?: string | null;
+  heading_font?: string | null;
   font_size?: string | null;
   density?: string | null;
+  body_size_pt?: number | null;
+  line_height?: string | null;
+  margins?: string | null;
+  section_gap_px?: number | null;
+  target_length?: string | null;
+  layout?: "single" | "two_column" | "sidebar" | "header_band" | null;
   columns: number;
+  show_photo?: boolean | null;
+  show_contact_icons?: boolean | null;
+  show_skill_bars?: boolean | null;
+  show_section_dividers?: boolean | null;
+  show_timeline?: boolean | null;
+  show_page_numbers?: boolean | null;
+  show_watermark?: boolean | null;
 }
 
 export const DEFAULT_DESIGN_SETTINGS: DesignSettings = {
@@ -94,6 +114,10 @@ export const DEFAULT_DESIGN_SETTINGS: DesignSettings = {
   density: null,
   columns: 1,
 };
+
+/** Miroir de `DEFAULT_TEMPLATE_ID` (backend/app/models_mongo/cv.py) : le
+ * modele de repli, celui le plus proche du flux historique une colonne. */
+export const DEFAULT_TEMPLATE_ID = "europass_classic";
 
 interface WithClientId {
   client_id: string;
@@ -251,6 +275,9 @@ export interface Cv {
   design_settings: DesignSettings;
   sections_order: CvSectionKey[];
   hidden_sections: CvSectionKey[];
+  country_profile?: string | null;
+  /** Modele choisi dans la bibliotheque de gabarits (etape "Choisir le modele de CV"). */
+  template_id: string;
 
   experiences: CvExperience[];
   education_entries: CvEducation[];
@@ -303,6 +330,7 @@ export type CvUpdatePayload = Partial<
     | "design_settings"
     | "sections_order"
     | "hidden_sections"
+    | "template_id"
   >
 >;
 

@@ -27,6 +27,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const justRegistered = searchParams.get("registered") === "1";
+  const justResetPassword = searchParams.get("reset") === "1";
 
   const [values, setValues] = useState({ email: "", password: "" });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -50,8 +51,8 @@ function LoginForm() {
 
     setIsSubmitting(true);
     try {
-      await login(values);
-      router.push("/dashboard");
+      const user = await login(values);
+      router.push(user.role === "ADMIN" ? "/admin" : "/dashboard");
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
@@ -71,6 +72,9 @@ function LoginForm() {
         footer={
           <>
             Pas encore de compte ? <Link href="/register">Créer un compte</Link>
+            <div style={{ marginTop: 8 }}>
+              <Link href="/forgot-password">Mot de passe oublié ?</Link>
+            </div>
           </>
         }
       >
@@ -78,6 +82,12 @@ function LoginForm() {
           {justRegistered && !formError ? (
             <div style={{ marginBottom: 18 }}>
               <Alert variant="success">Compte créé avec succès. Vous pouvez maintenant vous connecter.</Alert>
+            </div>
+          ) : null}
+
+          {justResetPassword && !formError ? (
+            <div style={{ marginBottom: 18 }}>
+              <Alert variant="success">Mot de passe réinitialisé avec succès. Vous pouvez maintenant vous connecter.</Alert>
             </div>
           ) : null}
 

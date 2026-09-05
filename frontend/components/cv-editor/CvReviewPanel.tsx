@@ -1,20 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
 import { CvDocument } from "@/components/cv-preview/CvDocument";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import { useToast } from "@/hooks/useToast";
 import { cvService } from "@/services/cv";
+import { cvTemplatesService } from "@/services/cvTemplates";
 import { ApiError } from "@/types";
+import type { CvExportFormat } from "@/types/cv";
 import { getMissingHighlights } from "@/utils/cvCompleteness";
 import styles from "./CvReviewPanel.module.css";
 
+const EXPORT_FORMAT_LABELS: Record<CvExportFormat, string> = {
+  pdf: "PDF",
+  docx: "Word (.docx)",
+  png: "Image (PNG)",
+  jpeg: "Image (JPEG)",
+};
+
 interface CvReviewPanelProps {
   onEdit: () => void;
-  onOpenAts?: () => void;
 }
 
 /**
@@ -23,26 +32,77 @@ interface CvReviewPanelProps {
  * etape de revue) : reutilise `CvDocument` tel quel plutot que de reconstruire
  * un second rendu "resume de CV".
  */
-export function CvReviewPanel({ onEdit, onOpenAts }: CvReviewPanelProps) {
-  const { cv } = useCvEditor();
+export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
+  const { cv, flushPending } = useCvEditor();
   const router = useRouter();
   const { showToast } = useToast();
   const [isConfirming, setIsConfirming] = useState(false);
+  const [exportFormat, setExportFormat] = useState<CvExportFormat>("pdf");
+  const [isExporting, setIsExporting] = useState(false);
+  const [templateName, setTemplateName] = useState<string | null>(null);
+
+  const templateId = cv?.template_id;
+
+  useEffect(() => {
+    if (!templateId) {
+      setTemplateName(null);
+      return;
+    }
+    let cancelled = false;
+    cvTemplatesService
+      .list(templateId)
+      .then((templates) => {
+        if (cancelled) return;
+        setTemplateName(templates.find((template) => template.id === templateId)?.name ?? null);
+      })
+      .catch(() => {
+        // Best effort : le nom du modele n'est qu'un rappel de confort, son
+        // absence ne doit jamais bloquer l'aperçu final.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [templateId]);
 
   if (!cv) return null;
 
   const missing = getMissingHighlights(cv);
+  // Toujours vrai en pratique (template_id porte un defaut a la creation, cf
+  // DEFAULT_TEMPLATE_ID) : garde defensive explicitement demandee par la
+  // specification produit (plan4.md §9.1 / §20), pas un cas reellement
+  // atteignable dans le parcours normal.
+  const hasTemplate = Boolean(cv.template_id);
 
-  function handleDownloadPdf() {
-    // Le seul export PDF du produit : impression navigateur de l'apercu deja
-    // affiche ci-dessous (meme mecanisme que PreviewPane). Pas de generation
-    // PDF dediee - n'en invente pas une ici.
-    window.print();
+  async function handleDownload() {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await cvService.exportCv(cv!.id, exportFormat);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      showToast(error instanceof ApiError ? error.message : "Échec du téléchargement.", "error");
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   async function handleConfirm() {
     setIsConfirming(true);
     try {
+      // S'assure que les toutes dernieres modifications (pas encore
+      // ecrites par le debounce naturel) sont bien persistees avant de
+      // marquer le CV comme finalise.
+      const saved = await flushPending();
+      if (!saved) {
+        showToast("La sauvegarde de vos dernières modifications a échoué. Réessayez.", "error");
+        return;
+      }
       // Ecriture immediate (pas via le canal debounce) : une confirmation
       // explicite doit etre enregistree avant de quitter la page.
       await cvService.update(cv!.id, { status: "completed" });
@@ -65,7 +125,9 @@ export function CvReviewPanel({ onEdit, onOpenAts }: CvReviewPanelProps) {
         </p>
       </div>
 
-      {missing.length > 0 ? (
+      {!hasTemplate ? (
+        <Alert variant="error">Veuillez sélectionner un modèle de CV.</Alert>
+      ) : missing.length > 0 ? (
         <Alert variant="info">
           <ul className={styles.missingList}>
             {missing.map((item) => (
@@ -77,24 +139,41 @@ export function CvReviewPanel({ onEdit, onOpenAts }: CvReviewPanelProps) {
         <Alert variant="success">Toutes les informations essentielles sont renseignées.</Alert>
       )}
 
+      {hasTemplate ? (
+        <p className={styles.templateLine}>
+          Modèle : <strong>{templateName ?? "…"}</strong>
+          <button type="button" className={styles.templateChangeLink} onClick={onEdit}>
+            Changer de modèle
+          </button>
+        </p>
+      ) : null}
+
       <div className={styles.documentWrapper}>
         <CvDocument cv={cv} />
       </div>
-
-      {onOpenAts ? (
-        <button type="button" className={styles.atsLink} onClick={onOpenAts}>
-          Analyser la compatibilité ATS (optionnel) →
-        </button>
-      ) : null}
 
       <div className={styles.actions}>
         <Button type="button" variant="secondary" onClick={onEdit} disabled={isConfirming}>
           Modifier mes informations
         </Button>
-        <Button type="button" variant="secondary" onClick={handleDownloadPdf} disabled={isConfirming}>
-          Télécharger en PDF
-        </Button>
-        <Button type="button" onClick={handleConfirm} isLoading={isConfirming}>
+        <div className={styles.exportGroup}>
+          <Select
+            aria-label="Format de téléchargement"
+            value={exportFormat}
+            onChange={(event) => setExportFormat(event.target.value as CvExportFormat)}
+            disabled={isExporting || !hasTemplate}
+          >
+            {Object.entries(EXPORT_FORMAT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Button type="button" variant="secondary" onClick={handleDownload} isLoading={isExporting} disabled={!hasTemplate}>
+            Télécharger
+          </Button>
+        </div>
+        <Button type="button" onClick={handleConfirm} isLoading={isConfirming} disabled={!hasTemplate}>
           Finaliser mon CV
         </Button>
       </div>

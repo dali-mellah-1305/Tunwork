@@ -89,5 +89,6 @@ class UserRead(BaseModel):
     id: int
     full_name: str
     email: EmailStr
+    role: str
     is_active: bool
     created_at: datetime

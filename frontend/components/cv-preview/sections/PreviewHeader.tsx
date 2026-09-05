@@ -3,6 +3,40 @@ import type { Cv } from "@/types/cv";
 import { formatCvDate } from "./formatDateRange";
 import styles from "./PreviewHeader.module.css";
 
+/**
+ * Construit les donnees d'en-tete a partir du CV. Fonction pure (pas de
+ * `useMemo` ici : elle est appelee depuis chaque layout, qui gere lui-meme la
+ * memoisation si besoin) - `includePhoto: false` permet au rendu ATS
+ * d'ignorer `photo_url` sans jamais y toucher en base (voir plan4.md §7.1).
+ */
+export function buildPreviewHeaderData(cv: Cv, options?: { includePhoto?: boolean }): PreviewHeaderData {
+  const includePhoto = options?.includePhoto ?? true;
+  return {
+    first_name: cv.first_name,
+    last_name: cv.last_name,
+    headline: cv.headline,
+    photo_url: includePhoto ? cv.photo_url : null,
+    email: cv.email,
+    phone: cv.phone,
+    address: cv.address,
+    city: cv.city,
+    postal_code: cv.postal_code,
+    region: cv.region,
+    country: cv.country,
+    birth_date: cv.birth_date,
+    age: cv.age,
+    driving_license: cv.driving_license,
+    nationality: cv.nationality,
+    visible_optional_fields: cv.visible_optional_fields,
+    target_job_title: cv.target_job_title,
+    website_url: cv.website_url,
+    portfolio_url: cv.portfolio_url,
+    linkedin_url: cv.linkedin_url,
+    github_url: cv.github_url,
+    other_links: cv.other_links,
+  };
+}
+
 export interface PreviewHeaderData {
   first_name: Cv["first_name"];
   last_name: Cv["last_name"];

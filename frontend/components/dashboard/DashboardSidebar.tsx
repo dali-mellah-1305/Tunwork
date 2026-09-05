@@ -38,9 +38,19 @@ const NAV_ITEMS = [
       </svg>
     ),
   },
+  {
+    href: "/dashboard/profile",
+    label: "Mon profil",
+    icon: (
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="10" cy="7" r="3" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M4 16.5c1.2-2.8 3.6-4.5 6-4.5s4.8 1.7 6 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
 ];
 
-const [MES_CV_ITEM, OFFRES_ITEM] = NAV_ITEMS;
+const [MES_CV_ITEM, OFFRES_ITEM, PROFILE_ITEM] = NAV_ITEMS;
 
 function genericErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Une erreur est survenue. Merci de réessayer.";
@@ -118,6 +128,7 @@ export function DashboardSidebar() {
         {navLink(MES_CV_ITEM)}
         {actions}
         {navLink(OFFRES_ITEM)}
+        {navLink(PROFILE_ITEM)}
       </div>
 
       <div className={styles.mobileNav}>

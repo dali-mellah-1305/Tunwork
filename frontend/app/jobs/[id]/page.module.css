@@ -1,0 +1,613 @@
+/* Detail d'une offre - n'utilise que les jetons de styles/globals.css.
+   Le padding horizontal et la largeur max viennent de <Container> : ce module
+   ne declare ni `padding` lateral ni `max-width` sur le meme element, pour
+   qu'aucune regle ne depende de l'ordre du bundle CSS. */
+
+.page {
+  padding-top: clamp(24px, 3.5vw, 40px);
+  padding-bottom: clamp(56px, 7vw, 88px);
+
+  /* Palier "strong" absent de la palette danger (l'accent, lui, a
+     --color-accent-strong). Meme teinte 25, assombri pour atteindre 4.5:1
+     sur les surfaces claires. Scope local : aucune variable globale ajoutee. */
+  --danger-strong: oklch(0.44 0.16 25);
+}
+
+.shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2vw, 24px);
+}
+
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 3vw, 36px);
+}
+
+/* --- Lien retour ------------------------------------------------------- */
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  /* Cible tactile de 44px, compensee par la marge negative pour ne pas
+     decaler la mise en page. */
+  padding: 12px;
+  margin: -12px 0 -12px -12px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  transition: color 0.15s ease;
+}
+
+.backLink:hover {
+  color: var(--color-accent-strong);
+}
+
+.backLink:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+  color: var(--color-ink);
+}
+
+.backIcon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s ease;
+}
+
+.backIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.backLink:hover .backIcon {
+  transform: translateX(-2px);
+}
+
+/* Reserve la hauteur du lien retour pendant le chargement. */
+.backPlaceholder {
+  height: 20px;
+}
+
+/* --- Hero -------------------------------------------------------------- */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(24px, 3.4vw, 40px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-surface);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.badgeExpired {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger-surface);
+  border: 1px solid var(--color-danger-border);
+  color: var(--danger-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.title {
+  font-size: clamp(28px, 3.4vw, 40px);
+  line-height: 1.12;
+  overflow-wrap: break-word;
+}
+
+.company {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.heroFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.heroFact {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.heroFactIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-subtle);
+}
+
+.heroFactIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 22px;
+  border-top: 1px solid var(--color-border);
+}
+
+.source {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.sourceName {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* --- CTA (aligne sur les jetons de components/ui/Button.module.css) ----- */
+
+.cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: var(--color-accent);
+  color: var(--color-accent-on);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.cta:hover {
+  background: var(--color-accent-hover);
+  box-shadow: var(--shadow-sm);
+}
+
+.cta:active {
+  transform: translateY(1px);
+}
+
+.cta:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.ctaIcon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+}
+
+.ctaIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ctaSecondary {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+
+.ctaSecondary:hover {
+  background: var(--color-surface-muted);
+  box-shadow: none;
+}
+
+/* --- Composition ------------------------------------------------------- */
+
+.layout,
+.layoutStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 32px);
+}
+
+.mainColumn {
+  min-width: 0;
+}
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Sans description, l'aside n'a pas de colonne a occuper : ses cartes
+   s'etalent sur la largeur au lieu de laisser un vide lateral. */
+.layoutStack .aside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+}
+
+.layoutStack .facts {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+
+  .layout .aside {
+    position: sticky;
+    top: calc(var(--header-height) + 24px);
+  }
+}
+
+@media (min-width: 1280px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+.sectionTitle {
+  font-size: clamp(20px, 2vw, 24px);
+  line-height: 1.25;
+  margin-bottom: 16px;
+}
+
+/* --- Description (HTML tiers assaini cote backend) --------------------- */
+
+.description {
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--color-text);
+  /* Le contenu vient de sites tiers : on garantit qu'aucune URL ni aucun
+     tableau ne provoque de scroll horizontal sur la page. */
+  overflow-wrap: anywhere;
+}
+
+.description > :first-child {
+  margin-top: 0;
+}
+
+.description > :last-child {
+  margin-bottom: 0;
+}
+
+.description p {
+  margin: 0 0 1em;
+}
+
+.description h1,
+.description h2,
+.description h3,
+.description h4,
+.description h5,
+.description h6 {
+  margin: 1.7em 0 0.6em;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+
+.description h1,
+.description h2 {
+  font-size: 19px;
+}
+
+.description h3,
+.description h4,
+.description h5,
+.description h6 {
+  font-size: 16px;
+}
+
+.description ul,
+.description ol {
+  margin: 0 0 1em;
+  padding-left: 22px;
+}
+
+.description li {
+  margin-bottom: 0.4em;
+}
+
+.description li::marker {
+  color: var(--color-accent);
+}
+
+.description strong,
+.description b {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.description a {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.description a:hover {
+  color: var(--color-accent-hover);
+}
+
+.description a:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.description blockquote {
+  margin: 1.3em 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--color-accent-border);
+  color: var(--color-text-muted);
+}
+
+.description hr {
+  margin: 1.7em 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.description img {
+  margin: 1em 0;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.description iframe,
+.description video {
+  max-width: 100%;
+}
+
+.description table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 1em 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.description th,
+.description td {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.description th {
+  background: var(--color-surface-muted);
+  font-weight: 700;
+}
+
+.description pre {
+  margin: 1em 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+/* --- Repli quand l'offre n'a pas de description ------------------------ */
+
+.noDescription {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: clamp(20px, 2.6vw, 28px);
+  background: var(--color-surface-alt);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.noDescriptionText {
+  max-width: 60ch;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--color-text-muted);
+}
+
+/* --- Cartes de l'aside -------------------------------------------------- */
+
+.card {
+  padding: 20px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+}
+
+.cardTitle {
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.factLabel {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+
+.factValue {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.factValueDanger {
+  color: var(--danger-strong);
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skillChip {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* --- Etats 404 / erreur ------------------------------------------------- */
+
+.stateBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: clamp(24px, 3vw, 32px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.stateTitle {
+  font-size: clamp(22px, 2.6vw, 28px);
+  line-height: 1.2;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    gap: 12px;
+  }
+
+  .heroActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cta {
+    width: 100%;
+  }
+
+  .company {
+    font-size: 15px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backLink,
+  .backIcon,
+  .cta {
+    transition: none;
+  }
+
+  .backLink:hover .backIcon,
+  .cta:active {
+    transform: none;
+  }
+}

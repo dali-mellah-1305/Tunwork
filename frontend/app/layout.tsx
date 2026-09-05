@@ -4,6 +4,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { ChromeGate } from "@/components/layout/ChromeGate";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
@@ -18,9 +19,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <ToastProvider>
           <AuthProvider>
-            <Navbar />
+            <ChromeGate>
+              <Navbar />
+            </ChromeGate>
             <main>{children}</main>
-            <Footer />
+            <ChromeGate>
+              <Footer />
+            </ChromeGate>
           </AuthProvider>
         </ToastProvider>
       </body>

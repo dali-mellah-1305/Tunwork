@@ -31,6 +31,13 @@ export function Navbar() {
         <div className={styles.actions}>
           {!isLoading && isAuthenticated ? (
             <>
+              {user?.role === "ADMIN" ? (
+                <Link href="/admin">
+                  <Button variant="ghost" small>
+                    Administration
+                  </Button>
+                </Link>
+              ) : null}
               <span className={styles.userChip}>{user?.full_name}</span>
               <Button variant="secondary" small onClick={handleLogout}>
                 Se deconnecter

@@ -1,0 +1,20 @@
+.stage {
+  max-height: 70vh;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  padding: 20px 0;
+}
+
+.scaler {
+  transform: scale(0.55);
+  transform-origin: top center;
+}
+
+@media (max-width: 640px) {
+  .scaler {
+    transform: scale(0.4);
+  }
+}

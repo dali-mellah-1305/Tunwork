@@ -9,7 +9,7 @@ qui doit continuer a marcher dans ce cas.
 import re
 from typing import Dict, List
 
-from app.models.cv import Cv
+from app.models_mongo.cv import Cv
 from app.services.cv_text import FRENCH_STOPWORDS, WORD_RE, cv_full_text
 
 NUMBER_RE = re.compile(r"\b\d+([.,]\d+)?\s*(%|k€|€|k\$|\$|ans?|mois|personnes?|clients?|projets?)?\b", re.IGNORECASE)

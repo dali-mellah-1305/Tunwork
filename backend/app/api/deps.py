@@ -3,12 +3,12 @@
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.core.config import settings
 from app.core.security import decode_access_token
-from app.database.session import get_db
-from app.models.user import User
+from app.database import get_db
+from app.models_mongo.user import User
 from app.services import auth_service
 
 CREDENTIALS_ERROR = HTTPException(
@@ -31,7 +31,7 @@ def _extract_token(request: Request) -> Optional[str]:
     return None
 
 
-def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+def get_current_user(request: Request, db: Database = Depends(get_db)) -> User:
     """Retourne l'utilisateur authentifie ou leve une 401."""
     token = _extract_token(request)
     if not token:
@@ -55,3 +55,18 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
             detail="Ce compte a ete desactive.",
         )
     return user
+
+
+def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Comme `get_current_user`, mais leve 403 si le compte n'est pas administrateur.
+
+    S'appuie sur `get_current_user` (401 si non authentifie) plutot que de
+    dupliquer l'extraction/verification du token : un seul chemin
+    d'authentification dans l'application.
+    """
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acces reserve aux administrateurs.",
+        )
+    return current_user

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from app.core.config import settings
-from app.models.cv import Cv
+from app.models_mongo.cv import Cv
 from app.services.cv_text import cv_full_text, strip_accents, tokenize
 
 WEIGHTS: Dict[str, float] = {

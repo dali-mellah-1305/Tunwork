@@ -1,0 +1,11 @@
+# API Framework
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+
+# Validation et sérialisation
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+email-validator>=2.1.0
+
+# Upload de fichiers
+python-multipart>=0.0.6

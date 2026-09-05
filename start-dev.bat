@@ -10,8 +10,8 @@ echo  AI CV Generator - lancement de l'environnement de dev
 echo ============================================================
 echo.
 echo Pre-requis non gere par ce script :
-echo   - PostgreSQL doit deja tourner (service natif Windows,
-echo     ou "docker compose up -d db")
+echo   - MongoDB doit deja tourner (service natif Windows,
+echo     ou "docker compose up -d mongo")
 echo.
 
 echo [1/3] Runtime OCR EasyOCR (http://127.0.0.1:8080)...

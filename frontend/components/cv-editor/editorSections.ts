@@ -1,6 +1,6 @@
 import type { CvSectionKey } from "@/types/cv";
 
-export type EditorSectionKey = "personal" | CvSectionKey | "ats" | "review";
+export type EditorSectionKey = "personal" | CvSectionKey | "template" | "review";
 
 export interface EditorSectionMeta {
   key: EditorSectionKey;
@@ -18,6 +18,6 @@ export const EDITOR_SECTIONS: EditorSectionMeta[] = [
   { key: "certifications", label: "Certifications" },
   { key: "projects", label: "Projets" },
   { key: "custom", label: "Autres sections" },
-  { key: "ats", label: "Analyse ATS" },
+  { key: "template", label: "Modèle de CV" },
   { key: "review", label: "Aperçu final" },
 ];

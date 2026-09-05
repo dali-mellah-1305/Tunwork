@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WIZARD_STEPS, wizardStepIndex } from "./wizardSteps";
-import { DEFAULT_DESIGN_SETTINGS, type Cv } from "@/types/cv";
+import { DEFAULT_DESIGN_SETTINGS, DEFAULT_TEMPLATE_ID, type Cv } from "@/types/cv";
 
 function makeCv(overrides: Partial<Cv> = {}): Cv {
   return {
@@ -11,6 +11,7 @@ function makeCv(overrides: Partial<Cv> = {}): Cv {
     other_links: [],
     visible_optional_fields: [],
     design_settings: DEFAULT_DESIGN_SETTINGS,
+    template_id: DEFAULT_TEMPLATE_ID,
     sections_order: [],
     hidden_sections: [],
     experiences: [],
@@ -28,15 +29,15 @@ function makeCv(overrides: Partial<Cv> = {}): Cv {
 }
 
 describe("WIZARD_STEPS order", () => {
-  it("place 'personal' en premier et 'review' en dernier, exclut 'ats'", () => {
+  it("place 'personal' en premier et 'review' en dernier", () => {
     expect(WIZARD_STEPS[0].id).toBe("personal");
     expect(WIZARD_STEPS[WIZARD_STEPS.length - 1].id).toBe("review");
-    expect(WIZARD_STEPS.some((step) => step.id === "ats")).toBe(false);
+    expect(wizardStepIndex("personal")).toBe(0);
   });
 
-  it("wizardStepIndex retourne -1 pour une section hors parcours guide (ats)", () => {
-    expect(wizardStepIndex("ats")).toBe(-1);
-    expect(wizardStepIndex("personal")).toBe(0);
+  it("place l'etape 'template' immediatement avant 'review'", () => {
+    expect(WIZARD_STEPS[WIZARD_STEPS.length - 2].id).toBe("template");
+    expect(wizardStepIndex("template")).toBe(WIZARD_STEPS.length - 2);
   });
 });
 
@@ -74,6 +75,11 @@ describe("WIZARD_STEPS isComplete", () => {
         makeCv({ certifications: [{ client_id: "c1", name: "AWS Certified" }] })
       )
     ).toBe(true);
+  });
+
+  it("template: complet des qu'un template_id est present (toujours vrai, un defaut existe)", () => {
+    const step = WIZARD_STEPS.find((s) => s.id === "template")!;
+    expect(step.isComplete(makeCv())).toBe(true);
   });
 
   it("review est toujours consideree complete", () => {

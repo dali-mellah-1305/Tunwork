@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="TunWork">
+  <!--
+    Favicon TunWork. Reprend la marque de components/ui/Logo.tsx : carre
+    arrondi vert accent + "TW" blanc en gras.
+
+    La couleur est en hexadecimal (#008C41) et non en oklch() : c'est
+    l'equivalent sRGB exact du jeton CSS d'accent, oklch(0.55 0.17 155), mais
+    les moteurs de rendu de favicon ne gerent pas tous oklch(), contrairement
+    au reste de l'interface qui utilise bien le jeton.
+
+    Convention Next.js App Router : ce fichier place a la racine de app/ est
+    servi automatiquement et Next injecte le <link rel="icon"> correspondant.
+    Sans lui, le navigateur demandait /favicon.ico a chaque chargement de page
+    et la console affichait un 404 "Failed to load resource".
+
+    NB : pas de double tiret dans ce commentaire, interdit en XML.
+  -->
+  <rect width="32" height="32" rx="9" fill="#008C41" />
+  <text
+    x="16"
+    y="16"
+    fill="#ffffff"
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    font-size="13"
+    font-weight="800"
+    letter-spacing="-0.5"
+    text-anchor="middle"
+    dominant-baseline="central"
+  >TW</text>
+</svg>

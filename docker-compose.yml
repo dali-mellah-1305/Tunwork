@@ -1,21 +1,17 @@
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: tunwork_postgres
+  mongo:
+    image: mongo:7
+    container_name: tunwork_mongo
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-tunwork}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tunwork_password}
-      POSTGRES_DB: ${POSTGRES_DB:-tunwork}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${MONGO_PORT:-27017}:27017"
     volumes:
-      - tunwork_pgdata:/var/lib/postgresql/data
+      - tunwork_mongodata:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tunwork} -d ${POSTGRES_DB:-tunwork}"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  tunwork_pgdata:
+  tunwork_mongodata:

@@ -3,11 +3,11 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from app.api.deps import get_current_user
-from app.database.session import get_db
-from app.models.user import User
+from app.database import get_db
+from app.models_mongo.user import User
 from app.schemas.cv_custom_section import CvCustomSectionRead, CvCustomSectionWrite
 from app.schemas.cv_sections import (
     CvCertificationRead,
@@ -28,7 +28,7 @@ from app.services import cv_section_service, cv_service
 router = APIRouter(prefix="/cv", tags=["cv-sections"])
 
 
-def _get_owned_cv(db: Session, cv_id: int, current_user: User):
+def _get_owned_cv(db: Database, cv_id: int, current_user: User):
     try:
         return cv_service.get_cv_owned(db, cv_id, current_user.id)
     except cv_service.CvNotFoundError:
@@ -39,7 +39,7 @@ def _get_owned_cv(db: Session, cv_id: int, current_user: User):
 def replace_experiences(
     cv_id: int,
     payload: List[CvExperienceWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvExperienceRead]:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -52,7 +52,7 @@ def replace_experiences(
 def replace_education(
     cv_id: int,
     payload: List[CvEducationWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvEducationRead]:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -65,7 +65,7 @@ def replace_education(
 def replace_skills(
     cv_id: int,
     payload: List[CvSkillWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvSkillRead]:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -78,7 +78,7 @@ def replace_skills(
 def replace_languages(
     cv_id: int,
     payload: List[CvLanguageWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvLanguageRead]:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -93,7 +93,7 @@ def replace_languages(
 def replace_certifications(
     cv_id: int,
     payload: List[CvCertificationWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvCertificationRead]:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -106,7 +106,7 @@ def replace_certifications(
 def replace_projects(
     cv_id: int,
     payload: List[CvProjectWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvProjectRead]:
     cv = _get_owned_cv(db, cv_id, current_user)
@@ -123,7 +123,7 @@ def replace_projects(
 def replace_custom_sections(
     cv_id: int,
     payload: List[CvCustomSectionWrite],
-    db: Session = Depends(get_db),
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> List[CvCustomSectionRead]:
     cv = _get_owned_cv(db, cv_id, current_user)

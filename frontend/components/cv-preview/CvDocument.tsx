@@ -1,47 +1,26 @@
 "use client";
 
-import { forwardRef, useMemo, type ReactNode } from "react";
-import type { Cv, CvSectionKey } from "@/types/cv";
-import { PreviewHeader, type PreviewHeaderData } from "./sections/PreviewHeader";
-import { PreviewSummary } from "./sections/PreviewSummary";
-import { PreviewExperiences } from "./sections/PreviewExperiences";
-import { PreviewEducation } from "./sections/PreviewEducation";
-import { PreviewSkills } from "./sections/PreviewSkills";
-import { PreviewLanguages } from "./sections/PreviewLanguages";
-import { PreviewCertifications } from "./sections/PreviewCertifications";
-import { PreviewProjects } from "./sections/PreviewProjects";
-import { PreviewCustomSections } from "./sections/PreviewCustomSections";
+import { forwardRef, useMemo, useRef, type CSSProperties, type ForwardedRef } from "react";
+import type { Cv } from "@/types/cv";
+import { TEMPLATE_LAYOUTS, resolveRenderer } from "./layouts";
+import { buildPreviewHeaderData, type PreviewHeaderData } from "./sections/PreviewHeader";
+import { useFitToOnePage } from "./useFitToOnePage";
 import styles from "./CvDocument.module.css";
 
-function renderSection(key: CvSectionKey, cv: Cv): ReactNode {
-  switch (key) {
-    case "summary":
-      return cv.professional_summary || cv.professional_objective || cv.years_experience != null ? (
-        <PreviewSummary
-          key={key}
-          text={cv.professional_summary}
-          objective={cv.professional_objective}
-          yearsExperience={cv.years_experience}
-        />
-      ) : null;
-    case "experiences":
-      return cv.experiences.length > 0 ? <PreviewExperiences key={key} items={cv.experiences} /> : null;
-    case "education":
-      return cv.education_entries.length > 0 ? <PreviewEducation key={key} items={cv.education_entries} /> : null;
-    case "skills":
-      return cv.skills.length > 0 ? <PreviewSkills key={key} items={cv.skills} /> : null;
-    case "languages":
-      return cv.languages.length > 0 ? <PreviewLanguages key={key} items={cv.languages} /> : null;
-    case "certifications":
-      return cv.certifications.length > 0 ? <PreviewCertifications key={key} items={cv.certifications} /> : null;
-    case "projects":
-      return cv.projects.length > 0 ? <PreviewProjects key={key} items={cv.projects} /> : null;
-    case "custom":
-      return <PreviewCustomSections key={key} sections={cv.custom_sections} />;
-    default:
-      return null;
+function setForwardedRef(forwarded: ForwardedRef<HTMLDivElement>, node: HTMLDivElement | null): void {
+  if (typeof forwarded === "function") {
+    forwarded(node);
+  } else if (forwarded) {
+    forwarded.current = node;
   }
 }
+
+// `font_size` (bascule grossiere sm/md/lg) et `body_size_pt` (reglage fin en
+// points, voir cv_style_catalog.py::DENSITY_CONTROLS) pilotent la meme
+// grandeur : `body_size_pt`, plus precis, l'emporte quand il est fourni.
+const FONT_SIZE_PX: Record<string, number> = { sm: 13 * 0.93, lg: 13 * 1.08 };
+const LINE_HEIGHT_SCALE: Record<string, number> = { compact: 0.86, balanced: 1, airy: 1.14 };
+const MARGIN_SCALE: Record<string, number> = { narrow: 0.7, normal: 1, wide: 1.3 };
 
 interface CvDocumentProps {
   cv: Cv;
@@ -50,36 +29,31 @@ interface CvDocumentProps {
 /**
  * Document A4 rendu en flux continu (pas de decoupage DOM par page - trop
  * complexe pour la valeur ajoutee, cf decision d'architecture). Les lignes
- * de repere de page sont dessinees en arriere-plan tous les 297mm, et
- * `break-inside: avoid` sur chaque section/entree evite les coupures
- * disgracieuses aussi bien a l'ecran qu'a l'impression reelle.
+ * de repere de page sont dessinees en arriere-plan tous les 297mm (repere
+ * utile en cours d'edition), mais `useFitToOnePage` reduit activement
+ * espacements/polices/zoom pour que le contenu tienne toujours dans la
+ * premiere : en usage normal, il n'y a donc jamais de deuxieme page a
+ * eviter. `break-inside: avoid` sur chaque section/entree complete ce
+ * mecanisme en evitant les coupures disgracieuses au milieu d'un bloc.
+ *
+ * DISPATCHER du modele choisi (bibliotheque de gabarits, voir plan4.md §7) :
+ * ce composant ne rend plus lui-meme la structure du CV, il delegue au
+ * layout (`TEMPLATE_LAYOUTS`) correspondant a `cv.template_id`, seul point
+ * de decision de toute l'application (pas de `if template === ...`
+ * disperse). `id="cv-print-root"`, le ref transmis et `useFitToOnePage`
+ * restent ICI, inchanges : l'export Playwright (cv_export_service.py) et le
+ * `ResizeObserver` de `PreviewPane` continuent de fonctionner sans
+ * modification, quel que soit le modele affiche.
  */
-export const CvDocument = forwardRef<HTMLDivElement, CvDocumentProps>(function CvDocument({ cv }, ref) {
+export const CvDocument = forwardRef<HTMLDivElement, CvDocumentProps>(function CvDocument({ cv }, forwardedRef) {
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  // Independant du ref transmis par l'appelant (PreviewPane s'en sert pour
+  // son propre ResizeObserver) : celui-ci doit rester utilisable normalement,
+  // l'ajustement une-page a juste besoin de son propre acces au noeud DOM.
+  useFitToOnePage(pageRef, [cv]);
+
   const headerData: PreviewHeaderData = useMemo(
-    () => ({
-      first_name: cv.first_name,
-      last_name: cv.last_name,
-      headline: cv.headline,
-      photo_url: cv.photo_url,
-      email: cv.email,
-      phone: cv.phone,
-      address: cv.address,
-      city: cv.city,
-      postal_code: cv.postal_code,
-      region: cv.region,
-      country: cv.country,
-      birth_date: cv.birth_date,
-      age: cv.age,
-      driving_license: cv.driving_license,
-      nationality: cv.nationality,
-      visible_optional_fields: cv.visible_optional_fields,
-      target_job_title: cv.target_job_title,
-      website_url: cv.website_url,
-      portfolio_url: cv.portfolio_url,
-      linkedin_url: cv.linkedin_url,
-      github_url: cv.github_url,
-      other_links: cv.other_links,
-    }),
+    () => buildPreviewHeaderData(cv),
     [
       cv.first_name,
       cv.last_name,
@@ -106,18 +80,38 @@ export const CvDocument = forwardRef<HTMLDivElement, CvDocumentProps>(function C
     ]
   );
 
-  const documentStyle = {
-    "--cv-primary-color": cv.design_settings.primary_color || "var(--color-accent-strong)",
-    "--cv-font-size-scale": cv.design_settings.font_size === "sm" ? "0.93" : cv.design_settings.font_size === "lg" ? "1.08" : "1",
-    "--cv-density-gap": cv.design_settings.density === "compact" ? "12px" : cv.design_settings.density === "spacious" ? "26px" : "18px",
-  } as React.CSSProperties;
+  const design = cv.design_settings;
+  const baseFontSizePx = design.body_size_pt ?? FONT_SIZE_PX[design.font_size ?? ""] ?? 13;
+  const densityGapPx =
+    design.section_gap_px ??
+    (design.density === "compact" ? 12 : design.density === "spacious" ? 26 : 18);
 
-  const orderedKeys = cv.sections_order.filter((key) => !cv.hidden_sections.includes(key));
+  const documentStyle = {
+    "--cv-primary-color": design.primary_color || "var(--color-accent-strong)",
+    "--cv-accent-color": design.accent_color || "var(--color-accent)",
+    "--cv-text-color": design.text_color || "#1c1b17",
+    "--cv-body-font": design.font ? `"${design.font}", var(--font-sans)` : "var(--font-sans)",
+    "--cv-heading-font": design.heading_font ? `"${design.heading_font}", var(--font-sans)` : "inherit",
+    "--cv-base-font-size": `${baseFontSizePx}px`,
+    "--cv-density-gap": `${densityGapPx}px`,
+    "--cv-line-height-scale": String(LINE_HEIGHT_SCALE[design.line_height ?? "balanced"] ?? 1),
+    "--cv-margin-scale": String(MARGIN_SCALE[design.margins ?? "normal"] ?? 1),
+    "--cv-section-divider-width": design.show_section_dividers === false ? "0px" : "1.5px",
+  } as CSSProperties;
+
+  const Layout = TEMPLATE_LAYOUTS[resolveRenderer(cv.template_id)];
 
   return (
-    <div ref={ref} id="cv-print-root" className={styles.page} style={documentStyle}>
-      <PreviewHeader data={headerData} />
-      {orderedKeys.map((key) => renderSection(key, cv))}
+    <div
+      ref={(node) => {
+        pageRef.current = node;
+        setForwardedRef(forwardedRef, node);
+      }}
+      id="cv-print-root"
+      className={styles.page}
+      style={documentStyle}
+    >
+      <Layout cv={cv} headerData={headerData} />
     </div>
   );
 });

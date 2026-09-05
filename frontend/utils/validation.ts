@@ -67,3 +67,25 @@ export function validateLoginForm(values: { email: string; password: string }): 
 
   return errors;
 }
+
+export interface ForgotPasswordFormValues {
+  email: string;
+  new_password: string;
+  new_password_confirm: string;
+}
+
+export function validateForgotPasswordForm(values: ForgotPasswordFormValues): Record<string, string> {
+  const errors: Record<string, string> = {};
+
+  if (!isValidEmail(values.email)) {
+    errors.email = "Adresse email invalide.";
+  }
+  if (!isValidPassword(values.new_password)) {
+    errors.new_password = "8 caracteres minimum, avec au moins une lettre et un chiffre.";
+  }
+  if (values.new_password_confirm !== values.new_password) {
+    errors.new_password_confirm = "Les mots de passe ne correspondent pas.";
+  }
+
+  return errors;
+}

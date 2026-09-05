@@ -17,9 +17,24 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.routers import ai_router, auth_router, cv_import_router, cv_router, cv_sections_router
+from app.api.routers import (
+    admin_jobs_router,
+    admin_router,
+    admin_scraping_router,
+    ai_router,
+    auth_router,
+    cv_import_router,
+    cv_improve_router,
+    cv_router,
+    cv_sections_router,
+    cv_templates_router,
+    cv_versions_router,
+    jobs_router,
+)
 from app.core.config import settings
+from app.database import mongo
 from app.services import ocr_service
+from app.services.scraping import repository as scraping_repository
 
 def _configure_logging() -> None:
     """Installe un handler dedie sur le logger applicatif "tunwork".
@@ -54,12 +69,29 @@ logger = logging.getLogger("tunwork")
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
-    """Libere proprement les pools HTTP partages a l'arret."""
+    """Ouvre la connexion MongoDB au demarrage, libere les ressources partagees a l'arret.
 
+    En environnement de test, `get_db` est remplace par une base en memoire
+    (voir `tests/conftest.py`) : se connecter ici a une vraie instance
+    MongoDB serait a la fois inutile et casserait l'independance des tests
+    vis-a-vis d'une base reelle.
+    """
+
+    if not settings.is_test:
+        mongo.connect()
+        # Un run de scraping reste "running" en base uniquement si le process a
+        # ete tue en plein scraping : sans ce nettoyage, le verrou anti-
+        # concurrence par source (index partiel unique) resterait bloque
+        # indefiniment apres un redemarrage (voir plan_scraping.md section 8).
+        orphaned = scraping_repository.reset_orphaned_running_runs(mongo.get_database())
+        if orphaned:
+            logger.warning("scraping.orphaned_runs_reset count=%d", orphaned)
     try:
         yield
     finally:
         ocr_service.close_client()
+        if not settings.is_test:
+            mongo.close()
 
 
 app = FastAPI(
@@ -136,8 +168,15 @@ def health() -> Dict[str, str]:
 app.include_router(auth_router, prefix=settings.API_PREFIX)
 app.include_router(cv_router, prefix=settings.API_PREFIX)
 app.include_router(cv_sections_router, prefix=settings.API_PREFIX)
+app.include_router(cv_templates_router, prefix=settings.API_PREFIX)
+app.include_router(cv_versions_router, prefix=settings.API_PREFIX)
+app.include_router(cv_improve_router, prefix=settings.API_PREFIX)
 app.include_router(ai_router, prefix=settings.API_PREFIX)
 app.include_router(cv_import_router, prefix=settings.API_PREFIX)
+app.include_router(admin_router, prefix=settings.API_PREFIX)
+app.include_router(admin_scraping_router, prefix=settings.API_PREFIX)
+app.include_router(admin_jobs_router, prefix=settings.API_PREFIX)
+app.include_router(jobs_router, prefix=settings.API_PREFIX)
 
 # Fichiers uploades (photos de profil) : servis sous le meme prefixe /api afin
 # de rester derriere le proxy same-origin de Next.js sans configuration dediee.

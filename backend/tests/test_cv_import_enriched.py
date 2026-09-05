@@ -1,11 +1,6 @@
 """Regressions du contrat enrichi de l'import EasyOCR."""
 
-import importlib
-
 import pytest
-import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 
 from app.services import cv_import_service, ocr_service
 from app.services.ai import service as ai_service
@@ -435,72 +430,3 @@ def test_new_cv_fields_date_precision_and_nullable_language_survive_round_trip(c
     assert duplicate["professional_objective"] == body["professional_objective"]
     assert duplicate["experiences"][0]["start_date_precision"] == "month"
     assert duplicate["languages"][0]["level"] is None
-
-
-def test_enriched_migration_upgrade_and_downgrade_on_legacy_schema(monkeypatch):
-    """Execute reellement 0003 sur une representation minimale du schema 0002."""
-
-    migration = importlib.import_module("migrations.versions.0003_enrich_cv_import_data")
-    metadata = sa.MetaData()
-    sa.Table("cvs", metadata, sa.Column("id", sa.Integer, primary_key=True))
-    sa.Table("cv_experiences", metadata, sa.Column("id", sa.Integer, primary_key=True))
-    sa.Table("cv_education_entries", metadata, sa.Column("id", sa.Integer, primary_key=True))
-    sa.Table("cv_certifications", metadata, sa.Column("id", sa.Integer, primary_key=True))
-    sa.Table("cv_projects", metadata, sa.Column("id", sa.Integer, primary_key=True))
-    sa.Table(
-        "cv_languages",
-        metadata,
-        sa.Column("id", sa.Integer, primary_key=True),
-        sa.Column("level_scale", sa.String(10), nullable=False, server_default="descriptive"),
-        sa.Column("level", sa.String(20), nullable=False),
-    )
-    engine = sa.create_engine("sqlite://")
-    metadata.create_all(engine)
-
-    with engine.begin() as connection:
-        monkeypatch.setattr(
-            migration,
-            "op",
-            Operations(MigrationContext.configure(connection)),
-        )
-        migration.upgrade()
-
-        columns = {
-            table: {column["name"]: column for column in sa.inspect(connection).get_columns(table)}
-            for table in (
-                "cvs",
-                "cv_experiences",
-                "cv_education_entries",
-                "cv_certifications",
-                "cv_projects",
-                "cv_languages",
-            )
-        }
-        assert {"age", "region", "professional_objective", "years_experience"} <= set(columns["cvs"])
-        assert {"start_date_precision", "end_date_precision"} <= set(columns["cv_experiences"])
-        assert {"start_date_precision", "end_date_precision"} <= set(columns["cv_education_entries"])
-        assert {"issue_date_precision", "expiry_date_precision"} <= set(columns["cv_certifications"])
-        assert {"start_date_precision", "end_date_precision"} <= set(columns["cv_projects"])
-        assert columns["cv_languages"]["level"]["nullable"] is True
-        assert columns["cv_languages"]["level_scale"]["type"].length == 20
-
-        connection.execute(sa.text("INSERT INTO cv_languages (id, level) VALUES (1, NULL)"))
-        migration.downgrade()
-
-        downgraded = {
-            table: {column["name"]: column for column in sa.inspect(connection).get_columns(table)}
-            for table in (
-                "cvs",
-                "cv_experiences",
-                "cv_education_entries",
-                "cv_certifications",
-                "cv_projects",
-                "cv_languages",
-            )
-        }
-        assert "age" not in downgraded["cvs"]
-        assert "start_date_precision" not in downgraded["cv_experiences"]
-        assert "issue_date_precision" not in downgraded["cv_certifications"]
-        assert downgraded["cv_languages"]["level"]["nullable"] is False
-        assert downgraded["cv_languages"]["level_scale"]["type"].length == 10
-        assert connection.scalar(sa.text("SELECT level FROM cv_languages WHERE id = 1")) == ""

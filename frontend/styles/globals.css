@@ -34,6 +34,10 @@
   --color-danger-surface: oklch(0.97 0.015 25);
   --color-danger-border: oklch(0.85 0.07 25);
 
+  /* Succes (distinct de l'accent : reste lisible si l'accent change de teinte) */
+  --color-success: oklch(0.5 0.15 145);
+  --color-success-soft: oklch(0.94 0.04 145);
+
   /* Bande sombre (temoignages, footer) */
   --color-dark-bg: #1c1b17;
   --color-dark-surface: #26241f;
@@ -77,7 +81,17 @@ body {
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* Colonne flex + main extensible : le footer reste colle en bas de la
+     fenetre meme quand une page a peu de contenu (ex. offre sans description). */
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body > main {
+  flex: 1 0 auto;
+  min-width: 0;
 }
 
 h1,

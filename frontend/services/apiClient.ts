@@ -1,13 +1,21 @@
 import { ApiError, type ApiErrorBody } from "@/types";
 
 const DEFAULT_TIMEOUT_MS = 30000;
-// Les appels IA (services/ai.ts, import de CV) peuvent prendre 30 a 60s avec
-// le fournisseur configure : on laisse une marge au-dela du timeout cote
-// backend (AI_TIMEOUT_SECONDS=90) plutot que de couper une requete en cours.
-export const AI_TIMEOUT_MS = 100000;
+// Les appels IA simples (resume, reecriture, amelioration d'experience)
+// traversent une chaine de secours cote backend (Baseten -> NVIDIA -> Gemini,
+// voir ai/service.py::_build_attempt_chain) : chaque palier peut consommer
+// jusqu'a AI_TIMEOUT_SECONDS/GEMINI_TIMEOUT_SECONDS (90s chacun, core/config.py)
+// avant de basculer au suivant. Pire cas reel : ~180s (NVIDIA indisponible +
+// Gemini en dernier recours). Une marge trop courte ici fait echouer cote
+// client une requete que le backend aurait fini par honorer.
+export const AI_TIMEOUT_MS = 200000;
 // L'import de CV peut en plus passer par l'OCR (PDF scanne, image) avant la
 // structuration IA : la latence cumulee peut depasser AI_TIMEOUT_MS.
 export const CV_IMPORT_TIMEOUT_MS = 420000;
+// Le PDF/PNG/JPEG passe par un navigateur headless cote backend (navigation
+// + rendu + capture, voir services/cv_export_service.py) : plus lent qu'un
+// simple appel API, mais nettement plus court qu'un import.
+export const CV_EXPORT_TIMEOUT_MS = 45000;
 
 function isOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
@@ -122,6 +130,55 @@ async function uploadFile<T>(
   return responseBody as T;
 }
 
+interface BlobResult {
+  blob: Blob;
+  filename: string | null;
+}
+
+function filenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const match = /filename="?([^";]+)"?/i.exec(header);
+  return match ? match[1] : null;
+}
+
+/**
+ * Comme `request`, mais pour un fichier binaire (export CV) plutot qu'une
+ * reponse JSON : pas de parsing JSON systematique, le nom de fichier suggere
+ * par le backend (Content-Disposition) est renvoye pour le declenchement du
+ * telechargement cote appelant.
+ */
+async function getBlob(path: string, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<BlobResult> {
+  if (isOffline()) {
+    throw new ApiError(0, { message: "Vous êtes hors connexion. Vérifiez votre réseau et réessayez." });
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { credentials: "include", signal: controller.signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new ApiError(0, { message: "La requête a expiré. Vérifiez votre connexion et réessayez." });
+    }
+    throw new ApiError(0, { message: "Impossible de contacter le serveur. Vérifiez votre connexion." });
+  } finally {
+    window.clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    const isJson = response.headers.get("content-type")?.includes("application/json");
+    const body: ApiErrorBody = isJson ? await response.json() : { message: nonJsonErrorMessage(response.status) };
+    throw new ApiError(response.status, body);
+  }
+
+  return {
+    blob: await response.blob(),
+    filename: filenameFromContentDisposition(response.headers.get("content-disposition")),
+  };
+}
+
 // FastAPI leve une erreur 422 si un corps JSON est attendu (meme un schema
 // dont tous les champs sont optionnels) mais qu'aucun corps n'est envoye du
 // tout : on serialise donc toujours au moins "{}" plutot que d'omettre le
@@ -156,4 +213,5 @@ export const apiClient = {
     }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   uploadFile,
+  getBlob,
 };

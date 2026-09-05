@@ -651,7 +651,7 @@ Les problèmes détectés sont affichés avec des **corrections proposées**. Ce
 |---|---|
 | **Export PDF** | Rendu React/HTML/CSS puis impression PDF du navigateur. Format de référence. |
 | **Export DOCX** | Génération via `python-docx`, pour les candidatures exigeant un format éditable. |
-| **Sauvegarde du CV** | Persistance en base PostgreSQL. |
+| **Sauvegarde du CV** | Persistance en base MongoDB. |
 | **Versioning** | Historique des versions (`CVVersion`), consultation et restauration. |
 | **Partage par lien** | Lien de consultation du CV — *prévu, [Phase 7](#phase-7--version-avancée)*. |
 | **Intégration ATS** | Envoi direct vers un ATS — *piste d'évolution, non engagée*. |
@@ -678,7 +678,7 @@ Les problèmes détectés sont affichés avec des **corrections proposées**. Ce
           ┌───────────────────┼───────────────────┐
           │                   │                   │
           ▼                   ▼                   ▼
-     PostgreSQL         AI / NLP Engine        Renderer
+      MongoDB           AI / NLP Engine        Renderer
           │                   │                   │
           │          ┌────────┼────────┐          │
           │          │        │        │          │
@@ -698,7 +698,7 @@ Les problèmes détectés sont affichés avec des **corrections proposées**. Ce
 | **Frontend (React / Next.js)** | Interface, formulaires, prévisualisation, dialogue conversationnel. Ne contient aucune logique métier IA. |
 | **Backend API (FastAPI)** | Exposition REST, authentification, orchestration des services, persistance. |
 | **OCR (EasyOCR)** | Reconnaissance des PDF/images en service HTTP séparé; pages, lignes et bbox (blocs/ordre de lecture reconstruits côté backend). |
-| **PostgreSQL** | Stockage des utilisateurs, profils, offres, analyses, CV, versions, `DesignSpecification` et rapports qualité. |
+| **MongoDB** | Stockage des utilisateurs, profils, offres, analyses, CV, versions, `DesignSpecification` et rapports qualité. |
 | **Moteur IA (LLM)** | Génération du contenu rédactionnel et de la `DesignSpecification`, sous contraintes de sortie structurée. |
 | **Moteur NLP** | Extraction des compétences, mots-clés, secteur et séniorité depuis les offres et les CV importés. |
 | **Matching Engine** | Comparaison lexicale et sémantique profil ↔ offre, calcul du Match Score. |
@@ -709,7 +709,7 @@ Les problèmes détectés sont affichés avec des **corrections proposées**. Ce
 ### Flux principal
 
 ```text
-Next.js  ──HTTP/JSON──▶  FastAPI  ──SQL──▶  PostgreSQL
+Next.js  ──HTTP/JSON──▶  FastAPI  ──Mongo──▶  MongoDB
                                 │
                                 ├──▶  NLP Engine        (spaCy / Transformers)
                                 ├──▶  Matching Engine   (Sentence Transformers + Cosine Similarity)
@@ -755,11 +755,14 @@ Responsabilités backend :
 - Gestion du **Quality Gate**
 - Gestion des **exports PDF / DOCX**
 
-### Base de données — PostgreSQL
+### Base de données — MongoDB
 
-- Schéma **relationnel** avec clés primaires et étrangères explicites.
-- **Migrations** versionnées.
-- Connexion au backend via une couche d'accès dédiée.
+- Modèle **documentaire** : un CV et ses sections répétables (expériences,
+  formations, ...) sont imbriqués dans un seul document `cvs`, plutôt que
+  répartis sur plusieurs tables.
+- Pas de migrations de schéma : MongoDB n'impose pas de structure fixe.
+- Connexion au backend via une couche d'accès dédiée (voir
+  `app/database/mongo.py`).
 
 Entités persistées : utilisateurs, profils candidats, CV, expériences, formations, compétences, langues, projets, offres d'emploi, analyses de poste, résultats de matching, versions de CV, `DesignSpecification`, rapports de qualité.
 
@@ -810,7 +813,7 @@ Entités persistées : utilisateurs, profils candidats, CV, expériences, format
 |---|---|
 | Frontend | React + Next.js |
 | Backend | Python + Flask + FastAPI |
-| Database | PostgreSQL |
+| Database | MongoDB |
 | API | REST API |
 | NLP | spaCy + Transformers |
 | Embeddings | Sentence Transformers |
@@ -881,7 +884,7 @@ ai-cv-generator/
 │   ├── utils/
 │   └── tests/
 │
-├── database/                      # PostgreSQL
+├── database/                      # MongoDB
 │   ├── migrations/
 │   ├── seeds/
 │   └── scripts/
@@ -924,7 +927,7 @@ ai-cv-generator/
 | `services/design/` | Construction et validation de la `DesignSpecification`. |
 | `services/quality/` | Quality Gate : contenu, layout, ATS. |
 | `frontend/components/cv-preview/` | Rendu `CvDocument` et impression PDF navigateur. |
-| `database/` | Connexion, session, modèles ORM. |
+| `database/` | Connexion MongoDB, modèles de domaine (`models_mongo/`). |
 | `utils/` | Utilitaires transverses. |
 | `tests/` | Tests backend. |
 
@@ -932,7 +935,7 @@ ai-cv-generator/
 
 | Dossier | Contenu |
 |---|---|
-| `migrations/` | Migrations versionnées du schéma PostgreSQL. |
+| `migrations/` | `scripts/migrate_postgres_to_mongodb.py` : reprise ponctuelle d'anciennes données PostgreSQL (MongoDB n'a pas de schéma à migrer). |
 | `seeds/` | Jeux de données d'amorçage (référentiels de compétences, secteurs). |
 | `scripts/` | Scripts d'initialisation, de sauvegarde et de maintenance. |
 
@@ -949,8 +952,8 @@ Les relations entre tables et les scripts d'initialisation sont documentés dans
 | Node.js | 20 ou plus récent (24 testé localement) |
 | Python backend | 3.9 x64 |
 | Python OCR | 3.9 x64, environnement séparé |
-| PostgreSQL | 16 |
-| Docker | optionnel, utilisé uniquement pour PostgreSQL |
+| MongoDB | 6 ou plus récent |
+| Docker | optionnel, utilisé uniquement pour MongoDB |
 
 ### Récupération du projet
 
@@ -959,7 +962,7 @@ git clone <repository-url>
 cd ai-cv-generator
 ```
 
-### Configuration et PostgreSQL
+### Configuration et MongoDB
 
 ```powershell
 Copy-Item .env.example .env
@@ -967,7 +970,10 @@ docker compose up -d
 ```
 
 Renseigner au minimum `JWT_SECRET_KEY` et, pour la structuration automatique,
-`AI_API_KEY`. Le fichier `docker-compose.yml` ne lance que PostgreSQL.
+`AI_API_KEY`. Le fichier `docker-compose.yml` ne lance que MongoDB
+(`MONGODB_URI`, par défaut `mongodb://localhost:27017`). Un service MongoDB
+déjà installé nativement (Windows service, etc.) convient aussi bien : seule
+`MONGODB_URI` compte.
 
 ### Backend — FastAPI
 
@@ -977,9 +983,15 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
-python -m alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
+
+MongoDB n'a pas de migrations de schéma à appliquer : les index utiles
+(`users.email` unique, `cvs.user_id`, `cv_versions.cv_id`) sont créés
+automatiquement à la connexion (voir `app/database/mongo.py`).
+
+Pour reprendre d'anciennes données PostgreSQL (installation pré-migration),
+voir `backend/scripts/migrate_postgres_to_mongodb.py`.
 
 Le backend ne contient ni PyTorch ni EasyOCR : il dialogue avec le
 service OCR en HTTP via `OCR_SERVICE_URL`.
@@ -1032,7 +1044,8 @@ timeout client de 420 secondes; le proxy Next.js attend 450 secondes.
 
 | Variable | Description | Exemple |
 |---|---|---|
-| `DATABASE_URL` | Chaîne de connexion PostgreSQL | `postgresql://user:password@localhost:5432/ai_cv_generator` |
+| `MONGODB_URI` | Chaîne de connexion MongoDB | `mongodb://localhost:27017` |
+| `MONGODB_DB_NAME` | Base MongoDB utilisée | `tunwork` |
 | `LLM_API_KEY` | Clé d'accès à l'API du LLM | *à confirmer* |
 | `JWT_SECRET` | Secret de signature des tokens JWT | *valeur aléatoire longue* |
 
@@ -1499,7 +1512,7 @@ Un CV est un document contenant des **données personnelles**. Les points suivan
 | **Tests anti-hallucination** | Vérifier que chaque fait du CV généré est traçable jusqu'au profil candidat, et qu'un prompt demandant une information inexistante est refusé. |
 | **Tests ATS** | Vérifier qu'un PDF généré en mode ATS strict reste correctement parsable. |
 | **Tests visuels** | Vérifier l'absence de débordement, de chevauchement et de coupure de section entre pages. |
-| **Tests d'intégration** | Vérifier le flux complet `Frontend → API → PostgreSQL → IA → Export`. |
+| **Tests d'intégration** | Vérifier le flux complet `Frontend → API → MongoDB → IA → Export`. |
 
 Arborescence : [`tests/unit/`](tests/unit/), [`tests/integration/`](tests/integration/), [`tests/ai/`](tests/ai/), [`tests/ats/`](tests/ats/).
 
@@ -1558,14 +1571,12 @@ Arborescence : [`tests/unit/`](tests/unit/), [`tests/integration/`](tests/integr
 - [ ] Configurer la validation des requêtes
 - [ ] Configurer la gestion des erreurs
 
-**Database — PostgreSQL**
-- [ ] Installer / configurer PostgreSQL
-- [ ] Créer la base de données
-- [ ] Définir le modèle de données
-- [ ] Créer les tables
-- [ ] Créer les relations
-- [ ] Configurer les migrations
-- [ ] Connecter PostgreSQL au backend
+**Database — MongoDB**
+- [x] Installer / configurer MongoDB
+- [x] Créer la base de données
+- [x] Définir le modèle documentaire (documents imbriqués vs références)
+- [x] Créer les index
+- [x] Connecter MongoDB au backend
 
 **Modèles de données initiaux**
 - [ ] `User`
@@ -1585,8 +1596,8 @@ Arborescence : [`tests/unit/`](tests/unit/), [`tests/integration/`](tests/integr
 
 **Intégration**
 - [ ] Connecter React / Next.js à Flask / FastAPI
-- [ ] Connecter Flask / FastAPI à PostgreSQL
-- [ ] Tester le flux `Frontend → API → PostgreSQL`
+- [x] Connecter Flask / FastAPI à MongoDB
+- [x] Tester le flux `Frontend → API → MongoDB`
 - [ ] Ajouter la première intégration LLM
 
 ### Phase 2 — NLP & Matching
@@ -1619,7 +1630,7 @@ Arborescence : [`tests/unit/`](tests/unit/), [`tests/integration/`](tests/integr
 ### Phase 6 — Export
 - [ ] PDF
 - [ ] DOCX
-- [ ] Sauvegarde dans PostgreSQL
+- [x] Sauvegarde dans MongoDB
 - [ ] Versioning
 
 ### Phase 7 — Version avancée
@@ -1716,7 +1727,7 @@ La licence du projet n'est pas encore arrêtée. Une fois choisie :
 | Objectif de latence | À confirmer |
 | SLA | À confirmer |
 | Licence finale | À confirmer |
-| Versions de Node.js, Python et PostgreSQL | À confirmer |
+| Versions de Node.js, Python et MongoDB | À confirmer |
 
 ---
 
@@ -1735,8 +1746,8 @@ La licence du projet n'est pas encore arrêtée. Une fois choisie :
 - [x] La stack technique est précisée
 - [x] Le frontend React / Next.js est documenté
 - [x] Le backend Flask / FastAPI est documenté
-- [x] PostgreSQL est documenté
-- [x] Le flux React / Next.js → Flask / FastAPI → PostgreSQL est expliqué
+- [x] MongoDB est documenté
+- [x] Le flux React / Next.js → Flask / FastAPI → MongoDB est expliqué
 - [x] La structure du repository est expliquée
 - [x] L'installation est documentée
 - [x] La configuration est documentée

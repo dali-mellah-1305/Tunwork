@@ -1,7 +1,10 @@
+export type UserRole = "USER" | "ADMIN";
+
 export interface User {
   id: number;
   full_name: string;
   email: string;
+  role: UserRole;
   is_active: boolean;
   created_at: string;
 }
@@ -23,6 +26,19 @@ export interface RegisterPayload {
   password: string;
   password_confirm: string;
   accept_terms: boolean;
+}
+
+export interface ForgotPasswordPayload {
+  email: string;
+  new_password: string;
+  new_password_confirm: string;
+}
+
+export interface ProfileUpdatePayload {
+  full_name?: string;
+  email?: string;
+  current_password?: string;
+  new_password?: string;
 }
 
 export interface ApiErrorBody {

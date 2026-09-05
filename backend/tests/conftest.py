@@ -1,8 +1,8 @@
 """Fixtures de test.
 
-Les tests s'executent sur une base SQLite en memoire afin de rester
-independants d'une instance PostgreSQL. Le modele n'utilise que des types
-portables, la structure testee est donc identique a celle de production.
+Les tests s'executent sur une base MongoDB simulee en memoire (`mongomock`),
+afin de rester independants d'une instance MongoDB reelle - meme principe
+que la base SQLite en memoire utilisee avant la migration.
 """
 
 import os
@@ -10,11 +10,10 @@ import sys
 from pathlib import Path
 from typing import Generator
 
+import mongomock
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from pymongo.database import Database
 
 # Permet `import app...` lorsque pytest est lance depuis backend/
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -22,45 +21,50 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-not-used-in-production")
 os.environ.setdefault("ENVIRONMENT", "test")
 
-from app.database.base import Base  # noqa: E402
-from app.database.session import get_db  # noqa: E402
+from app.database import get_db  # noqa: E402
+from app.database.mongo import _ensure_indexes  # noqa: E402
 from app.main import app  # noqa: E402
 
-test_engine = create_engine(
-    "sqlite+pysqlite:///:memory:",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-TestingSessionLocal = sessionmaker(bind=test_engine, autocommit=False, autoflush=False)
+_mongo_client = mongomock.MongoClient()
+
+
+def _test_database() -> Database:
+    return _mongo_client["test"]
 
 
 @pytest.fixture(autouse=True)
 def _database() -> Generator[None, None, None]:
-    """Recree un schema vierge avant chaque test."""
-    Base.metadata.create_all(bind=test_engine)
+    """Recree une base Mongo (mongomock) vierge avant chaque test."""
+    _mongo_client.drop_database("test")
+    _ensure_indexes(_test_database())
     yield
-    Base.metadata.drop_all(bind=test_engine)
+
+
+@pytest.fixture(autouse=True)
+def _disable_real_external_llm_calls(monkeypatch) -> Generator[None, None, None]:
+    """Aucun test ne depend d'une cle LLM presente sur la machine.
+
+    Les tests de routage remplacent explicitement ces doubles par leurs
+    clients controles.
+    """
+    from app.services.ai import service as ai_service
+
+    monkeypatch.setattr(ai_service, "get_baseten_client", lambda: None)
+    monkeypatch.setattr(ai_service, "get_gemini_client", lambda: None)
+    yield
 
 
 @pytest.fixture
-def db_session() -> Generator[Session, None, None]:
-    session = TestingSessionLocal()
-    try:
-        yield session
-    finally:
-        session.close()
+def db_session() -> Generator[Database, None, None]:
+    yield _test_database()
 
 
 @pytest.fixture
 def client() -> Generator[TestClient, None, None]:
     """Client HTTP branche sur la base de test."""
 
-    def _override_get_db() -> Generator[Session, None, None]:
-        session = TestingSessionLocal()
-        try:
-            yield session
-        finally:
-            session.close()
+    def _override_get_db() -> Generator[Database, None, None]:
+        yield _test_database()
 
     app.dependency_overrides[get_db] = _override_get_db
     with TestClient(app) as test_client:

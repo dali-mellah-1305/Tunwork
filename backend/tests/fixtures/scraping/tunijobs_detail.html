@@ -1,0 +1,38 @@
+<!--
+Fixture reconstituee a la main a partir de la structure verifiee sur une
+page detail TuniJobs reelle le 2026-08-29 (bloc JSON-LD JobPosting complet +
+grille meta "label / valeur"). Le HTML de description contient volontairement
+une balise <script> et un attribut onerror pour verifier la sanitization.
+-->
+<html>
+<head>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "JobPosting",
+  "title": "Recrutement Conseiller Immobilier Commercial (H/F)",
+  "description": "<p><strong>A propos</strong></p><img src=x onerror=alert(2)><p>Poste a pourvoir a Tunis.</p>",
+  "datePosted": "2026-08-20T12:54:11.891Z",
+  "validThrough": "2026-09-19T12:54:11.891Z",
+  "hiringOrganization": {"@type": "Organization", "name": "gtsimmo"},
+  "skills": ["Négociation B2B"],
+  "jobLocation": {
+    "@type": "Place",
+    "address": {"@type": "PostalAddress", "addressLocality": "Montplaisir", "addressRegion": "Tunis", "addressCountry": "TN"}
+  }
+}
+</script>
+</head>
+<body>
+<h1>Recrutement Conseiller Immobilier Commercial (H/F)</h1>
+<div>
+  <p class="text-xs sm:!text-sm font-medium text-gray-500">Expérience</p><p class="font-medium text-gray-800">2-5 ans</p>
+</div>
+<div>
+  <p class="text-xs sm:!text-sm font-medium text-gray-500">Type d'emploi</p><p class="font-medium text-gray-800">CDD</p>
+</div>
+<div>
+  <p class="text-xs sm:!text-sm font-medium text-gray-500">Niveau d'étude</p><p class="font-medium text-gray-800">—</p>
+</div>
+</body>
+</html>
