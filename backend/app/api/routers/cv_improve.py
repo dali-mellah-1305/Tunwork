@@ -15,15 +15,19 @@ Design est la seule action qui ecrit directement - elle ne fait que deplacer
 des reglages de mise en forme, sans jamais toucher au contenu.
 """
 
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pymongo.database import Database
 
 from app.api.deps import get_current_user
+from app.api.device import get_device_hash
 from app.database import get_db
 from app.models_mongo.user import User
-from app.schemas.cv import CvRead
+from app.schemas.ai_quota import QuotaRead
+from app.schemas.cv import CvRead, DesignSettings
 from app.schemas.cv_improve import (
     AuditFixRequest,
     AuditFixResponse,
@@ -37,6 +41,7 @@ from app.schemas.cv_improve import (
 )
 from app.schemas.cv_version import ProposalCheckRead
 from app.services import (
+    ai_quota_service,
     ats_service,
     cv_audit_service,
     cv_formatting,
@@ -49,8 +54,16 @@ from app.services import (
 )
 from app.services.ai import improve_options
 from app.services.ai import service as ai_service
+from app.services.ai import usage_context
 
 router = APIRouter(prefix="/cv", tags=["cv-improve"])
+
+# En-tete facultatif portant l'identifiant de generation (idempotence quota,
+# voir 3_Essaies.md section G) : QuickImprovePanel declenche /improve/content
+# ET /improve/form en parallele pour un seul clic candidat et leur fait
+# partager le meme en-tete, afin qu'un seul essai soit reserve pour les deux
+# appels. Absent -> chaque requete est traitee comme une action independante.
+GENERATION_ID_HEADER = "X-Generation-Id"
 
 
 def _get_owned_cv(db: Database, cv_id: int, current_user: User):
@@ -64,6 +77,29 @@ def _unavailable() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail="Le service IA est momentanément indisponible.",
+    )
+
+
+def _quota_exceeded(state: ai_quota_service.QuotaState) -> HTTPException:
+    """429 : quota profil et/ou appareil epuise. Compose AVANT tout appel IA (3_Essaies.md section G)."""
+    quota = QuotaRead.from_state(state)
+    headers = None
+    if quota.next_available_at is not None:
+        # Heure locale du serveur : aucune notion de fuseau utilisateur n'existe
+        # ailleurs dans ce projet (deploiement mono-fuseau) - voir 3_Essaies.md.
+        local_time = quota.next_available_at.astimezone().strftime("%H:%M")
+        message = (
+            "Limite de génération atteinte. Votre prochaine génération sera "
+            "disponible à partir de {0}.".format(local_time)
+        )
+        retry_after = max(1, int((quota.next_available_at - datetime.now(timezone.utc)).total_seconds()))
+        headers = {"Retry-After": str(retry_after)}
+    else:
+        message = "Limite de génération atteinte. Réessayez dans quelques instants."
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail={"message": message, "reason": "RATE_LIMIT_REACHED", "quota": quota.model_dump(mode="json")},
+        headers=headers,
     )
 
 
@@ -122,6 +158,37 @@ def style_contrast(
     return ContrastCheckResponse(**cv_style_catalog.accessible_variant(color))
 
 
+@router.get(
+    "/{cv_id}/style/preview",
+    response_model=DesignSettings,
+    summary="Simuler les reglages qu'appliquerait un modele (sans rien ecrire)",
+)
+def style_preview(
+    cv_id: int,
+    template_id: str = Query(..., description="Modele dont on veut simuler l'application."),
+    db: Database = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DesignSettings:
+    """Reponse au bouton "Aperçu" de la bibliotheque de modeles.
+
+    Un modele n'est PAS seulement un composant de rendu : son identite
+    visuelle vient aussi de son preset de `design_settings` (couleurs,
+    polices, colonnes, frise...). Un apercu qui ne changerait que
+    `template_id` afficherait donc le bon gabarit avec l'ancien habillage -
+    trois modeles d'une meme famille y paraitraient identiques.
+
+    Cette route renvoie les reglages FUSIONNES via
+    `cv_template_catalog.design_settings_for`, la meme fonction qu'utilise
+    `PATCH /{cv_id}/style` pour ecrire : l'apercu montre donc exactement ce
+    que "Sélectionner" produira, sans rien enregistrer ni versionner tant que
+    le candidat n'a pas confirme.
+    """
+    cv = _get_owned_cv(db, cv_id, current_user)
+    if not cv_template_catalog.is_known_template(template_id):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Modèle de CV inconnu.")
+    return DesignSettings.model_validate(cv_template_catalog.design_settings_for(cv.design_settings, template_id))
+
+
 @router.patch("/{cv_id}/style", response_model=CvRead, summary="Appliquer des reglages de mise en forme")
 def update_style(
     cv_id: int,
@@ -151,9 +218,20 @@ def update_style(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Modèle de CV inconnu."
             )
+        # Un modele retire du catalogue reste lisible/exportable par les CV
+        # qui l'utilisent deja (cf. `get_template`), mais ne doit plus pouvoir
+        # etre CHOISI - sinon un lien d'apercu perime le reactiverait de fait.
+        if not cv_template_catalog.is_active_template(db, payload.template_id):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Ce modèle n'est plus disponible dans la bibliothèque.",
+            )
         template = cv_template_catalog.get_template(payload.template_id)
         updates["template_id"] = payload.template_id
-        design_patch.update(template["design_preset"])
+        # `design_preset` : meme accesseur que celui derriere
+        # GET /style/preview, donc ce qui est ecrit ici est exactement ce que
+        # le candidat a vu en apercu avant de confirmer.
+        design_patch.update(cv_template_catalog.design_preset(payload.template_id))
         chosen_template_name = template["name"]
 
     if payload.design_settings is not None:
@@ -209,34 +287,57 @@ def content_options(
 def improve_content(
     cv_id: int,
     payload: ImproveContentRequest,
+    request: Request,
     db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    device_hash: str = Depends(get_device_hash),
 ) -> ImproveResponse:
     cv = _get_owned_cv(db, cv_id, current_user)
 
-    try:
-        proposals, missing = ai_service.improve(
-            cv,
-            kind="content",
-            sections=list(payload.sections),
-            option_keys=list(payload.options),
-            parameters={
-                "intensity": payload.intensity,
-                "tone": payload.tone,
-                "length": payload.length,
-            },
-            experience_indexes=payload.experience_indexes,
-            free_note=payload.free_note,
-            job_description=payload.job_description,
-            target_role=payload.target_role,
-        )
-    except ai_service.AIServiceUnavailableError:
+    # Verifie AVANT toute reservation : si aucun palier n'est configure,
+    # aucun appel reseau n'aura lieu (voir ai_service._complete_with_model),
+    # donc aucun essai ne doit etre consomme (3_Essaies.md section 7).
+    if not ai_service.is_configured():
         raise _unavailable()
+
+    generation_id = request.headers.get(GENERATION_ID_HEADER) or str(uuid4())
+    try:
+        quota_state = ai_quota_service.reserve_attempt(
+            db, current_user.id, device_hash, generation_id, "improve_content"
+        )
+    except ai_quota_service.QuotaExceededError as exc:
+        raise _quota_exceeded(exc.state)
+
+    try:
+        with usage_context.track(db, user_id=current_user.id, feature="improve_content", cv_id=cv_id):
+            proposals, missing = ai_service.improve(
+                cv,
+                kind="content",
+                sections=list(payload.sections),
+                option_keys=list(payload.options),
+                parameters={
+                    "intensity": payload.intensity,
+                    "tone": payload.tone,
+                    "length": payload.length,
+                },
+                experience_indexes=payload.experience_indexes,
+                free_note=payload.free_note,
+                job_description=payload.job_description,
+                target_role=payload.target_role,
+            )
+    except ai_service.AIServiceUnavailableError:
+        # Le fournisseur a ete contacte (au moins une fois dans la chaine de
+        # fallback) : des tokens ont pu etre factures, l'essai reste consomme.
+        ai_quota_service.finalize_attempt(db, generation_id, "failed")
+        raise _unavailable()
+
+    ai_quota_service.finalize_attempt(db, generation_id, "succeeded")
 
     return ImproveResponse(
         proposals=_validated(db, cv.id, proposals),
         missing_info=[MissingInfoRead(**item) for item in missing],
         deterministic_count=0,
+        quota=QuotaRead.from_state(quota_state),
     )
 
 
@@ -257,14 +358,22 @@ def form_options(
 def improve_form(
     cv_id: int,
     payload: ImproveFormRequest,
+    request: Request,
     db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    device_hash: str = Depends(get_device_hash),
 ) -> ImproveResponse:
     """Deux passes : coherence typographique en code, puis redaction par le modele.
 
     Si le modele est indisponible mais que des options deterministes ont ete
     cochees, on renvoie quand meme leurs corrections plutot que d'echouer :
     c'est precisement le genre de fonctionnalite qui doit continuer a marcher.
+
+    Quota : QuickImprovePanel declenche ce bouton ET `/improve/content` en
+    parallele pour un seul clic candidat (voir GENERATION_ID_HEADER) - un
+    essai n'est reserve que si le modele est effectivement sollicite. Si l'IA
+    n'est pas configuree mais que des corrections deterministes existent, la
+    reponse reste 200 sans consommer d'essai (aucun appel reseau n'a lieu).
     """
     cv = _get_owned_cv(db, cv_id, current_user)
 
@@ -273,24 +382,43 @@ def improve_form(
     ai_proposals: List[Dict[str, Any]] = []
     missing: List[Dict[str, str]] = []
     ai_available = True
-    try:
-        ai_proposals, missing = ai_service.improve(
-            cv,
-            kind="form",
-            sections=list(payload.sections),
-            option_keys=list(payload.options),
-            parameters={
-                "bullet_length": payload.bullet_length,
-                "vocabulary": payload.vocabulary,
-                "register": payload.register_level,
-            },
-            experience_indexes=payload.experience_indexes,
-            free_note=payload.free_note,
-        )
-    except ai_service.AIServiceUnavailableError:
+    quota_state: Optional[ai_quota_service.QuotaState] = None
+
+    if not ai_service.is_configured():
         if not deterministic:
             raise _unavailable()
         ai_available = False
+        quota_state = ai_quota_service.peek_quota(db, current_user.id, device_hash)
+    else:
+        generation_id = request.headers.get(GENERATION_ID_HEADER) or str(uuid4())
+        try:
+            quota_state = ai_quota_service.reserve_attempt(
+                db, current_user.id, device_hash, generation_id, "improve_form"
+            )
+        except ai_quota_service.QuotaExceededError as exc:
+            raise _quota_exceeded(exc.state)
+
+        try:
+            with usage_context.track(db, user_id=current_user.id, feature="improve_form", cv_id=cv_id):
+                ai_proposals, missing = ai_service.improve(
+                    cv,
+                    kind="form",
+                    sections=list(payload.sections),
+                    option_keys=list(payload.options),
+                    parameters={
+                        "bullet_length": payload.bullet_length,
+                        "vocabulary": payload.vocabulary,
+                        "register": payload.register_level,
+                    },
+                    experience_indexes=payload.experience_indexes,
+                    free_note=payload.free_note,
+                )
+            ai_quota_service.finalize_attempt(db, generation_id, "succeeded")
+        except ai_service.AIServiceUnavailableError:
+            ai_quota_service.finalize_attempt(db, generation_id, "failed")
+            if not deterministic:
+                raise _unavailable()
+            ai_available = False
 
     # Les corrections sures d'abord : le frontend les pre-coche et les regroupe.
     return ImproveResponse(
@@ -298,6 +426,7 @@ def improve_form(
         missing_info=[MissingInfoRead(**item) for item in missing],
         deterministic_count=len(deterministic),
         ai_available=ai_available,
+        quota=QuotaRead.from_state(quota_state) if quota_state is not None else None,
     )
 
 

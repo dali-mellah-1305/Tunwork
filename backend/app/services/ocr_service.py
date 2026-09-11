@@ -1,14 +1,15 @@
-"""Client HTTP du service EasyOCR.
+"""Client HTTP du service PaddleOCR.
 
 Le modele OCR vit dans un processus Python dedie (voir ``ocr-runtime/``). Le
-backend n'importe donc jamais PyTorch/EasyOCR : il envoie le PDF ou l'image au
-point d'entree du runtime ``POST /ocr`` et normalise la reponse dans un
-contrat interne stable (``OcrDocument``/``OcrPage``/``OcrBlock``). EasyOCR ne
-fait aucune analyse de mise en page (contrairement au precedent pipeline
-PaddleOCR-VL/PaddleX) : il renvoie des lignes de texte positionnees, sans
-regroupement en blocs ni ordre de lecture. Cette reconstruction est faite ici
-par ``ocr_layout.reconstruct_blocks`` a partir des seules coordonnees. Le
-contenu du document n'est jamais journalise.
+backend n'importe donc jamais PaddlePaddle/PaddleOCR : il envoie le PDF ou
+l'image au point d'entree du runtime ``POST /ocr`` et normalise la reponse
+dans un contrat interne stable (``OcrDocument``/``OcrPage``/``OcrBlock``).
+PaddleOCR (pipeline PP-OCRv5 Mobile : detection + reconnaissance ligne par
+ligne) ne fait pas d'analyse de mise en page/paragraphe : il renvoie des
+lignes de texte positionnees, sans regroupement en blocs ni ordre de lecture
+au-dela de l'ordre de detection. Cette reconstruction est faite ici par
+``ocr_layout.reconstruct_blocks`` a partir des seules coordonnees. Le contenu
+du document n'est jamais journalise.
 """
 
 from __future__ import annotations
@@ -29,11 +30,11 @@ logger = logging.getLogger("tunwork.ocr")
 
 PDF_FILE_TYPE = 0
 IMAGE_FILE_TYPE = 1
-_ENGINE_NAME = "EasyOCR"
+_ENGINE_NAME = "PaddleOCR"
 # Repli utilise seulement si la reponse du runtime n'indique pas sa propre
 # version (ne doit normalement jamais arriver : le runtime la rapporte
 # toujours). Tenu synchronise avec ocr-runtime/requirements.txt.
-_ENGINE_VERSION_FALLBACK = "1.7.2"
+_ENGINE_VERSION_FALLBACK = "3.7.0"
 
 
 class OCRError(Exception):
@@ -41,7 +42,7 @@ class OCRError(Exception):
 
 
 class OCRUnavailableError(OCRError):
-    """Le service EasyOCR est injoignable ou temporairement indisponible."""
+    """Le service PaddleOCR est injoignable ou temporairement indisponible."""
 
 
 class OCRBusyError(OCRUnavailableError):
@@ -66,12 +67,12 @@ class OcrBlock:
     text: str
     bbox: Optional[Tuple[float, float, float, float]] = None
     coordinate_space: str = "page_pixels"
-    # EasyOCR n'effectue aucune detection de mise en page dediee : aucun score
-    # de layout n'existe pour un bloc reconstruit. Reste explicitement absent
-    # plutot que de reutiliser a tort une autre valeur.
+    # PaddleOCR (PP-OCRv5 Mobile) n'effectue aucune detection de mise en page
+    # dediee : aucun score de layout n'existe pour un bloc reconstruit. Reste
+    # explicitement absent plutot que de reutiliser a tort une autre valeur.
     layout_confidence: Optional[float] = None
-    # A la difference de PaddleOCR-VL, EasyOCR documente une confiance de
-    # reconnaissance par detection : moyenne des lignes qui composent le bloc.
+    # PaddleOCR documente une confiance de reconnaissance par ligne detectee :
+    # moyenne des lignes qui composent le bloc.
     ocr_confidence: Optional[float] = None
 
 
@@ -273,7 +274,7 @@ def _document_markdown(pages: Sequence[OcrPage]) -> str:
 
 
 def extract_document(content: bytes, file_type: str) -> OcrDocument:
-    """Analyse un PDF ou une image brute avec le pipeline EasyOCR complet."""
+    """Analyse un PDF ou une image brute avec le pipeline PaddleOCR complet."""
 
     normalized_type = file_type.lower().strip()
     if normalized_type not in {"pdf", "image"}:

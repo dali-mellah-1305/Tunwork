@@ -1,4 +1,4 @@
-"""Smoke test sans donnees personnelles pour le service EasyOCR local."""
+"""Smoke test sans donnees personnelles pour le service PaddleOCR local."""
 
 from __future__ import annotations
 
@@ -55,20 +55,20 @@ def main() -> int:
         return 1
 
     if body.get("errorCode", 0) not in (0, None):
-        print(f"Erreur du runtime EasyOCR: {body.get('errorCode')}", file=sys.stderr)
+        print(f"Erreur du runtime PaddleOCR: {body.get('errorCode')}", file=sys.stderr)
         return 1
 
     pages = body.get("pages") or []
     if not pages:
-        print("Le runtime EasyOCR n'a retourne aucune page.", file=sys.stderr)
+        print("Le runtime PaddleOCR n'a retourne aucune page.", file=sys.stderr)
         return 1
 
     line_count = sum(len(page.get("lines") or []) for page in pages)
     if line_count == 0:
-        print("Le runtime EasyOCR n'a reconnu aucune ligne de texte.", file=sys.stderr)
+        print("Le runtime PaddleOCR n'a reconnu aucune ligne de texte.", file=sys.stderr)
         return 1
 
-    print(f"EasyOCR repond: {len(pages)} page(s), {line_count} ligne(s) reconnue(s).")
+    print(f"PaddleOCR repond: {len(pages)} page(s), {line_count} ligne(s) reconnue(s).")
     return 0
 
 

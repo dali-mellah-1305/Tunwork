@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { CvDocument } from "@/components/cv-preview/CvDocument";
+import { CvPreviewStage } from "@/components/cv-preview/CvPreviewStage";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import { useToast } from "@/hooks/useToast";
 import { cvService } from "@/services/cv";
@@ -13,6 +14,7 @@ import { cvTemplatesService } from "@/services/cvTemplates";
 import { ApiError } from "@/types";
 import type { CvExportFormat } from "@/types/cv";
 import { getMissingHighlights } from "@/utils/cvCompleteness";
+import type { ImportFieldWarnings } from "@/utils/cvImportConfidence";
 import styles from "./CvReviewPanel.module.css";
 
 const EXPORT_FORMAT_LABELS: Record<CvExportFormat, string> = {
@@ -31,9 +33,30 @@ interface CvReviewPanelProps {
  * import (les deux convergent vers le meme modele `Cv`, donc vers la meme
  * etape de revue) : reutilise `CvDocument` tel quel plutot que de reconstruire
  * un second rendu "resume de CV".
+ *
+ * C'est CE point qui garantit "aperçu final = CV telecharge" : la page
+ * d'impression capturee par le navigateur headless
+ * (app/cv/[id]/print, cv_export_service.py) rend exactement le meme
+ * `CvDocument`, a partir du meme etat serveur. La mise en scene (feuille A4,
+ * zoom, plein ecran) est deleguee a `CvPreviewStage`, purement visuelle :
+ * elle n'altere ni la largeur du document, ni ses marges, ni son corps de
+ * texte, donc jamais la fidelite a l'export.
  */
+function countImportWarnings(warnings: ImportFieldWarnings | null): number {
+  if (!warnings) return 0;
+  return (
+    warnings.personal.length +
+    warnings.summaryFields.length +
+    warnings.experiences.length +
+    warnings.education.length +
+    warnings.projects.length +
+    warnings.certifications.length +
+    warnings.languages.length
+  );
+}
+
 export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
-  const { cv, flushPending } = useCvEditor();
+  const { cv, flushPending, importFieldWarnings, dismissImportFieldWarnings } = useCvEditor();
   const router = useRouter();
   const { showToast } = useToast();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -67,6 +90,7 @@ export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
   if (!cv) return null;
 
   const missing = getMissingHighlights(cv);
+  const importWarningCount = countImportWarnings(importFieldWarnings);
   // Toujours vrai en pratique (template_id porte un defaut a la creation, cf
   // DEFAULT_TEMPLATE_ID) : garde defensive explicitement demandee par la
   // specification produit (plan4.md §9.1 / §20), pas un cas reellement
@@ -76,6 +100,14 @@ export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
   async function handleDownload() {
     setIsExporting(true);
     try {
+      // L'export est reconstruit cote serveur depuis le CV persiste : sans
+      // ce flush, un telechargement lance pendant la fenetre de debounce
+      // (900ms) recupererait une version anterieure aux dernieres saisies.
+      const saved = await flushPending();
+      if (!saved) {
+        showToast("La sauvegarde de vos dernières modifications a échoué. Réessayez avant de télécharger.", "error");
+        return;
+      }
       const { blob, filename } = await cvService.exportCv(cv!.id, exportFormat);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -106,6 +138,7 @@ export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
       // Ecriture immediate (pas via le canal debounce) : une confirmation
       // explicite doit etre enregistree avant de quitter la page.
       await cvService.update(cv!.id, { status: "completed" });
+      dismissImportFieldWarnings();
       showToast("Informations confirmées. Votre CV reste modifiable à tout moment.", "success");
       router.push("/dashboard");
     } catch (error) {
@@ -120,10 +153,19 @@ export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
       <div className={styles.header}>
         <h2 className={styles.title}>Aperçu final</h2>
         <p className={styles.description}>
-          Vérifiez vos informations avant de continuer. Assurez-vous que vos expériences, formations, coordonnées
-          et compétences sont correctes.
+          Voici votre CV tel qu&apos;il sera exporté. Vérifiez vos expériences, formations, coordonnées et
+          compétences avant de le télécharger.
         </p>
       </div>
+
+      {importWarningCount > 0 ? (
+        <Alert variant="info">
+          {importWarningCount} information{importWarningCount > 1 ? "s" : ""} extraite
+          {importWarningCount > 1 ? "s" : ""} automatiquement de votre ancien CV{" "}
+          {importWarningCount > 1 ? "restent" : "reste"} signalée{importWarningCount > 1 ? "s" : ""} par ⚠ dans les
+          sections concernées — vérifiez-les avant de finaliser.
+        </Alert>
+      ) : null}
 
       {!hasTemplate ? (
         <Alert variant="error">Veuillez sélectionner un modèle de CV.</Alert>
@@ -139,19 +181,26 @@ export function CvReviewPanel({ onEdit }: CvReviewPanelProps) {
         <Alert variant="success">Toutes les informations essentielles sont renseignées.</Alert>
       )}
 
-      {hasTemplate ? (
-        <p className={styles.templateLine}>
-          Modèle : <strong>{templateName ?? "…"}</strong>
-          <button type="button" className={styles.templateChangeLink} onClick={onEdit}>
-            Changer de modèle
-          </button>
-        </p>
-      ) : null}
-
-      <div className={styles.documentWrapper}>
+      <CvPreviewStage
+        allowFullscreen
+        documentKey={cv.template_id}
+        label={
+          hasTemplate ? (
+            <>
+              <span className={styles.templateLabel}>Modèle</span>
+              <strong className={styles.templateName}>{templateName ?? "…"}</strong>
+              <button type="button" className={styles.templateChangeLink} onClick={onEdit}>
+                Changer
+              </button>
+            </>
+          ) : null
+        }
+      >
         <CvDocument cv={cv} />
-      </div>
+      </CvPreviewStage>
 
+      {/* Barre d'actions collante : le CV occupe toute la hauteur utile, les
+          actions doivent rester atteignables sans revenir en bas de page. */}
       <div className={styles.actions}>
         <Button type="button" variant="secondary" onClick={onEdit} disabled={isConfirming}>
           Modifier mes informations

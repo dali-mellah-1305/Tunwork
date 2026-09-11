@@ -8,6 +8,7 @@ import type {
   SkillCategory,
   SkillLevel,
 } from "@/types/cv";
+import type { AiQuota } from "@/types/cvQuota";
 
 export interface CvImportOtherLink {
   label: string;
@@ -134,7 +135,7 @@ export interface CvImportFieldEvidence {
   block_id?: string | null;
   layout_confidence?: number | null;
   interpretation_confidence?: number | null;
-  /** Confiance de reconnaissance EasyOCR (moyenne des lignes du bloc). */
+  /** Confiance de reconnaissance PaddleOCR (moyenne des lignes du bloc). */
   ocr_confidence?: number | null;
 }
 
@@ -161,4 +162,5 @@ export interface CvImportDraft {
   raw_text: string;
   ai_structured: boolean;
   warnings: string[];
+  quota?: AiQuota | null;
 }

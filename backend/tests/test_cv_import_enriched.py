@@ -1,4 +1,4 @@
-"""Regressions du contrat enrichi de l'import EasyOCR."""
+"""Regressions du contrat enrichi de l'import PaddleOCR."""
 
 import pytest
 
@@ -123,8 +123,8 @@ def test_build_draft_resolves_evidence_from_real_ocr_blocks(monkeypatch):
         layout_confidence=0.94,
     )
     document = ocr_service.OcrDocument(
-        engine="EasyOCR",
-        version="1.7.2",
+        engine="PaddleOCR",
+        version="3.7.0",
         raw_text="[p1:b01|label=text]\nCamille Moreau",
         pages=(ocr_service.OcrPage(page_number=1, blocks=(block,), width=600, height=800),),
     )
@@ -228,8 +228,8 @@ def test_evidence_conflict_out_of_range_and_missing_source_null_values(monkeypat
         block_id="p1:b01", order=1, label="text", text="Camille", bbox=(1, 2, 3, 4)
     )
     document = ocr_service.OcrDocument(
-        engine="EasyOCR",
-        version="1.7.2",
+        engine="PaddleOCR",
+        version="3.7.0",
         raw_text="[p1:b01|label=text]\nCamille",
         pages=(ocr_service.OcrPage(page_number=1, blocks=(block,)),),
     )
@@ -272,8 +272,8 @@ def test_evidence_is_remapped_after_incomplete_rows_and_pruned_after_validation(
         text="Développeuse — Acme — email illisible",
     )
     document = ocr_service.OcrDocument(
-        engine="EasyOCR",
-        version="1.7.2",
+        engine="PaddleOCR",
+        version="3.7.0",
         raw_text="[p1:b01|label=text]\nDéveloppeuse — Acme — email illisible",
         pages=(ocr_service.OcrPage(page_number=1, blocks=(block,)),),
     )

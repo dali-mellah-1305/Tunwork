@@ -60,6 +60,23 @@ async function updateStyle(cvId: number, update: StyleUpdate): Promise<Cv> {
   return hydrateCv(await apiClient.patch<Cv>(`/cv/${cvId}/style`, update));
 }
 
+/**
+ * Réglages qu'appliquerait un modèle, SANS rien enregistrer — ce qui permet
+ * d'afficher un aperçu fidèle avant confirmation.
+ *
+ * Indispensable : l'identité visuelle d'un modèle ne tient pas qu'à son
+ * composant de rendu, elle vient surtout de son preset (couleurs, police,
+ * colonnes, frise). Un aperçu qui ne changerait que `template_id`
+ * afficherait le bon gabarit avec l'ancien habillage. Le serveur calcule
+ * cette fusion avec le même code que `PATCH /style`, donc l'aperçu ne peut
+ * pas diverger de ce que produira la sélection.
+ */
+async function previewStyle(cvId: number, templateId: string): Promise<DesignSettings> {
+  return apiClient.get<DesignSettings>(
+    `/cv/${cvId}/style/preview?template_id=${encodeURIComponent(templateId)}`
+  );
+}
+
 // --- Boutons Contenu et Forme -----------------------------------------------
 
 export interface ContentRequest {
@@ -92,12 +109,29 @@ async function formCatalog(cvId: number): Promise<ImproveCatalog> {
   return apiClient.get<ImproveCatalog>(`/cv/${cvId}/options/form`);
 }
 
-async function improveContent(cvId: number, payload: ContentRequest): Promise<ImproveResult> {
-  return apiClient.post<ImproveResult>(`/cv/${cvId}/improve/content`, payload, undefined, IMPROVE_TIMEOUT_MS);
+// En-tete d'idempotence du quota (voir 3_Essaies.md section G) : deux appels
+// portant le meme `generationId` (ex. Contenu + Forme declenches par le meme
+// clic, voir QuickImprovePanel) ne consomment qu'un seul essai cote backend.
+function generationHeaders(generationId?: string): RequestInit | undefined {
+  return generationId ? { headers: { "X-Generation-Id": generationId } } : undefined;
 }
 
-async function improveForm(cvId: number, payload: FormRequest): Promise<ImproveResult> {
-  return apiClient.post<ImproveResult>(`/cv/${cvId}/improve/form`, payload, undefined, IMPROVE_TIMEOUT_MS);
+async function improveContent(cvId: number, payload: ContentRequest, generationId?: string): Promise<ImproveResult> {
+  return apiClient.post<ImproveResult>(
+    `/cv/${cvId}/improve/content`,
+    payload,
+    generationHeaders(generationId),
+    IMPROVE_TIMEOUT_MS
+  );
+}
+
+async function improveForm(cvId: number, payload: FormRequest, generationId?: string): Promise<ImproveResult> {
+  return apiClient.post<ImproveResult>(
+    `/cv/${cvId}/improve/form`,
+    payload,
+    generationHeaders(generationId),
+    IMPROVE_TIMEOUT_MS
+  );
 }
 
 // --- Bouton Analyser (Audit + ATS fusionnés) --------------------------------
@@ -127,6 +161,7 @@ export const cvImproveService = {
   styleCatalog,
   checkContrast,
   updateStyle,
+  previewStyle,
   contentCatalog,
   formCatalog,
   improveContent,

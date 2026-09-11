@@ -4,6 +4,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.ai_quota import QuotaRead
+
 TEXT_MAX_LENGTH = 3000
 CONTEXT_MAX_LENGTH = 500
 JOB_DESCRIPTION_MAX_LENGTH = 5000
@@ -60,3 +62,4 @@ class AiGenerateSuggestion(BaseModel):
 class AiGenerateResponse(BaseModel):
     suggestions: List[AiGenerateSuggestion]
     flags: List[str]
+    quota: Optional[QuotaRead] = None

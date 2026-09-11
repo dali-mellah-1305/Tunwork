@@ -10,6 +10,43 @@ export type TemplateAtsLevel = "safe" | "ok" | "risk";
 export type TemplateLayoutType = "single" | "two_column" | "sidebar" | "header_band";
 export type TemplateRendererKey = "executive" | "ats" | "europass";
 
+/** Tags de public portes par un modele (voir cv_template_catalog.AUDIENCE_LABELS). */
+export type TemplateAudience =
+  | "student"
+  | "intern"
+  | "graduate"
+  | "apprentice"
+  | "junior"
+  | "freelance"
+  | "expert"
+  | "manager"
+  | "senior"
+  | "job_seeker"
+  | "international";
+
+/**
+ * Categorie de profil affichee comme filtre principal de la bibliotheque.
+ *
+ * Volontairement PAS une union litterale : les groupes sont servis par
+ * `GET /cv-templates/audience-groups`, ce qui permet d'en ajouter un
+ * troisieme cote serveur sans toucher au frontend. Le filtrage compare
+ * `CvTemplate.audience_groups` a `TemplateAudienceGroup.id`.
+ */
+/** Signification produit d'une categorie, orthogonale a son `id` historique
+ * (early_career/experienced). Facultatif : un backend plus ancien ne le sert
+ * pas encore, et le filtre reste utilisable via `label` seul dans ce cas. */
+export type AudienceKind = "student" | "professional";
+
+export interface TemplateAudienceGroup {
+  id: string;
+  label: string;
+  audience_kind?: AudienceKind;
+  description: string;
+  audiences: TemplateAudience[];
+  audience_labels: string[];
+  display_order: number;
+}
+
 export interface CvTemplate {
   id: string;
   name: string;
@@ -18,6 +55,12 @@ export interface CvTemplate {
   family_label: string;
   description: string;
   target_markets: string[];
+  /** Profils vises, du plus fin au plus agrege. `audience_groups` porte les
+   * ids de categories : c'est le seul champ interroge par le filtre (jamais
+   * le nom du modele, jamais sa famille). */
+  audiences: TemplateAudience[];
+  audience_labels: string[];
+  audience_groups: string[];
   ats_level: TemplateAtsLevel;
   photo_allowed: boolean;
   layout_type: TemplateLayoutType;

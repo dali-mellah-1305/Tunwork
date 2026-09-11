@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
@@ -14,6 +14,8 @@ import { cvImproveService } from "@/services/cvImprove";
 import { ApiError } from "@/types";
 import type { AtsAnalysisResponse } from "@/types/ats";
 import type { ImproveResult } from "@/types/cvImprove";
+import { newGenerationId } from "@/utils/generationId";
+import { quotaToastMessage } from "@/utils/quotaMessage";
 import styles from "./JobFitPanel.module.css";
 
 const ALL_SECTIONS = ["headline", "summary", "experiences", "education", "projects", "custom"];
@@ -36,33 +38,54 @@ export function JobFitPanel({ onClose }: { onClose: () => void }) {
   const [isApplying, setIsApplying] = useState(false);
   const [match, setMatch] = useState<AtsAnalysisResponse | null>(null);
   const [result, setResult] = useState<ImproveResult | null>(null);
+  const [quotaBlocked, setQuotaBlocked] = useState(false);
+  // Verrou synchrone anti double-clic : ce bouton n'avait aucune garde (voir
+  // 3_Essaies.md section G), a la difference du pattern deja etabli ailleurs
+  // dans l'editeur (CvEditorContext.tsx, QuickImprovePanel.tsx).
+  const isAnalyzingRef = useRef(false);
 
   async function handleAnalyze() {
     if (!jobDescription.trim() && !targetRole.trim()) {
       showToast("Collez une offre ou indiquez au moins l'intitulé du poste visé.", "info");
       return;
     }
+    if (isAnalyzingRef.current) return;
+    isAnalyzingRef.current = true;
+    setQuotaBlocked(false);
     setStep("loading");
     try {
+      const generationId = newGenerationId();
       const [matchResult, improveResult] = await Promise.all([
         jobDescription.trim() ? cvService.analyzeAts(cv!.id, jobDescription) : Promise.resolve(null),
-        cvImproveService.improveContent(cv!.id, {
-          sections: ALL_SECTIONS,
-          options: [],
-          job_description: jobDescription.trim() || undefined,
-          target_role: targetRole.trim() || undefined,
-        }),
+        cvImproveService.improveContent(
+          cv!.id,
+          {
+            sections: ALL_SECTIONS,
+            options: [],
+            job_description: jobDescription.trim() || undefined,
+            target_role: targetRole.trim() || undefined,
+          },
+          generationId
+        ),
       ]);
       setMatch(matchResult);
       setResult(improveResult);
       setStep("result");
+      if (improveResult.quota) {
+        showToast(quotaToastMessage(improveResult.quota), "success");
+      }
     } catch (error) {
-      if (error instanceof ApiError && error.status === 503) {
+      if (error instanceof ApiError && error.status === 429) {
+        setQuotaBlocked(true);
+        showToast(error.message, "error");
+      } else if (error instanceof ApiError && error.status === 503) {
         showToast("Le service IA est momentanément indisponible.", "error");
       } else {
         showToast(error instanceof ApiError ? error.message : "L'analyse a échoué.", "error");
       }
       setStep("form");
+    } finally {
+      isAnalyzingRef.current = false;
     }
   }
 
@@ -175,7 +198,7 @@ export function JobFitPanel({ onClose }: { onClose: () => void }) {
           Annuler
         </Button>
         <div className={styles.spacer} />
-        <Button type="button" onClick={handleAnalyze}>
+        <Button type="button" onClick={handleAnalyze} disabled={quotaBlocked}>
           Analyser l&rsquo;offre
         </Button>
       </div>

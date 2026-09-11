@@ -8,5 +8,5 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
 
 & $venvPython (Join-Path $runtimeRoot "download_models.py")
 if ($LASTEXITCODE -ne 0) {
-    throw "Le telechargement des modeles EasyOCR a echoue."
+    throw "Le telechargement des modeles PaddleOCR a echoue."
 }

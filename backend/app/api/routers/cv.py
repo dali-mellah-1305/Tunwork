@@ -148,6 +148,19 @@ async def export_my_cv(
     cv = _get_owned_cv(db, cv_id, current_user)
     try:
         content, media_type, filename = await cv_export_service.export_cv(cv, current_user.id, format)
+    except cv_export_service.CvExportTooLongError:
+        # Le moteur a epuise toute son echelle d'optimisation sans que le CV
+        # tienne LISIBLEMENT sur une page. Livrer quand meme reviendrait soit a
+        # produire un PDF de 2 pages, soit a rogner du contenu : on demande un
+        # allegement editorial a la place.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Le contenu de ce CV ne tient pas sur une seule page A4 sans devenir illisible. "
+                "Raccourcissez les descriptions les plus longues ou masquez une section, "
+                "puis relancez l'export."
+            ),
+        )
     except cv_export_service.CvExportUnavailableError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

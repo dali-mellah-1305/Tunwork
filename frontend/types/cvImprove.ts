@@ -9,6 +9,7 @@
 
 import type { CheckedProposal } from "@/types/cvVersion";
 import type { CvSectionKey, DesignSettings } from "@/types/cv";
+import type { AiQuota } from "@/types/cvQuota";
 
 /** `safe` : lu sans difficulté par les ATS · `ok` : sans problème connu · `risk` : peut gêner. */
 export type AtsLevel = "safe" | "ok" | "risk";
@@ -128,6 +129,8 @@ export interface ImproveResult {
   missing_info: MissingInfo[];
   deterministic_count: number;
   ai_available: boolean;
+  /** Absent quand aucun essai n'a ete reserve pour cette reponse (voir 3_Essaies.md). */
+  quota?: AiQuota | null;
 }
 
 // --- Audit ------------------------------------------------------------------

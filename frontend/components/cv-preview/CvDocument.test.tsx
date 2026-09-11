@@ -114,13 +114,17 @@ describe("CvDocument enrichi", () => {
     render(<CvDocument cv={richCv} />);
 
     expect(screen.getByText("Camille Exemple")).toBeInTheDocument();
-    expect(screen.getByText(/Objectif : Lead développeuse/)).toBeInTheDocument();
+    expect(screen.getByText(/Poste recherché : Lead développeuse/)).toBeInTheDocument();
     expect(screen.getByText(/Île-de-France/)).toBeInTheDocument();
     expect(screen.getByText(/mai.*2022.*2024/i)).toBeInTheDocument();
     expect(screen.queryByText(/1.*mai.*2022/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Master informatique/)).toBeInTheDocument();
     expect(screen.getByText(/CERT-123/)).toBeInTheDocument();
-    expect(screen.getByText(/github\.com\/camille-example\/atlas/)).toBeInTheDocument();
+    // Libelle court et cliquable, pas l'URL brute (plan_modelcv.md §11).
+    expect(screen.getByRole("link", { name: "GitHub ↗" })).toHaveAttribute(
+      "href",
+      "https://github.com/camille-example/atlas"
+    );
     expect(screen.getByText("Publications")).toBeInTheDocument();
     expect(screen.getByText(/langue : fr/i)).toBeInTheDocument();
     expect(screen.getByText("Espagnol")).toBeInTheDocument();
@@ -151,5 +155,113 @@ describe("CvDocument — dispatch du modele choisi", () => {
     render(<CvDocument cv={{ ...richCv, template_id: "modele-jamais-publie" }} />);
 
     expect(screen.getByText("Camille Exemple")).toBeInTheDocument();
+  });
+});
+
+describe("CvDocument — show_photo (M06)", () => {
+  const withPhoto = { ...richCv, photo_url: "https://example.test/photo.jpg" };
+
+  it("show_photo=false masque la photo sur Executive, sans effacer photo_url", () => {
+    const { container } = render(
+      <CvDocument
+        cv={{ ...withPhoto, template_id: "executive_modern", design_settings: { ...withPhoto.design_settings, show_photo: false } }}
+      />
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    // La donnee elle-meme n'est jamais touchee : seul CE rendu l'ignore.
+    expect(withPhoto.photo_url).toBe("https://example.test/photo.jpg");
+  });
+
+  it("show_photo=false masque la photo sur Europass", () => {
+    const { container } = render(
+      <CvDocument
+        cv={{ ...withPhoto, template_id: "europass_modern", design_settings: { ...withPhoto.design_settings, show_photo: false } }}
+      />
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("show_photo absent (reglage jamais defini) conserve le comportement historique : la photo reste visible", () => {
+    const { container } = render(<CvDocument cv={{ ...withPhoto, template_id: "executive_modern" }} />);
+
+    expect(container.querySelector("img")).not.toBeNull();
+  });
+
+  it("show_photo=true n'a aucun effet sur ATS : la photo y reste toujours absente", () => {
+    const { container } = render(
+      <CvDocument
+        cv={{ ...withPhoto, template_id: "ats_canadian_classic", design_settings: { ...withPhoto.design_settings, show_photo: true } }}
+      />
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+  });
+});
+
+describe("CvDocument — en-tete et liens courts (plan_modelcv.md §5/§6/§11)", () => {
+  it("separe coordonnees essentielles et liens externes, avec de vrais <a href> plutot que des URLs brutes", () => {
+    render(<CvDocument cv={richCv} />);
+
+    // Les liens portent un libelle court et cliquable, jamais l'URL entiere.
+    expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://linkedin.com/in/camille-exemple"
+    );
+    expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/camille-example"
+    );
+    // Les coordonnees essentielles (email/telephone/ville) restent du texte
+    // simple, jamais des liens.
+    expect(screen.getByText(/camille@example\.test/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /camille@example\.test/ })).not.toBeInTheDocument();
+  });
+
+  it('ne duplique plus "Objectif" entre le poste recherché (en-tete) et le profil', () => {
+    render(
+      <CvDocument
+        cv={{ ...richCv, professional_summary: null, professional_objective: "Contribuer à des produits accessibles." }}
+      />
+    );
+
+    // Le poste recherche (target_job_title) porte son propre libelle.
+    expect(screen.getByText(/Poste recherché : Lead développeuse/)).toBeInTheDocument();
+    // Le mot "Objectif" n'apparait plus qu'une fois dans tout le document
+    // (le contenu du profil lui-meme, sans prefixe "Objectif :" duplique).
+    expect(screen.queryByText(/^Objectif\s*:/)).not.toBeInTheDocument();
+    expect(screen.getByText("Contribuer à des produits accessibles.")).toBeInTheDocument();
+  });
+});
+
+describe("CvDocument — ordre des sections en ATS (M24)", () => {
+  it("suit sections_order (formation avant experiences), au lieu d'un ordre canonique fige", () => {
+    const { container } = render(
+      <CvDocument
+        cv={{
+          ...richCv,
+          template_id: "ats_canadian_minimal",
+          sections_order: [
+            "education", "projects", "summary", "experiences", "skills", "languages", "certifications", "custom",
+          ],
+        }}
+      />
+    );
+
+    const html = container.innerHTML;
+    expect(html.indexOf("Master informatique")).toBeLessThan(html.indexOf("Développer le produit"));
+    expect(html.indexOf("Projet Atlas")).toBeLessThan(html.indexOf("Développer le produit"));
+  });
+
+  it("respecte hidden_sections independamment de l'ordre choisi", () => {
+    render(
+      <CvDocument
+        cv={{ ...richCv, template_id: "ats_canadian_classic", hidden_sections: ["experiences"] }}
+      />
+    );
+
+    expect(screen.queryByText("Développer le produit")).not.toBeInTheDocument();
+    expect(screen.getByText(/Master informatique/)).toBeInTheDocument();
   });
 });

@@ -6,14 +6,17 @@ est jete (confidentialite). Si le service IA est indisponible, le texte brut
 est tout de meme renvoye pour que le candidat puisse reprendre la main plutot
 que de bloquer completement l'import.
 
-Choix DOCX / OCR :
+Choix DOCX / PDF natif / OCR :
 - `.docx`                    -> extraction native (python-docx), jamais d'OCR.
-- `.pdf`                     -> pipeline OCR complet (reconstruction de mise en page incluse).
+- `.pdf` editable            -> extraction native (pypdf), jamais d'OCR.
+- `.pdf` scanne              -> pipeline OCR complet (reconstruction de mise en page incluse).
 - `.png` / `.jpg` / `.jpeg`  -> pipeline OCR complet.
 
-Pour un PDF textuel, pypdf sert uniquement a valider le document, compter ses
-pages et fournir un secours si le service OCR est indisponible. Le chemin
-principal n'effectue plus de rasterisation locale.
+La distinction PDF editable / scanne se fait sur la couche texte extraite
+par pypdf (voir `_is_native_pdf`) : un PDF dont chaque page porte
+suffisamment de texte est considere editable et ne mobilise jamais le
+service OCR (latence, cout, disponibilite). Seul un PDF sans couche texte
+exploitable part en OCR, avec secours natif si l'OCR echoue.
 """
 
 import io
@@ -48,7 +51,7 @@ from app.schemas.cv_import import (
     CvImportProject,
     CvImportSkill,
 )
-from app.services import ocr_service
+from app.services import cv_condense, ocr_service
 from app.services.ai import service as ai_service
 
 try:  # Dependance legere; un fallback conservateur garde les tests autonomes.
@@ -83,7 +86,7 @@ _CONTENT_TYPE_TYPES: Dict[str, DocumentType] = {
     "image/jpg": DocumentType.IMAGE,
 }
 
-# Signature binaire ("magic bytes") attendue pour chaque type de document : un
+# Signatures binaires ("magic bytes") attendue pour chaque type de document : un
 # fichier ne doit pas etre reconnu sur la seule foi de son extension ou du
 # Content-Type declare par le client (tous deux facilement usurpables), par
 # exemple un executable renomme en `.pdf`.
@@ -93,6 +96,24 @@ _SIGNATURES: Dict[DocumentType, tuple] = {
     DocumentType.IMAGE: (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"),  # PNG, JPEG
 }
 
+# --- Heuristique PDF editable vs scanne -------------------------------------
+# Un PDF scanne (page blanche + image) donne 0 caractere via pypdf, tandis
+# qu'un CV editable meme court depasse largement ces seuils. Le seuil est
+# volontairement bas sur le total mais exigeant par page pour eviter le
+# faux-natif (pire que le faux-OCR) : un PDF dont une seule page est une
+# image (hybride) doit partir en OCR pour ne pas perdre cette page.
+# Un artefact type "Created by scanner" (< 50 caracteres) ne doit pas faire
+# basculer un scanne en natif.
+_PDF_MIN_NATIVE_CHARS_TOTAL = 200
+_PDF_MIN_NATIVE_CHARS_PER_PAGE = 50
+
+# --- Garde-fous images -------------------------------------------------------
+# Une image < 10 Mo compressee peut representer des dizaines de megapixels
+# decompresses (bombe de decompression) et faire exploser le runtime OCR
+# (rasterisation + base64). On rejette avant tout envoi reseau.
+_IMAGE_MAX_PIXELS = 25_000_000  # ~5000x5000
+_IMAGE_MAX_DIMENSION_PX = 8000
+
 
 class CvImportError(Exception):
     """Erreur metier liee a l'import d'un CV."""
@@ -100,6 +121,20 @@ class CvImportError(Exception):
 
 class UnsupportedFileTypeError(CvImportError):
     """Le type de fichier n'est pas pris en charge, ou son contenu ne correspond pas au type declare."""
+
+
+class LegacyDocFormatError(CvImportError):
+    """Fichier .doc (Word 97-2003, format binaire OLE) : reconnu mais refuse explicitement.
+
+    Aucune bibliotheque Python leger/sans binaire externe ne permet d'extraire
+    ce format de facon fiable (contrairement a .docx, une simple archive ZIP) :
+    une extraction "best effort" du flux binaire produirait un texte partiellement
+    corrompu (bytes de mise en forme, codes de champ), ce qui contournerait
+    silencieusement les garde-fous de precision du reste du pipeline (confiance,
+    validation de preuve). On demande explicitement une conversion cote candidat
+    plutot que de risquer une extraction de mauvaise qualite non signalee comme
+    telle.
+    """
 
 
 class FileTooLargeError(CvImportError):
@@ -147,15 +182,23 @@ class ExtractedDocument:
     warnings: Tuple[str, ...] = ()
 
 
+_LEGACY_DOC_CONTENT_TYPE = "application/msword"
+
+
 def detect_document_type(upload: UploadFile) -> DocumentType:
     """Determine le type de document a partir du Content-Type puis, a defaut, de l'extension.
 
     Rejette tout fichier dont ni l'un ni l'autre ne correspond a un format
-    accepte (PDF, DOCX, PNG, JPG, JPEG).
+    accepte (PDF, DOCX, PNG, JPG, JPEG). Le .doc legacy (Word binaire) est
+    reconnu explicitement pour renvoyer un message actionnable plutot que le
+    message generique "format non supporte" (voir `LegacyDocFormatError`).
     """
     content_type = (upload.content_type or "").lower().split(";")[0].strip()
     filename = (upload.filename or "").lower()
     extension = Path(filename).suffix
+
+    if content_type == _LEGACY_DOC_CONTENT_TYPE or extension == ".doc":
+        raise LegacyDocFormatError()
 
     doc_type = _CONTENT_TYPE_TYPES.get(content_type)
     if doc_type is None:
@@ -172,23 +215,39 @@ def _verify_signature(doc_type: DocumentType, content: bytes) -> None:
         raise UnsupportedFileTypeError(doc_type.value)
 
 
+def _is_native_pdf(pages_text: Sequence[str], native_text: str) -> bool:
+    """Decide si un PDF est editable (texte natif suffisant) ou scanne.
+
+    Retourne True uniquement si le total depasse `_PDF_MIN_NATIVE_CHARS_TOTAL`
+    ET que chaque page porte au moins `_PDF_MIN_NATIVE_CHARS_PER_PAGE`
+    caracteres. Exiger toutes les pages evite de perdre une page scannee
+    dans un PDF hybride (p.1 texte + p.2 image) : dans le doute, on prefere
+    payer un OCR inutile (lent) plutot que de perdre du contenu (grave).
+    """
+    if len(native_text.strip()) < _PDF_MIN_NATIVE_CHARS_TOTAL:
+        return False
+    if not pages_text:
+        return False
+    return all(len((page or "").strip()) >= _PDF_MIN_NATIVE_CHARS_PER_PAGE for page in pages_text)
+
+
 def _extract_pdf_document(content: bytes) -> ExtractedDocument:
-    """Analyse tout PDF par EasyOCR, avec secours pypdf si necessaire."""
+    """Extrait un PDF : natif si editable, OCR uniquement si scanne.
+
+    Ordre cible : DOCX -> natif direct ; PDF editable -> natif direct (pypdf) ;
+    PDF scanne / image -> OCR. Le comptage de pages et la limite
+    `OCR_MAX_PAGES` ne s'appliquent qu'au chemin OCR (un PDF natif de
+    6+ pages ne coute rien et reste accepte, la limite IA de 60 000
+    caracteres s'appliquant ensuite dans `build_draft`).
+    """
 
     try:
         reader = pypdf.PdfReader(io.BytesIO(content))
         page_count = len(reader.pages)
-        if page_count > settings.OCR_MAX_PAGES:
-            raise TooManyPagesError(page_count)
-    except TooManyPagesError:
-        raise
     except Exception as exc:  # pragma: no cover - depend de la variete des PDF malformes
         raise CorruptedFileError() from exc
 
-    # Cette extraction n'est qu'un secours. Une couche texte exotique ou
-    # partiellement corrompue ne doit pas empecher EasyOCR d'analyser les
-    # pixels d'un PDF que pypdf a pu ouvrir et compter.
-    pages = []
+    pages: List[str] = []
     for page in reader.pages:
         try:
             pages.append(page.extract_text() or "")
@@ -196,7 +255,29 @@ def _extract_pdf_document(content: bytes) -> ExtractedDocument:
             pages.append("")
 
     native_text = "\n".join(pages).strip()
-    logger.info("cv_import strategy=pdf_ocr pages=%d", page_count)
+    native_len = len(native_text)
+    useful_pages = sum(1 for text in pages if len(text.strip()) >= _PDF_MIN_NATIVE_CHARS_PER_PAGE)
+
+    # Cas nominal : PDF editable -> retour immediat, sans mobiliser l'OCR.
+    if _is_native_pdf(pages, native_text):
+        logger.info(
+            "cv_import strategy=pdf_native pages=%d native_len=%d useful_pages=%d",
+            page_count,
+            native_len,
+            useful_pages,
+        )
+        return ExtractedDocument(raw_text=native_text)
+
+    # Ici seulement : PDF scanne, hybride ou a couche texte inexploitable.
+    if page_count > settings.OCR_MAX_PAGES:
+        raise TooManyPagesError(page_count)
+
+    logger.info(
+        "cv_import strategy=pdf_ocr pages=%d native_len=%d useful_pages=%d",
+        page_count,
+        native_len,
+        useful_pages,
+    )
     t0 = time.monotonic()
     try:
         document = ocr_service.extract_document(content, "pdf")
@@ -270,12 +351,33 @@ def _extract_docx_text(content: bytes) -> str:
 
 
 def _extract_image_document(content: bytes) -> ExtractedDocument:
-    from PIL import Image, UnidentifiedImageError
+    from PIL import Image
 
     try:
         with Image.open(io.BytesIO(content)) as image:
+            width, height = image.size
+            pixels = width * height
+            if (
+                pixels > _IMAGE_MAX_PIXELS
+                or max(width, height) > _IMAGE_MAX_DIMENSION_PX
+            ):
+                logger.warning(
+                    "cv_import image_rejected reason=too_many_pixels width=%d height=%d",
+                    width,
+                    height,
+                )
+                raise CorruptedFileError()
+            # `verify()` detecte les donnees tronquees/corrompues sans decoder
+            # tous les pixels. Apres `verify()`, l'objet n'est plus utilisable
+            # mais la taille lue ci-dessus suffit (le decodage complet est
+            # refait par le runtime OCR).
             image.verify()
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
+    except CorruptedFileError:
+        raise
+    except Exception as exc:
+        # Inclut UnidentifiedImageError, OSError, ValueError et
+        # DecompressionBombError (qui n'herite pas d'OSError) : tout echec
+        # de lecture d'image devient un 422 controle, jamais un 500.
         raise CorruptedFileError() from exc
 
     logger.info("cv_import strategy=image_ocr")
@@ -412,6 +514,16 @@ def _experiences_from(structured: Dict[str, Any]) -> list:
         contract_type = _enum_key(exp.get("contract_type"))
         if contract_type not in _CONTRACT_TYPES:
             contract_type = None
+        # Passe SEMANTIQUE avant toute optimisation de rendu : un CV importe
+        # redit tres souvent en puces ce que sa description raconte deja en
+        # paragraphe. Retirer cette redondance libere de la hauteur sans rien
+        # perdre d'informatif - donc avant de resserrer un espacement ou de
+        # reduire une police cote rendu (voir cv_condense.py).
+        description, (missions, achievements) = cv_condense.condense_entry(
+            exp.get("description") or "",
+            _strings(exp.get("missions")),
+            _strings(exp.get("achievements")),
+        )
         rows.append(
             CvImportExperience(
                 job_title=str(exp.get("job_title")).strip(),
@@ -424,9 +536,9 @@ def _experiences_from(structured: Dict[str, Any]) -> list:
                 end_date=end_date,
                 end_date_precision=end_precision,
                 is_current=is_current,
-                description=exp.get("description"),
-                missions=_strings(exp.get("missions")),
-                achievements=_strings(exp.get("achievements")),
+                description=description or None,
+                missions=missions,
+                achievements=achievements,
                 technologies=_strings(exp.get("technologies")),
             )
         )
@@ -581,11 +693,17 @@ def _projects_from(structured: Dict[str, Any], warnings: List[str]) -> list:
         )
         if start_date and end_date and end_date < start_date:
             end_date, end_precision = None, None
+        # Meme passe semantique que pour les experiences (voir
+        # `_experiences_from`) : la description d'un projet reprend souvent
+        # mot pour mot ses realisations listees juste en dessous.
+        description, (achievements,) = cv_condense.condense_entry(
+            project.get("description") or "", _strings(project.get("achievements"))
+        )
         rows.append(
             CvImportProject(
                 name=str(project.get("name")).strip(),
                 role=project.get("role"),
-                description=project.get("description"),
+                description=description or None,
                 technologies=_strings(project.get("technologies")),
                 url=_clean_generic_url(project.get("url"), "Le lien du projet", warnings),
                 repository_url=_clean_generic_url(
@@ -595,7 +713,7 @@ def _projects_from(structured: Dict[str, Any], warnings: List[str]) -> list:
                 start_date_precision=start_precision,
                 end_date=end_date,
                 end_date_precision=end_precision,
-                achievements=_strings(project.get("achievements")),
+                achievements=achievements,
             )
         )
     return rows

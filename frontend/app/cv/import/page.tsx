@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/useToast";
 import { cvService } from "@/services/cv";
 import { ApiError } from "@/types";
 import type { CvImportDraft } from "@/types/cvImport";
+import { quotaToastMessage } from "@/utils/quotaMessage";
 import styles from "./page.module.css";
 
 export default function ImportCvPage() {
@@ -22,6 +23,12 @@ export default function ImportCvPage() {
     try {
       const result = await cvService.importCv(file);
       setDraft(result);
+      // Uniquement quand l'IA a reellement structure le CV (un essai a ete
+      // consomme) - la degradation gracieuse (IA non configuree/texte trop
+      // long) ne consomme rien et n'a donc rien a annoncer ici.
+      if (result.ai_structured && result.quota) {
+        showToast(quotaToastMessage(result.quota), "success");
+      }
     } catch (error) {
       const message = error instanceof ApiError ? error.message : "Échec de l'analyse du fichier.";
       setUploadError(message);

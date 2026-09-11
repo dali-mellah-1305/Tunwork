@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/Spinner";
 import { ProposalList } from "@/components/cv-editor/shared/ProposalList";
 import { useCvEditor } from "@/hooks/useCvEditor";
@@ -8,6 +8,8 @@ import { useToast } from "@/hooks/useToast";
 import { cvImproveService } from "@/services/cvImprove";
 import { ApiError } from "@/types";
 import type { CheckedProposal } from "@/types/cvVersion";
+import { newGenerationId } from "@/utils/generationId";
+import { quotaToastMessage } from "@/utils/quotaMessage";
 import styles from "./QuickImprovePanel.module.css";
 
 const ALL_SECTIONS = ["headline", "summary", "experiences", "education", "projects", "custom"];
@@ -42,8 +44,19 @@ export function QuickImprovePanel({ onClose, onAdvanced }: QuickImprovePanelProp
   const [isRunning, setIsRunning] = useState(true);
   const [isApplying, setIsApplying] = useState(false);
   const [result, setResult] = useState<MergedResult | null>(null);
+  const [hasError, setHasError] = useState(false);
+  // Quota epuise (429) : le backend a deja compose un message explicite (voir
+  // 3_Essaies.md), pas besoin de le reformuler ici - on desactive seulement
+  // le retour au bouton "Reessayer" generique (503) pour ce cas precis.
+  const [quotaBlocked, setQuotaBlocked] = useState(false);
+  const hasStartedRef = useRef(false);
 
   useEffect(() => {
+    // Garde synchrone : en dev, React Strict Mode double-invoque cet effet
+    // (mount -> cleanup -> mount), ce qui lancerait l'analyse IA deux fois
+    // et doublerait la charge concurrente sur la chaine de fallback.
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
     run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -51,6 +64,8 @@ export function QuickImprovePanel({ onClose, onAdvanced }: QuickImprovePanelProp
   async function run() {
     setIsRunning(true);
     setResult(null);
+    setHasError(false);
+    setQuotaBlocked(false);
     try {
       const [contentCatalog, formCatalog] = await Promise.all([
         cvImproveService.contentCatalog(cv!.id),
@@ -68,9 +83,13 @@ export function QuickImprovePanel({ onClose, onAdvanced }: QuickImprovePanelProp
         ...DEFAULT_FORM_OPTIONS.filter((key) => formKeys.some((option) => option.key === key)),
       ];
 
+      // Meme identifiant pour les deux appels : ce clic unique ne doit
+      // consommer qu'un seul essai de quota cote backend (3_Essaies.md
+      // section G), meme s'il declenche Contenu ET Forme en parallele.
+      const generationId = newGenerationId();
       const [contentResult, formResult] = await Promise.all([
-        cvImproveService.improveContent(cv!.id, { sections: ALL_SECTIONS, options: contentOptions }),
-        cvImproveService.improveForm(cv!.id, { sections: ALL_SECTIONS, options: formOptions }),
+        cvImproveService.improveContent(cv!.id, { sections: ALL_SECTIONS, options: contentOptions }, generationId),
+        cvImproveService.improveForm(cv!.id, { sections: ALL_SECTIONS, options: formOptions }, generationId),
       ]);
 
       setResult({
@@ -78,8 +97,18 @@ export function QuickImprovePanel({ onClose, onAdvanced }: QuickImprovePanelProp
         missing_info: [...contentResult.missing_info, ...formResult.missing_info],
         ai_available: contentResult.ai_available && formResult.ai_available,
       });
+
+      // Le nombre restant vient exclusivement du backend (les deux reponses
+      // partagent le meme essai, donc le meme quota).
+      if (contentResult.quota) {
+        showToast(quotaToastMessage(contentResult.quota), "success");
+      }
     } catch (error) {
-      if (error instanceof ApiError && error.status === 503) {
+      setHasError(true);
+      if (error instanceof ApiError && error.status === 429) {
+        setQuotaBlocked(true);
+        showToast(error.message, "error");
+      } else if (error instanceof ApiError && error.status === 503) {
         showToast("Le service IA est momentanément indisponible.", "error");
       } else {
         showToast(error instanceof ApiError ? error.message : "L'analyse a échoué.", "error");
@@ -108,6 +137,23 @@ export function QuickImprovePanel({ onClose, onAdvanced }: QuickImprovePanelProp
       <div className={styles.loading}>
         <Spinner size={22} />
         <span>Analyse de votre CV en cours — cela peut prendre une à deux minutes…</span>
+      </div>
+    );
+  }
+
+  if (hasError) {
+    return (
+      <div className={styles.loading}>
+        <span>
+          {quotaBlocked
+            ? "Limite de génération atteinte. Le bouton « Réessayer » sera de nouveau disponible lorsque votre quota le sera."
+            : "Le service IA est momentanément indisponible. Réessayez dans un instant."}
+        </span>
+        {!quotaBlocked ? (
+          <button type="button" className={styles.advancedLink} onClick={run}>
+            Réessayer
+          </button>
+        ) : null}
       </div>
     );
   }

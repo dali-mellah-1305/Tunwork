@@ -1,4 +1,4 @@
-"""Tests du contrat HTTP EasyOCR et de sa normalisation (blocs reconstruits)."""
+"""Tests du contrat HTTP PaddleOCR et de sa normalisation (blocs reconstruits)."""
 
 import base64
 import io
@@ -33,8 +33,8 @@ def _page(*lines, page_number=1, width=1200, height=1600):
     return {"pageNumber": page_number, "width": width, "height": height, "lines": list(lines)}
 
 
-def _success(*pages, version="1.7.2"):
-    return {"engine": "EasyOCR", "version": version, "errorCode": 0, "pages": list(pages)}
+def _success(*pages, version="3.7.0"):
+    return {"engine": "PaddleOCR", "version": version, "errorCode": 0, "pages": list(pages)}
 
 
 def test_extract_image_sends_official_payload_and_reconstructs_blocks(monkeypatch):
@@ -69,8 +69,8 @@ def test_extract_image_sends_official_payload_and_reconstructs_blocks(monkeypatc
     assert seen["payload"]["fileType"] == ocr_service.IMAGE_FILE_TYPE
     assert seen["payload"]["correctOrientation"] is True
 
-    assert document.engine == "EasyOCR"
-    assert document.version == "1.7.2"
+    assert document.engine == "PaddleOCR"
+    assert document.version == "3.7.0"
     assert len(document.pages) == 1
     page = document.pages[0]
     assert (page.page_number, page.width, page.height) == (1, 1200, 1600)
@@ -94,7 +94,7 @@ def test_extract_image_sends_official_payload_and_reconstructs_blocks(monkeypatc
     assert contact_details_block is not None
     assert contact_details_block.bbox == (20.0, 90.0, 300.0, 160.0)
     assert contact_details_block.ocr_confidence == pytest.approx((0.9 + 0.85) / 2)
-    # EasyOCR ne fait aucune detection de mise en page dediee.
+    # PaddleOCR ne fait aucune detection de mise en page dediee.
     assert contact_details_block.layout_confidence is None
     assert contact_details_block.label == "text"
 
@@ -304,8 +304,8 @@ def test_unreadable_native_text_does_not_prevent_pdf_ocr(monkeypatch):
         block_id="p1:b01", order=1, label="text", text="Texte visuel reconnu"
     )
     ocr_document = ocr_service.OcrDocument(
-        engine="EasyOCR",
-        version="1.7.2",
+        engine="PaddleOCR",
+        version="3.7.0",
         raw_text="[p1:b01|label=text]\nTexte visuel reconnu",
         pages=(ocr_service.OcrPage(page_number=1, blocks=(block,)),),
     )

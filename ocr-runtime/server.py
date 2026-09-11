@@ -1,28 +1,48 @@
-"""Service HTTP EasyOCR isole - runtime dedie a l'analyse OCR des CV.
+"""Service HTTP PaddleOCR isole - runtime dedie a l'analyse OCR des CV.
 
 Ce processus ne tourne jamais dans les workers Uvicorn du backend FastAPI
-(voir backend/app/services/ocr_service.py) : il isole PyTorch/EasyOCR dans un
-processus dedie, comme le faisait le precedent runtime PaddleOCR-VL/PaddleX.
-L'instance `easyocr.Reader` est chargee une seule fois au demarrage du
+(voir backend/app/services/ocr_service.py) : il isole PaddlePaddle/PaddleOCR
+dans un processus dedie, comme le faisait le precedent runtime EasyOCR.
+L'instance ``PaddleOCR`` est chargee une seule fois au demarrage du
 processus, jamais recreee par requete. Le contenu des documents et le texte
 reconnu ne sont jamais journalises.
+
+Pipeline retenu : PP-OCRv5 Mobile (detection + reconnaissance latine), sans
+les etapes annexes (classification d'orientation de document, deroulement de
+perspective UVDoc, orientation de ligne) qui ne faisaient pas partie du
+pipeline precedent - voir runtime_config.yaml.
+
+Gotcha materiel/logiciel important (voir requirements.txt pour le detail) :
+sur ce poste, paddlepaddle==3.3.1 + paddleocr==3.7.0 avec l'acceleration
+oneDNN par defaut echoue a l'EXECUTION (pas au chargement) avec
+``NotImplementedError: ConvertPirAttribute2RuntimeAttribute not support
+[...]``, quel que soit le modele de detection teste. La variable
+d'environnement ``PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=False`` ci-dessous
+desactive cette acceleration et resout le probleme (verifie par une
+inference reelle) ; elle DOIT rester positionnee avant le premier import de
+``paddle``/``paddleocr``, faute de quoi ce reglage n'a aucun effet.
 """
 
 from __future__ import annotations
 
 import base64
 import logging
+import os
 import threading
 import time
 from pathlib import Path
 from typing import Any, List
 
-import easyocr
+# Doit preceder tout import de paddle/paddleocr - voir docstring ci-dessus.
+os.environ.setdefault("PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT", "False")
+
+import cv2
 import numpy as np
 import yaml
 from fastapi import FastAPI, HTTPException
 from fastapi.requests import Request
 from fastapi.responses import JSONResponse
+from paddleocr import PaddleOCR
 from pydantic import BaseModel
 
 from preprocessing import TooManyPagesError, decode_image, preprocess, rasterize_pdf
@@ -32,28 +52,31 @@ logger = logging.getLogger("ocr_runtime")
 # Le contenu des documents et le texte reconnu ne doivent jamais apparaitre
 # dans les journaux (donnees personnelles d'un CV) : seuls des compteurs et
 # des durees sont journalises ci-dessous.
-logging.getLogger("easyocr").setLevel(logging.WARNING)
+logging.getLogger("ppocr").setLevel(logging.WARNING)
 
 ROOT = Path(__file__).resolve().parent
-MODEL_CACHE_DIR = ROOT / ".cache" / "easyocr"
 _config = yaml.safe_load((ROOT / "runtime_config.yaml").read_text(encoding="utf-8"))
 
 PDF_FILE_TYPE = 0
 IMAGE_FILE_TYPE = 1
 
-app = FastAPI(title="EasyOCR runtime")
+app = FastAPI(title="PaddleOCR runtime")
 
 # Instance unique, chargee une seule fois au demarrage du processus (voir
-# README ocr-runtime : ne jamais recreer un Reader par requete).
-_reader = easyocr.Reader(
-    _config["languages"],
-    gpu=bool(_config.get("gpu", False)),
-    model_storage_directory=str(MODEL_CACHE_DIR),
+# README ocr-runtime : ne jamais recreer un pipeline PaddleOCR par requete).
+# Les modeles officiels sont pre-telecharges par download_models.py/.ps1 dans
+# le cache local de PaddleX (voir README) au lieu du cache du repository.
+_ocr = PaddleOCR(
+    text_detection_model_name=_config.get("det_model_name", "PP-OCRv5_mobile_det"),
+    text_recognition_model_name=_config.get("rec_model_name", "latin_PP-OCRv5_mobile_rec"),
+    use_doc_orientation_classify=False,
+    use_doc_unwarping=False,
+    use_textline_orientation=bool(_config.get("use_textline_orientation", False)),
 )
-# Un seul document traite a la fois, a l'image de l'ancien pipeline PaddleX
-# (PADDLE_PDX_SERVING_SERIAL_PIPELINE_CALLS) : EasyOCR/PyTorch n'est pas
-# garanti thread-safe pour de l'inference concurrente sur CPU, et ce poste
-# n'a de toute facon pas la memoire pour deux inferences simultanees.
+# Un seul document traite a la fois, a l'image de l'ancien pipeline EasyOCR :
+# PaddleOCR/PaddlePaddle n'est pas garanti thread-safe pour de l'inference
+# concurrente sur CPU, et ce poste n'a de toute facon pas la memoire pour
+# deux inferences simultanees.
 _inference_slot = threading.BoundedSemaphore(1)
 
 
@@ -71,37 +94,45 @@ async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSON
     return JSONResponse(status_code=500, content={"errorCode": 500, "errorMsg": "internal_error"})
 
 
+def _engine_info() -> dict[str, Any]:
+    import paddleocr
+
+    return {"engine": "PaddleOCR", "version": paddleocr.__version__}
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "engine": "EasyOCR",
-        "version": easyocr.__version__,
-        "languages": _config["languages"],
+        **_engine_info(),
+        "det_model": _config.get("det_model_name", "PP-OCRv5_mobile_det"),
+        "rec_model": _config.get("rec_model_name", "latin_PP-OCRv5_mobile_rec"),
         "gpu": bool(_config.get("gpu", False)),
     }
 
 
 def _run_ocr(image_rgb: np.ndarray) -> List[dict[str, Any]]:
-    detections = _reader.readtext(
-        image_rgb,
-        detail=1,
-        paragraph=False,
-        decoder=_config.get("decoder", "greedy"),
-        text_threshold=_config.get("text_threshold", 0.7),
-        low_text=_config.get("low_text", 0.4),
-        link_threshold=_config.get("link_threshold", 0.4),
-        canvas_size=_config.get("canvas_size", 2560),
-        mag_ratio=_config.get("mag_ratio", 1.0),
-        contrast_ths=_config.get("contrast_ths", 0.1),
-        adjust_contrast=_config.get("adjust_contrast", 0.5),
-    )
+    # PaddleOCR/PaddleX attend un tableau BGR (convention OpenCV) ; le reste
+    # du pipeline (preprocessing.py, rasterisation PDF) travaille en RGB.
+    image_bgr = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2BGR)
+    results = list(_ocr.predict(image_bgr))
+    if not results:
+        return []
+
+    data = results[0].json["res"]
+    texts = data.get("rec_texts") or []
+    scores = data.get("rec_scores") or []
+    polys = data.get("rec_polys")
+    if polys is None:
+        polys = data.get("dt_polys") or []
+
     lines: List[dict[str, Any]] = []
-    for bbox, text, confidence in detections:
+    for text, confidence, poly in zip(texts, scores, polys):
         if not text or not text.strip():
             continue
-        xs = [float(point[0]) for point in bbox]
-        ys = [float(point[1]) for point in bbox]
+        points = poly.tolist() if hasattr(poly, "tolist") else poly
+        xs = [float(point[0]) for point in points]
+        ys = [float(point[1]) for point in points]
         lines.append(
             {
                 "text": text,
@@ -121,7 +152,7 @@ def ocr(payload: OcrRequest) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=422, detail="Le contenu base64 est invalide.") from exc
     if not content:
-        return {"engine": "EasyOCR", "version": easyocr.__version__, "errorCode": 0, "pages": []}
+        return {**_engine_info(), "errorCode": 0, "pages": []}
 
     max_pages = int(_config.get("max_pages", 5))
     try:
@@ -137,7 +168,7 @@ def ocr(payload: OcrRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="Document illisible ou corrompu.") from exc
 
     if not raw_pages:
-        return {"engine": "EasyOCR", "version": easyocr.__version__, "errorCode": 0, "pages": []}
+        return {**_engine_info(), "errorCode": 0, "pages": []}
 
     if not _inference_slot.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Le runtime OCR traite deja un document.")
@@ -155,6 +186,6 @@ def ocr(payload: OcrRequest) -> dict[str, Any]:
             sum(len(page["lines"]) for page in pages),
             int((time.monotonic() - started) * 1000),
         )
-        return {"engine": "EasyOCR", "version": easyocr.__version__, "errorCode": 0, "pages": pages}
+        return {**_engine_info(), "errorCode": 0, "pages": pages}
     finally:
         _inference_slot.release()

@@ -1,4 +1,4 @@
-"""Smoke tests opt-in contre un vrai service EasyOCR deja initialise."""
+"""Smoke tests opt-in contre un vrai service PaddleOCR deja initialise."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from app.services import ocr_service
 
 
-pytestmark = pytest.mark.easyocr_integration
+pytestmark = pytest.mark.paddleocr_integration
 CORPUS = Path(__file__).parent / "fixtures" / "cv_corpus"
 
 
@@ -22,8 +22,8 @@ def _fold(value: str) -> str:
 
 
 @pytest.mark.skipif(
-    os.getenv("RUN_EASYOCR_INTEGRATION") != "1",
-    reason="Definir RUN_EASYOCR_INTEGRATION=1 apres le demarrage du service EasyOCR (voir ocr-runtime/).",
+    os.getenv("RUN_PADDLEOCR_INTEGRATION") != "1",
+    reason="Definir RUN_PADDLEOCR_INTEGRATION=1 apres le demarrage du service PaddleOCR (voir ocr-runtime/).",
 )
 @pytest.mark.parametrize("filename", [
     "fr_une_colonne_texte.pdf",
@@ -39,11 +39,11 @@ def test_real_service_extracts_synthetic_corpus(filename: str) -> None:
         path.read_bytes(), "pdf" if path.suffix.lower() == ".pdf" else "image"
     )
 
-    assert document.engine == "EasyOCR"
+    assert document.engine == "PaddleOCR"
     assert document.pages
     assert all(block.block_id.startswith(f"p{page.page_number}:b") for page in document.pages for block in page.blocks)
-    # Contrairement a PaddleOCR-VL, EasyOCR documente une confiance de
-    # reconnaissance reelle : elle doit etre presente et bornee.
+    # PaddleOCR documente une confiance de reconnaissance reelle par ligne :
+    # elle doit etre presente et bornee.
     all_confidences = [
         block.ocr_confidence for page in document.pages for block in page.blocks if block.ocr_confidence is not None
     ]

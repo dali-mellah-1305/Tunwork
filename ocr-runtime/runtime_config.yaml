@@ -1,31 +1,28 @@
-# Configuration du runtime EasyOCR. Remplace l'ancien pipeline_config.yaml
-# (PaddleX), qui configurait un pipeline de layout complet sans equivalent
-# ici : EasyOCR ne fait que detection + reconnaissance de texte ligne par
-# ligne (voir app/services/ocr_layout.py cote backend pour la reconstruction
-# de l'ordre de lecture).
+# Configuration du runtime PaddleOCR (PP-OCRv5 Mobile). Remplace l'ancien
+# runtime_config.yaml EasyOCR : PaddleOCR fait detection + reconnaissance de
+# texte ligne par ligne, comme EasyOCR (voir app/services/ocr_layout.py cote
+# backend pour la reconstruction de l'ordre de lecture) - le contrat HTTP
+# /ocr et son format de reponse (lignes + bbox + confiance) sont inchanges.
 
-languages:
-  - fr
-  - en
+# Couverture francais/anglais (et plus largement latine) confirmee par une
+# inference reelle sur ce poste, accents compris (voir README.md).
+det_model_name: PP-OCRv5_mobile_det
+rec_model_name: latin_PP-OCRv5_mobile_rec
 
-# GPU non retenu sur ce poste (voir requirements.txt) : la GeForce MX330
-# locale n'a pas ete validee pour ce pipeline. A activer uniquement apres
-# verification sur le materiel cible.
+# Etapes annexes du pipeline PaddleOCR desactivees : la classification
+# d'orientation de document et le deroulement de perspective (UVDoc) ne
+# faisaient pas partie du pipeline precedent, et le redressement (deskew) est
+# deja assure par preprocessing.py. use_textline_orientation corrige la
+# rotation individuelle de chaque ligne detectee (utile pour du texte pivote
+# a 90/180 degres) ; laisse desactive par defaut pour rester au plus proche
+# du comportement precedent, activable si des CV pivotes posent probleme.
+use_textline_orientation: false
+
+# GPU non retenu sur ce poste : la GeForce MX330 locale n'a pas ete validee
+# pour ce pipeline.
 gpu: false
 
 # Nombre maximal de pages traitees par le runtime pour un meme document. Le
 # backend applique deja sa propre limite (OCR_MAX_PAGES) avant meme d'appeler
 # ce service ; cette valeur est une seconde ligne de defense independante.
 max_pages: 5
-
-# Parametres de reader.readtext() (voir la documentation EasyOCR). Les
-# valeurs ci-dessous sont les valeurs par defaut de la bibliotheque, rendues
-# explicites pour pouvoir etre ajustees sans modifier le code.
-decoder: greedy
-text_threshold: 0.7
-low_text: 0.4
-link_threshold: 0.4
-canvas_size: 2560
-mag_ratio: 1.0
-contrast_ths: 0.1
-adjust_contrast: 0.5

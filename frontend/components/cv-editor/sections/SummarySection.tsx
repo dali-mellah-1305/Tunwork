@@ -10,15 +10,18 @@ import { DebouncedTextField } from "../fields/DebouncedTextField";
 import styles from "./SummarySection.module.css";
 
 const SUMMARY_MAX_LENGTH = 2000;
+const IMPORT_WARNING_HINT = "⚠ Extrait automatiquement de votre CV importé — vérifiez ce texte.";
 
 export function SummarySection() {
-  const { cv, updateCore } = useCvEditor();
+  const { cv, updateCore, importFieldWarnings } = useCvEditor();
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [previousText, setPreviousText] = useState<string | null>(null);
 
   if (!cv) return null;
 
   const currentText = cv.professional_summary ?? "";
+  const summaryNeedsReview = importFieldWarnings?.summaryFields.includes("professional_summary") ?? false;
+  const objectiveNeedsReview = importFieldWarnings?.summaryFields.includes("professional_objective") ?? false;
 
   function acceptSuggestion(finalText: string) {
     setPreviousText(currentText);
@@ -97,6 +100,7 @@ export function SummarySection() {
         multiline
         rows={3}
         maxLength={2000}
+        hint={objectiveNeedsReview ? IMPORT_WARNING_HINT : undefined}
       />
 
       <DebouncedTextField
@@ -117,7 +121,11 @@ export function SummarySection() {
         multiline
         rows={7}
         maxLength={SUMMARY_MAX_LENGTH}
-        hint={`${currentText.length} / ${SUMMARY_MAX_LENGTH} caractères`}
+        hint={
+          summaryNeedsReview
+            ? `${IMPORT_WARNING_HINT} (${currentText.length} / ${SUMMARY_MAX_LENGTH} caractères)`
+            : `${currentText.length} / ${SUMMARY_MAX_LENGTH} caractères`
+        }
       />
 
       <div className={styles.microActions}>

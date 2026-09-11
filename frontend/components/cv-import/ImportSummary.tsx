@@ -19,6 +19,7 @@ import {
   buildSkillsFromDraft,
   getImportMappingWarnings,
 } from "@/utils/cvImportMapping";
+import { buildImportFieldWarnings, storeImportFieldWarnings } from "@/utils/cvImportConfidence";
 import styles from "./ImportSummary.module.css";
 
 interface ImportSummaryProps {
@@ -89,6 +90,11 @@ export function ImportSummary({ draft, onStartOver }: ImportSummaryProps) {
         projects.length > 0 ? cvService.replaceProjects(cv.id, projects) : null,
         customSections.length > 0 ? cvService.replaceCustomSections(cv.id, customSections) : null,
       ]);
+
+      storeImportFieldWarnings(
+        cv.id,
+        buildImportFieldWarnings(draft, { experiences, education, projects, certifications, languages })
+      );
 
       showToast("CV importé avec succès.", "success");
       router.push(`/dashboard/${cv.id}?section=review`);

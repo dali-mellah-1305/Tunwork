@@ -41,6 +41,21 @@ class Settings(BaseSettings):
     AUTH_COOKIE_SECURE: bool = False  # True obligatoire en production (HTTPS)
     AUTH_COOKIE_SAMESITE: str = "lax"
 
+    # --- Quota de generations IA (3_Essaies.md) ---
+    # 3 generations / 24h glissantes, controlees par profil ET par appareil.
+    AI_GENERATION_QUOTA_MAX: int = 3
+    AI_GENERATION_QUOTA_WINDOW_HOURS: int = 24
+    # Cookie httpOnly identifiant l'appareil (PAS une adresse MAC : voir
+    # 3_Essaies.md section B - le navigateur/le proxy Next.js ne permettent
+    # pas d'obtenir une vraie adresse materielle). ~400 jours, comme le cookie
+    # d'auth il est pose sur path="/" avec les memes SECURE/SAMESITE.
+    DEVICE_COOKIE_NAME: str = "tunwork_device_id"
+    DEVICE_COOKIE_MAX_AGE_SECONDS: int = 34_560_000
+    # HMAC-SHA256 applique a l'identifiant d'appareil avant stockage (jamais
+    # l'UUID en clair en base). Vide par defaut : repli sur JWT_SECRET_KEY,
+    # deja un secret stable et deja obligatoire en production.
+    DEVICE_ID_HMAC_SECRET: str = ""
+
     # --- CORS ---
     CORS_ORIGINS: str = "http://localhost:3000"
 
@@ -73,14 +88,15 @@ class Settings(BaseSettings):
     # Anciens replis conserves dans la configuration pour compatibilite avec
     # les deploiements existants, mais ils ne font plus partie de la chaine
     # active (voir `_build_attempt_chain`, qui ne lit que `AI_MODEL`) :
-    # Baseten/GLM-5.3-Flash -> NVIDIA/AI_MODEL -> Gemini. Mesures 2026-09-04 :
-    # deepseek-v4-flash expire a 90 s et mistral-large-2 renvoie 404 sur ce
-    # compte - ne pas les remettre dans la chaine sans les reverifier.
+    # Baseten/GLM-5.3-Flash -> NVIDIA/AI_MODEL -> Gemini -> OpenRouter.
+    # Mesures 2026-09-04 : deepseek-v4-flash expire a 90 s et mistral-large-2
+    # renvoie 404 sur ce compte - ne pas les remettre dans la chaine sans les
+    # reverifier.
     AI_FALLBACK_MODEL: str = "deepseek-ai/deepseek-v4-flash-0731"
     AI_FALLBACK_MODEL_2: str = "mistralai/mistral-large-2-instruct"
     AI_TIMEOUT_SECONDS: int = 90
 
-    # --- IA de dernier recours : Gemini via l'API OpenAI-compatible Google ---
+    # --- IA de secours (3e palier) : Gemini via l'API OpenAI-compatible Google ---
     GEMINI_API_KEY: str = ""
     GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     # `gemini-3.7-flash` renvoie un 429 "exceeded your current quota" immediat et
@@ -89,8 +105,7 @@ class Settings(BaseSettings):
     # anciens modeles, et il repond en ~32 s avec un JSON exploitable.
     GEMINI_MODEL: str = "gemini-3.6-flash"
     GEMINI_TIMEOUT_SECONDS: int = 90
-    # Gemini est le DERNIER palier de la chaine (voir _build_attempt_chain) :
-    # comme pour NVIDIA/OpenRouter (max_retries=0, cf. client.py), le SDK ne
+    # Comme pour NVIDIA/OpenRouter (max_retries=0, cf. client.py), le SDK ne
     # doit pas relancer sa propre boucle de retry ici - sans quoi un appel qui
     # echoue double son temps d'attente (2 x GEMINI_TIMEOUT_SECONDS), depassant
     # le timeout cote client (AI_TIMEOUT_MS) alors meme que le backend continue
@@ -98,23 +113,23 @@ class Settings(BaseSettings):
     # de 90s configure.
     GEMINI_MAX_RETRIES: int = 0
 
-    # --- Configuration OpenRouter historique ---
-    # Conservee pour ne pas casser les environnements existants, mais inactive
-    # dans le routage actuel GLM-5.3 -> GLM-5.2 -> Gemini.
+    # --- IA de dernier recours (4e palier) : OpenRouter ---
+    # Dernier maillon de la chaine Baseten -> NVIDIA -> Gemini -> OpenRouter
+    # (voir _build_attempt_chain). Un palier sans cle/modele est simplement
+    # omis de la chaine.
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-    # Laisse vide : ni "OX Alpha" ni "LiquidAI: LFM2.5-Embedding-350M" (demandes
-    # initialement) n'existent dans le catalogue OpenRouter (verifie via GET
-    # /v1/models, authentifie avec la cle du projet, le 2026-08-27) - le
-    # second est de toute facon un modele d'embedding, incompatible avec un
-    # usage chat completion. Ne pas renseigner de nom invente ici : laisser
-    # vide jusqu'a confirmation de l'identifiant exact sur
-    # https://openrouter.ai/models.
-    OPENROUTER_MODEL: str = ""
-    # Egalement conserve pour compatibilite de configuration.
-    AI_OPENROUTER_TIMEOUT_SECONDS: int = 60
+    # `minimax/minimax-m3:free` verifie via GET /v1/models + un appel de test
+    # sur ce compte le 2026-09-07 : reponse propre (pas de preambule ni de
+    # bruit de raisonnement contrairement aux modeles "reasoning" du meme
+    # catalogue), ~1.2s pour un accuse, JSON valide sur un prompt d'extraction.
+    # `google/gemma-4-31b-it:free` teste au meme moment et ecarte : 429
+    # rate-limited immediat sur le pool gratuit partage. Ne pas renseigner un
+    # identifiant sans le verifier au prealable via /v1/models.
+    OPENROUTER_MODEL: str = "minimax/minimax-m3:free"
+    AI_OPENROUTER_TIMEOUT_SECONDS: int = 90
 
-    # --- OCR EasyOCR (runtime HTTP separe, voir ocr-runtime/) ---
+    # --- OCR PaddleOCR (runtime HTTP separe, voir ocr-runtime/) ---
     OCR_SERVICE_URL: str = "http://127.0.0.1:8080"
     OCR_CONNECT_TIMEOUT_SECONDS: float = 5.0
     OCR_READ_TIMEOUT_SECONDS: float = 300.0

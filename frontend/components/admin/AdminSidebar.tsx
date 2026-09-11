@@ -49,6 +49,21 @@ const NAV_ITEMS = [
     ),
   },
   {
+    href: "/admin/ai-usage",
+    label: "Consommation IA",
+    icon: (
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path
+          d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3M4.6 4.6l2.1 2.1M13.3 13.3l2.1 2.1M4.6 15.4l2.1-2.1M13.3 6.7l2.1-2.1"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <circle cx="10" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    ),
+  },
+  {
     href: "/admin/scraping",
     label: "Web Scraping",
     icon: (

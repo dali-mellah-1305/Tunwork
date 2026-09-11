@@ -193,7 +193,7 @@ def ai_unavailable(monkeypatch):
 
 @pytest.fixture
 def mock_ocr(monkeypatch):
-    """Remplace le service EasyOCR HTTP par un document layout factice."""
+    """Remplace le service PaddleOCR HTTP par un document layout factice."""
 
     def _fake_extract(content, file_type):
         assert content
@@ -206,8 +206,8 @@ def mock_ocr(monkeypatch):
         )
         page = cv_import_service.ocr_service.OcrPage(page_number=1, blocks=(block,))
         return cv_import_service.ocr_service.OcrDocument(
-            engine="EasyOCR",
-            version="1.7.2",
+            engine="PaddleOCR",
+            version="3.7.0",
             raw_text="[p1:b01|label=text]\nCamille Moreau\nDéveloppeuse chez Acme",
             pages=(page,),
         )
@@ -221,7 +221,7 @@ def mock_ocr_empty(monkeypatch):
 
     def _empty(content, file_type):
         return cv_import_service.ocr_service.OcrDocument(
-            engine="EasyOCR", version="1.7.2", raw_text="", pages=()
+            engine="PaddleOCR", version="3.7.0", raw_text="", pages=()
         )
 
     monkeypatch.setattr(cv_import_service.ocr_service, "extract_document", _empty)
@@ -229,7 +229,7 @@ def mock_ocr_empty(monkeypatch):
 
 @pytest.fixture
 def mock_ocr_failure(monkeypatch):
-    """Simule un echec d'execution d'EasyOCR (modele indisponible, erreur d'inference...)."""
+    """Simule un echec d'execution de PaddleOCR (modele indisponible, erreur d'inference...)."""
 
     def _fail(content, file_type):
         raise cv_import_service.ocr_service.OCRExecutionError("echec simule")
@@ -455,6 +455,21 @@ def test_import_rejects_unsupported_file_type(client, valid_payload, ai_configur
 
     assert response.status_code == 422
     assert "PDF" in response.json()["message"]
+
+
+def test_import_rejects_legacy_doc_with_actionable_message(client, valid_payload, ai_configured):
+    """.doc (Word binaire 97-2003) est reconnu explicitement, pas confondu avec un format inconnu."""
+    _register_and_login(client, valid_payload)
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.doc", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64, "application/msword")},
+    )
+
+    assert response.status_code == 422
+    message = response.json()["message"]
+    assert ".doc" in message
+    assert "docx" in message.lower()
 
 
 def test_import_rejects_oversized_file(client, valid_payload, ai_configured):
@@ -694,3 +709,158 @@ def test_import_pdf_native_fallback_warning_reaches_response(client, valid_paylo
     body = response.json()
     assert "Camille Moreau" in body["raw_text"]
     assert any("couche texte" in warning for warning in body["warnings"])
+
+
+def _build_text_pdf_bytes(pages_texts) -> bytes:
+    """Construit un PDF textuel minimal dont pypdf peut extraire la couche texte.
+
+    `pages_texts` : liste de pages, chaque page etant une liste de lignes.
+    Reprend la technique de `tests/fixtures/cv_corpus/generate.py` mais en
+    memoire pour les tests d'import.
+    """
+
+    def _escape(text: str) -> str:
+        return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    objects: list[bytes] = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    page_ids: list[int] = []
+    for lines in pages_texts:
+        page_id = len(objects) + 1
+        content_id = page_id + 1
+        page_ids.append(page_id)
+        objects.append(
+            (
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+                f"/Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>"
+            ).encode("ascii")
+        )
+        commands = [
+            f"BT /F1 11 Tf 55 {790 - index * 30} Td ({_escape(line)}) Tj ET"
+            for index, line in enumerate(lines)
+        ]
+        stream = "\n".join(commands).encode("ascii")
+        objects.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+
+    kids = " ".join(f"{page_id} 0 R" for page_id in page_ids)
+    objects[1] = f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode("ascii")
+
+    output = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for index, body in enumerate(objects, start=1):
+        offsets.append(len(output))
+        output.extend(f"{index} 0 obj\n".encode("ascii"))
+        output.extend(body)
+        output.extend(b"\nendobj\n")
+    xref = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    output.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    output.extend(
+        (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n" f"startxref\n{xref}\n%%EOF\n").encode(
+            "ascii"
+        )
+    )
+    return bytes(output)
+
+
+LONG_LINE = (
+    "Camille Moreau Developpeuse Full Stack Python FastAPI PostgreSQL "
+    "Experience chez Acme depuis 2020 Master Informatique "
+)
+
+
+def test_import_editable_pdf_uses_native_without_ocr(client, valid_payload, ai_unavailable, monkeypatch):
+    """Un PDF editable ne doit jamais mobiliser l'OCR (cout, latence, qualite)."""
+    _register_and_login(client, valid_payload)
+
+    pdf_bytes = _build_text_pdf_bytes(
+        [[LONG_LINE, LONG_LINE, LONG_LINE, "Master Informatique Universite Paris Python React"]]
+    )
+
+    def _fail_if_called(content, file_type):
+        raise AssertionError("OCR should NOT be called for editable PDF")
+
+    monkeypatch.setattr(cv_import_service.ocr_service, "extract_document", _fail_if_called)
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "Camille Moreau" in body["raw_text"]
+    # Pas de document OCR : pas de preuves par blocs, mais texte natif conserve.
+    assert body["field_evidence"] == {}
+
+
+def test_import_hybrid_pdf_uses_ocr(client, valid_payload, ai_unavailable, mock_ocr):
+    """Un PDF hybride (p.1 texte dense + p.2 image vide) doit partir en OCR pour ne rien perdre."""
+    _register_and_login(client, valid_payload)
+
+    pdf_bytes = _build_text_pdf_bytes([[LONG_LINE, LONG_LINE, LONG_LINE], []])
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
+    )
+
+    assert response.status_code == 200
+    # `mock_ocr` prouve que le chemin OCR a bien ete emprunte.
+    assert "Camille Moreau" in response.json()["raw_text"]
+
+
+def test_import_native_pdf_over_page_limit_allowed(client, valid_payload, ai_unavailable, monkeypatch):
+    """La limite OCR_MAX_PAGES ne s'applique qu'au chemin OCR, pas au natif."""
+    _register_and_login(client, valid_payload)
+
+    pages = [[LONG_LINE, LONG_LINE, LONG_LINE] for _ in range(settings.OCR_MAX_PAGES + 1)]
+    pdf_bytes = _build_text_pdf_bytes(pages)
+
+    def _fail_if_called(content, file_type):
+        raise AssertionError("OCR should NOT be called for native PDF over page limit")
+
+    monkeypatch.setattr(cv_import_service.ocr_service, "extract_document", _fail_if_called)
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
+    )
+
+    assert response.status_code == 200
+    assert "Camille Moreau" in response.json()["raw_text"]
+
+
+def test_import_rejects_image_with_too_many_pixels(client, valid_payload, ai_configured, monkeypatch):
+    """Une image aux dimensions demesurees est rejetee en 422 avant tout appel OCR."""
+    import PIL.Image
+
+    _register_and_login(client, valid_payload)
+
+    real_open = PIL.Image.open
+
+    class _HugeImage:
+        size = (9000, 9000)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def verify(self):
+            return None
+
+    monkeypatch.setattr(PIL.Image, "open", lambda *args, **kwargs: _HugeImage())
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.png", _build_png_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 422

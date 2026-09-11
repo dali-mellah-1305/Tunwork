@@ -4,7 +4,15 @@
 
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 30%) 1fr;
+  /* `.main` (contenus longs : experiences, formation, projets) est le premier
+     enfant DOM (voir ExecutiveLayout.tsx) et doit donc recevoir la PREMIERE
+     piste, la plus large - la version precedente ("minmax(0, 30%) 1fr")
+     donnait au contraire 30% a `.main` et 70% a `.sidebar` (competences/
+     langues/certifications, du contenu structurellement court), une
+     inversion qui compressait les descriptions d'experience dans la petite
+     colonne. Deux `fr` (pas un pourcentage + 1fr) pour que 68/32 se
+     repartisse l'espace UNE FOIS le gap deduit, comme specifie. */
+  grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
   gap: calc(24px * var(--cv-fit-space, 1));
   align-items: start;
 }

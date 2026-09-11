@@ -10,6 +10,8 @@ from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.ai_quota import QuotaRead
+
 
 DatePrecision = Literal["day", "month", "year"]
 SkillName = Annotated[str, Field(min_length=1, max_length=100)]
@@ -150,14 +152,14 @@ class CvImportFieldEvidence(BaseModel):
     bbox: Optional[List[float]] = Field(None, min_length=4, max_length=4)
     block_id: Optional[str] = None
     coordinate_space: Optional[str] = None
-    # EasyOCR ne fait aucune detection de mise en page dediee : `bloc` ici est
-    # un paragraphe reconstruit par le backend (voir ocr_layout.py), donc ce
-    # score reste toujours null (pas d'equivalent a un detecteur de layout).
+    # PaddleOCR (PP-OCRv5 Mobile) ne fait aucune detection de mise en page
+    # dediee : `bloc` ici est un paragraphe reconstruit par le backend (voir
+    # ocr_layout.py), donc ce score reste toujours null (pas d'equivalent a un
+    # detecteur de layout).
     layout_confidence: Optional[float] = Field(None, ge=0, le=1)
     interpretation_confidence: Optional[float] = Field(None, ge=0, le=1)
-    # Moyenne des confiances de reconnaissance EasyOCR des lignes qui
-    # composent le bloc (contrairement a PaddleOCR-VL, qui ne documentait pas
-    # de confiance de reconnaissance par bloc).
+    # Moyenne des confiances de reconnaissance PaddleOCR des lignes qui
+    # composent le bloc.
     ocr_confidence: Optional[float] = Field(None, ge=0, le=1)
 
 
@@ -188,6 +190,7 @@ class CvImportDraft(BaseModel):
     raw_text: str
     ai_structured: bool
     warnings: List[str] = Field(default_factory=list)
+    quota: Optional[QuotaRead] = None
 
 
 # Type explicite pratique pour les consommateurs qui enrichissent les preuves

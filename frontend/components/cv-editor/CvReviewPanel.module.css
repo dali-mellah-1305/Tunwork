@@ -27,40 +27,57 @@
   gap: 4px;
 }
 
-.templateLine {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* --- Barre superieure de la scene d'aperçu -------------------------------- */
+
+.templateLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.templateName {
   font-size: 13.5px;
-  color: var(--color-text-muted);
+  font-weight: 800;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .templateChangeLink {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--color-accent-strong);
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   text-decoration: underline;
+  white-space: nowrap;
 }
 
-.documentWrapper {
-  display: flex;
-  justify-content: center;
-  padding: 24px;
-  background: var(--color-surface-sunken);
-  border-radius: var(--radius-lg);
-  overflow-x: auto;
+.templateChangeLink:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
 }
+
+/* --- Barre d'actions ------------------------------------------------------ */
 
 .actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding-top: 12px;
+  padding: 12px 0;
   border-top: 1px solid var(--color-border);
+  /* Le conteneur d'edition defile derriere : sans fond opaque, le document
+     traverserait la barre collante. */
+  background: var(--color-paper);
 }
 
 .exportGroup {
@@ -69,11 +86,13 @@
 }
 
 @media (max-width: 640px) {
-  .documentWrapper {
-    padding: 12px;
-  }
-
   .actions {
     flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .exportGroup > *:first-child {
+    flex: 1;
   }
 }

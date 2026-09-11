@@ -13,9 +13,18 @@ export const AI_TIMEOUT_MS = 200000;
 // structuration IA : la latence cumulee peut depasser AI_TIMEOUT_MS.
 export const CV_IMPORT_TIMEOUT_MS = 420000;
 // Le PDF/PNG/JPEG passe par un navigateur headless cote backend (navigation
-// + rendu + capture, voir services/cv_export_service.py) : plus lent qu'un
-// simple appel API, mais nettement plus court qu'un import.
-export const CV_EXPORT_TIMEOUT_MS = 45000;
+// + rendu + capture, voir services/cv_export_service.py). Depuis la boucle de
+// validation "une page" (_render_via_browser), ce n'est plus UN rendu mais
+// jusqu'a MAX_FIT_PASSES+1 = 3 rendus complets sequentiels dans le meme
+// navigateur (chacun : navigation, attente des polices/images, capture,
+// comptage de pages) quand le contenu ne tient pas des le premier essai -
+// jusqu'a 3x plus lent qu'avant. 45s (calibre a l'epoque pour un seul rendu)
+// coupait alors des exports pourtant valides, avec le message generique
+// "La requete a expire" (voir plan_modelcv.md, export CV 24). Valeur
+// genereuse par le meme raisonnement que AI_TIMEOUT_MS ci-dessus : mieux vaut
+// que le client patiente que d'abandonner une requete que le backend aurait
+// fini par honorer.
+export const CV_EXPORT_TIMEOUT_MS = 120000;
 
 function isOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
@@ -32,6 +41,11 @@ function nonJsonErrorMessage(status: number): string {
   }
   if (status === 413) {
     return "Le fichier est trop volumineux.";
+  }
+  // Filet pour un 429 sans corps JSON (ex. reverse-proxy en amont) : le
+  // backend renvoie normalement {message, reason, quota}, voir 3_Essaies.md.
+  if (status === 429) {
+    return "Limite de génération atteinte. Réessayez dans quelques instants.";
   }
   if (status >= 500) {
     return "Une erreur inattendue est survenue pendant le traitement. Réessayez dans quelques instants.";

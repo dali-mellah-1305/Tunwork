@@ -81,14 +81,21 @@ ATS_LAYOUT_WARNING = (
     "Un export en une colonne reste disponible."
 )
 
+# Uniquement les reglages que le rendu React honore reellement (voir
+# plan_modelcv.md, decouverte #1) : `DesignPanel.tsx` affiche cette liste de
+# facon generique (une case a cocher par entree), donc toute cle ici promet
+# implicitement un effet visuel. `show_contact_icons`, `show_skill_bars`,
+# `show_page_numbers` et `show_watermark` etaient proposees sans qu'aucun
+# layout/section ne les consulte - retirees jusqu'a implementation reelle,
+# plutot que de les rendre operantes en urgence sans les avoir concues (une
+# frise/un filigrane pese sur la pagination, hors perimetre de ce lot).
+# Le champ Pydantic correspondant reste accepte (retro-compatibilite d'un CV
+# qui l'aurait deja enregistre), seule cette liste - donc le controle
+# utilisateur - change.
 VISUAL_TOGGLES: List[Dict[str, Any]] = [
     {"key": "show_photo", "label": "Photo de profil", "caution": "Selon le pays de candidature : à proscrire aux États-Unis et au Royaume-Uni, attendue en Allemagne."},
-    {"key": "show_contact_icons", "label": "Icônes de contact", "caution": "Une icône seule n'est pas lue par un ATS : conservez le libellé texte."},
-    {"key": "show_skill_bars", "label": "Barres de niveau de compétence", "caution": "Non interprétables par les ATS et jugées imprécises par les recruteurs."},
     {"key": "show_section_dividers", "label": "Séparateurs de section", "caution": None},
     {"key": "show_timeline", "label": "Frise chronologique", "caution": "Décorative : l'information doit rester lisible sans elle."},
-    {"key": "show_page_numbers", "label": "Numérotation des pages", "caution": None},
-    {"key": "show_watermark", "label": "Initiales en filigrane", "caution": "Peut gêner la lecture automatique du texte situé dessous."},
 ]
 
 DENSITY_CONTROLS: List[Dict[str, Any]] = [

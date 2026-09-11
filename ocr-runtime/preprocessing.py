@@ -1,4 +1,4 @@
-"""Pretraitement d'image avant reconnaissance EasyOCR.
+"""Pretraitement d'image avant reconnaissance PaddleOCR.
 
 Volontairement mesure : chaque transformation est conditionnee a un signal
 mesure sur l'image (piste basse resolution, faible contraste, inclinaison

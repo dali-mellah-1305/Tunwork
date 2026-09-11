@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/useToast";
 import { cvImproveService } from "@/services/cvImprove";
 import { ApiError } from "@/types";
 import type { ImproveResult } from "@/types/cvImprove";
+import { newGenerationId } from "@/utils/generationId";
+import { quotaToastMessage } from "@/utils/quotaMessage";
 import styles from "./CustomizePanel.module.css";
 
 const ALL_SECTIONS = ["headline", "summary", "experiences", "education", "projects", "custom"];
@@ -41,20 +43,32 @@ export function CustomizePanel({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>("form");
   const [isApplying, setIsApplying] = useState(false);
   const [result, setResult] = useState<ImproveResult | null>(null);
+  const [quotaBlocked, setQuotaBlocked] = useState(false);
 
   async function run() {
     if (!instruction.trim()) return;
+    setQuotaBlocked(false);
     setStep("loading");
     try {
-      const response = await cvImproveService.improveContent(cv!.id, {
-        sections: ALL_SECTIONS,
-        options: [],
-        free_note: instruction.trim(),
-      });
+      const response = await cvImproveService.improveContent(
+        cv!.id,
+        {
+          sections: ALL_SECTIONS,
+          options: [],
+          free_note: instruction.trim(),
+        },
+        newGenerationId()
+      );
       setResult(response);
       setStep("result");
+      if (response.quota) {
+        showToast(quotaToastMessage(response.quota), "success");
+      }
     } catch (error) {
-      if (error instanceof ApiError && error.status === 503) {
+      if (error instanceof ApiError && error.status === 429) {
+        setQuotaBlocked(true);
+        showToast(error.message, "error");
+      } else if (error instanceof ApiError && error.status === 503) {
         showToast("Le service IA est momentanément indisponible.", "error");
       } else {
         showToast(error instanceof ApiError ? error.message : "L'analyse a échoué.", "error");
@@ -141,7 +155,7 @@ export function CustomizePanel({ onClose }: { onClose: () => void }) {
           Annuler
         </Button>
         <div className={styles.spacer} />
-        <Button type="button" onClick={run} disabled={!instruction.trim()}>
+        <Button type="button" onClick={run} disabled={!instruction.trim() || quotaBlocked}>
           Envoyer
         </Button>
       </div>

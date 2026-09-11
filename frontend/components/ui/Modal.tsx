@@ -13,7 +13,8 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  size?: "md" | "lg";
+  /** `xl` est reserve aux contenus a largeur imposee (apercu d'une page A4). */
+  size?: "md" | "lg" | "xl";
 }
 
 export function Modal({ isOpen, onClose, title, children, footer, size = "md" }: ModalProps) {
@@ -65,7 +66,7 @@ export function Modal({ isOpen, onClose, title, children, footer, size = "md" }:
     <div className={styles.backdrop} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div
         ref={dialogRef}
-        className={[styles.dialog, size === "lg" ? styles.lg : ""].filter(Boolean).join(" ")}
+        className={[styles.dialog, size !== "md" ? styles[size] : ""].filter(Boolean).join(" ")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"

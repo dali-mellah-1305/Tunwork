@@ -1,22 +1,50 @@
 .section {
   margin-bottom: calc(18px * var(--cv-fit-space, 1));
-  break-inside: avoid;
+  /* PAS break-inside: avoid ici : applique a la SECTION entiere (ex.
+     "Projets", ses deux entrees), une seule entree qui ne tient pas dans
+     l'espace restant de la page poussait TOUTE la section a la page
+     suivante - laissant un grand blanc en bas de la page precedente (voir
+     plan_modelcv.md M19, confirme sur un export reel : ~1/3 de page vide
+     avant que PROJETS/BENEVOLAT ne basculent en bloc page 2). Seule chaque
+     ENTREE individuelle (.entry, juste apres) doit rester insecable - une
+     section peut se couper PROPREMENT entre deux entrees. */
 }
 
 .sectionLabel {
-  font-size: calc(12px * var(--cv-fit-font, 1));
+  /* Relatif a --cv-base-font-size (voir CvDocument.tsx) plutot qu'un px fixe :
+     sinon le reglage "Taille du corps" (body_size_pt) n'a aucun descendant a
+     piloter et reste sans effet visible (cf. plan_modelcv.md, decouverte #2). */
+  font-size: calc(var(--cv-base-font-size, 13px) * 12 / 13 * var(--cv-fit-font, 1));
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-accent-strong);
+  color: var(--cv-accent-color);
   margin-bottom: calc(8px * var(--cv-fit-space, 1));
   padding-bottom: calc(4px * var(--cv-fit-space, 1));
-  border-bottom: 1.5px solid var(--color-accent-border);
+  border-bottom: 1.5px solid var(--cv-accent-border-color, var(--color-accent-border));
 }
 
 .entry {
   margin-bottom: calc(12px * var(--cv-fit-space, 1));
   break-inside: avoid;
+}
+
+/* Grille 2 colonnes pour des blocs courts (categories de competences...) :
+   `row-gap`/`column-gap` reprennent les memes valeurs que `.entry` (12px
+   vertical) pour ne pas changer l'espacement percu, seule la largeur
+   utilisee change. `align-items: start` : des categories de longueurs
+   differentes ne s'etirent pas pour s'aligner sur la plus haute. */
+.twoColGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: calc(24px * var(--cv-fit-space, 1));
+  row-gap: calc(12px * var(--cv-fit-space, 1));
+  align-items: start;
+}
+
+.twoColGrid > * {
+  break-inside: avoid;
+  min-width: 0;
 }
 
 .entry:last-child {
@@ -25,66 +53,124 @@
 
 .entryHeader {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: calc(12px * var(--cv-fit-space, 1));
   flex-wrap: wrap;
 }
 
+/* Empile titre + entreprise/etablissement au lieu d'un "Poste — Entreprise"
+   joint sur une seule ligne : la hierarchie entre les deux etait plate (meme
+   ligne, meme poids visuel) - voir plan_modelcv.md §7 ("faible hierarchie
+   entre poste, entreprise, dates"). */
+.entryTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1px * var(--cv-fit-space, 1));
+  min-width: 0;
+}
+
 .entryTitle {
   font-weight: 700;
-  font-size: calc(13.5px * var(--cv-fit-font, 1));
-  color: var(--color-ink);
+  font-size: calc(var(--cv-base-font-size, 13px) * 13.5 / 13 * var(--cv-fit-font, 1));
+  color: var(--cv-text-color);
+}
+
+.entrySecondary {
+  font-weight: 600;
+  font-size: calc(var(--cv-base-font-size, 13px) * 12 / 13 * var(--cv-fit-font, 1));
+  color: var(--cv-accent-color);
 }
 
 .entrySubtitle {
-  font-size: calc(13px * var(--cv-fit-font, 1));
-  color: var(--color-text-muted);
+  font-size: calc(var(--cv-base-font-size, 13px) * var(--cv-fit-font, 1));
+  color: var(--cv-text-muted-color, var(--color-text-muted));
 }
 
 .entryMeta {
-  font-size: calc(11.5px * var(--cv-fit-font, 1));
-  color: var(--color-text-subtle);
+  font-size: calc(var(--cv-base-font-size, 13px) * 11.5 / 13 * var(--cv-fit-font, 1));
+  color: var(--cv-text-subtle-color, var(--color-text-subtle));
   white-space: nowrap;
 }
 
 .entryDescription {
   margin-top: calc(4px * var(--cv-fit-space, 1));
-  font-size: calc(12.5px * var(--cv-fit-font, 1));
-  line-height: calc(1.5 * var(--cv-fit-space, 1));
-  color: var(--color-text-muted);
+  font-size: calc(var(--cv-base-font-size, 13px) * 12.5 / 13 * var(--cv-fit-font, 1));
+  /* --cv-fit-line, pas --cv-fit-space : voir CvDocument.module.css. */
+  line-height: calc(1.5 * var(--cv-fit-line, 1));
+  color: var(--cv-text-muted-color, var(--color-text-muted));
   white-space: pre-line;
 }
 
 .linkLine,
 .extraLine {
   margin-top: calc(4px * var(--cv-fit-space, 1));
-  color: var(--color-text-subtle);
-  font-size: calc(11px * var(--cv-fit-font, 1));
-  line-height: calc(1.4 * var(--cv-fit-space, 1));
+  color: var(--cv-text-subtle-color, var(--color-text-subtle));
+  font-size: calc(var(--cv-base-font-size, 13px) * 11 / 13 * var(--cv-fit-font, 1));
+  line-height: calc(1.4 * var(--cv-fit-line, 1));
   overflow-wrap: anywhere;
+}
+
+/* Libelle court et cliquable ("Voir le projet ↗"), jamais l'URL brute (voir
+   plan_modelcv.md §11 et PreviewProjects.tsx/PreviewCertifications.tsx). */
+.linkLine a {
+  color: var(--cv-accent-color);
+  font-weight: 600;
+}
+
+.linkLine a:hover {
+  text-decoration: underline;
 }
 
 .bulletList {
   margin: calc(4px * var(--cv-fit-space, 1)) 0 0;
   padding-left: 16px;
-  font-size: calc(12.5px * var(--cv-fit-font, 1));
-  line-height: calc(1.5 * var(--cv-fit-space, 1));
-  color: var(--color-text-muted);
+  font-size: calc(var(--cv-base-font-size, 13px) * 12.5 / 13 * var(--cv-fit-font, 1));
+  line-height: calc(1.5 * var(--cv-fit-line, 1));
+  color: var(--cv-text-muted-color, var(--color-text-muted));
 }
 
+/* Liste plate separee par des puces typographiques, pas des pastilles
+   colorees : le CV de reference donnait aux technologies plus de poids
+   visuel qu'au poste/entreprise lui-meme (pastilles colorees + gras) -
+   inverse de la hierarchie attendue (plan_modelcv.md §7/§12, "ne pas leur
+   donner plus d'importance visuelle que le poste"). */
 .tagRow {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(5px * var(--cv-fit-space, 1));
+  align-items: baseline;
+  column-gap: calc(6px * var(--cv-fit-space, 1));
+  row-gap: calc(2px * var(--cv-fit-space, 1));
   margin-top: calc(6px * var(--cv-fit-space, 1));
 }
 
+/* Technologies (gauche) et liens (droite) sur une seule ligne : voir
+   PreviewProjects.tsx. Le `margin-top` est porte UNE fois par `.metaRow`
+   (valeur identique a celle de `.tagRow` seul, pour ne rien changer a
+   l'espacement percu) - les deux enfants annulent le leur pour ne pas
+   cumuler deux marges sur la meme ligne. */
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: calc(12px * var(--cv-fit-space, 1));
+  margin-top: calc(6px * var(--cv-fit-space, 1));
+}
+
+.metaRow > .tagRow,
+.metaRow > .linkLine {
+  margin-top: 0;
+}
+
 .tag {
-  font-size: calc(11px * var(--cv-fit-font, 1));
-  font-weight: 600;
-  padding: calc(2px * var(--cv-fit-space, 1)) calc(8px * var(--cv-fit-space, 1));
-  border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
+  font-size: calc(var(--cv-base-font-size, 13px) * 11 / 13 * var(--cv-fit-font, 1));
+  font-weight: 500;
+  color: var(--cv-text-subtle-color, var(--color-text-subtle));
+}
+
+.tag:not(:last-child)::after {
+  content: "•";
+  margin-left: calc(6px * var(--cv-fit-space, 1));
+  color: var(--cv-text-subtle-color, var(--color-text-subtle));
 }

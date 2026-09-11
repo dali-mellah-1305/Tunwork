@@ -10,10 +10,10 @@ export const PreviewExperiences = memo(function PreviewExperiences({ items }: { 
       {items.map((item) => (
         <article key={item.client_id} className={shared.entry}>
           <div className={shared.entryHeader}>
-            <span className={shared.entryTitle}>
-              {item.job_title}
-              {item.company ? ` — ${item.company}` : ""}
-            </span>
+            <div className={shared.entryTitleBlock}>
+              <span className={shared.entryTitle}>{item.job_title}</span>
+              {item.company ? <span className={shared.entrySecondary}>{item.company}</span> : null}
+            </div>
             <span className={shared.entryMeta}>
               {formatDateRange(
                 item.start_date,
@@ -33,17 +33,18 @@ export const PreviewExperiences = memo(function PreviewExperiences({ items }: { 
             </span>
           ) : null}
           {item.description ? <p className={shared.entryDescription}>{item.description}</p> : null}
-          {item.missions && item.missions.length > 0 ? (
+          {/* Missions et realisations dans UNE seule liste (pas deux <ul>
+              consecutives, chacune avec sa propre marge) : une economie de
+              hauteur structurelle - le contenu (chaque puce) reste entier,
+              seul le regroupement change (plan_modelcv.md, demande de
+              reduire les repetitions de structure, pas le texte). */}
+          {(item.missions && item.missions.length > 0) || (item.achievements && item.achievements.length > 0) ? (
             <ul className={shared.bulletList}>
-              {item.missions.map((mission, index) => (
-                <li key={index}>{mission}</li>
+              {(item.missions ?? []).map((mission, index) => (
+                <li key={`mission-${index}`}>{mission}</li>
               ))}
-            </ul>
-          ) : null}
-          {item.achievements && item.achievements.length > 0 ? (
-            <ul className={shared.bulletList}>
-              {item.achievements.map((achievement, index) => (
-                <li key={index}>{achievement}</li>
+              {(item.achievements ?? []).map((achievement, index) => (
+                <li key={`achievement-${index}`}>{achievement}</li>
               ))}
             </ul>
           ) : null}

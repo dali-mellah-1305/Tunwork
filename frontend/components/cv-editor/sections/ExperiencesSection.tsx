@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { Badge } from "@/components/ui/Badge";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import type { CvExperience } from "@/types/cv";
 import { SectionHeader } from "../SectionHeader";
@@ -11,13 +12,17 @@ import { createEmptyExperience, duplicateWithNewId } from "./factories";
 import { ExperienceItemForm } from "./ExperienceItemForm";
 
 export function ExperiencesSection() {
-  const { cv, updateExperiences } = useCvEditor();
+  const { cv, updateExperiences, importFieldWarnings } = useCvEditor();
   if (!cv) return null;
 
   const items = cv.experiences;
 
   function addItem() {
     updateExperiences([...items, createEmptyExperience()]);
+  }
+
+  function addStage() {
+    updateExperiences([...items, { ...createEmptyExperience(), contract_type: "stage" }]);
   }
 
   function commitItem(updated: CvExperience) {
@@ -40,9 +45,10 @@ export function ExperiencesSection() {
     <div>
       <SectionHeader
         title="Expériences professionnelles"
-        description="Ajoutez vos expériences, de la plus récente à la plus ancienne."
+        description="Ajoutez vos expériences, de la plus récente à la plus ancienne. Un stage est une expérience avec le type de contrat « Stage »."
         onAdd={addItem}
         addLabel="+ Ajouter une expérience"
+        secondaryAction={{ label: "+ Ajouter un stage", onClick: addStage }}
       />
 
       {items.length === 0 ? (
@@ -58,6 +64,14 @@ export function ExperiencesSection() {
                 <RepeatableItemCard
                   dragHandle={dragHandle}
                   title={item.job_title || "Nouvelle expérience"}
+                  badges={
+                    <>
+                      {item.contract_type === "stage" ? <Badge tone="accent">Stage</Badge> : null}
+                      {importFieldWarnings?.experiences.includes(item.client_id) ? (
+                        <Badge tone="warning">⚠ À vérifier</Badge>
+                      ) : null}
+                    </>
+                  }
                   onDuplicate={() => duplicateItem(item)}
                   onRemove={() => removeItem(item)}
                 >

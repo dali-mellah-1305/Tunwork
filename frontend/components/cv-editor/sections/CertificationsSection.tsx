@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { Badge } from "@/components/ui/Badge";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import type { CvCertification } from "@/types/cv";
 import { SectionHeader } from "../SectionHeader";
@@ -11,7 +12,7 @@ import { createEmptyCertification, duplicateWithNewId } from "./factories";
 import { CertificationItemForm } from "./CertificationItemForm";
 
 export function CertificationsSection() {
-  const { cv, updateCertifications } = useCvEditor();
+  const { cv, updateCertifications, importFieldWarnings } = useCvEditor();
   if (!cv) return null;
 
   const items = cv.certifications;
@@ -55,6 +56,11 @@ export function CertificationsSection() {
                 <RepeatableItemCard
                   dragHandle={dragHandle}
                   title={item.name || "Nouvelle certification"}
+                  badges={
+                    importFieldWarnings?.certifications.includes(item.client_id) ? (
+                      <Badge tone="warning">⚠ À vérifier</Badge>
+                    ) : undefined
+                  }
                   onDuplicate={() => duplicateItem(item)}
                   onRemove={() => removeItem(item)}
                 >

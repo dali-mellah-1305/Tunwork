@@ -62,6 +62,7 @@ vi.mock("@/services/cvTemplates", () => ({
   cvTemplatesService: {
     list: vi.fn().mockResolvedValue([]),
     recommendation: vi.fn().mockResolvedValue(null),
+    audienceGroups: vi.fn().mockResolvedValue([]),
   },
 }));
 

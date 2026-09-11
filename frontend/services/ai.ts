@@ -30,6 +30,14 @@ export const aiService = {
     achievements?: string[] | null;
   }) => apiClient.post<AiSuggestionResponse>("/ai/experience/improve", payload, undefined, AI_TIMEOUT_MS),
 
-  generate: (payload: AiGenerateRequest) =>
-    apiClient.post<AiGenerateResponse>("/ai/generate", payload, undefined, AI_GENERATE_TIMEOUT_MS),
+  // `generationId` (en-tete X-Generation-Id) protege contre un double envoi de
+  // la meme action utilisateur consommant deux essais de quota, voir
+  // 3_Essaies.md section G.
+  generate: (payload: AiGenerateRequest, generationId?: string) =>
+    apiClient.post<AiGenerateResponse>(
+      "/ai/generate",
+      payload,
+      generationId ? { headers: { "X-Generation-Id": generationId } } : undefined,
+      AI_GENERATE_TIMEOUT_MS
+    ),
 };

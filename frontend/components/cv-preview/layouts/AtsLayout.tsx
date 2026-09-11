@@ -1,27 +1,10 @@
 "use client";
 
 import { memo } from "react";
-import type { CvSectionKey } from "@/types/cv";
 import { PreviewHeader } from "../sections/PreviewHeader";
-import { renderCvSection } from "./sectionRenderer";
+import { renderCvSection, visibleSectionOrder } from "./sectionRenderer";
 import type { CvLayoutProps } from "./types";
 import styles from "./AtsLayout.module.css";
-
-// Ordre fixe, independant de `cv.sections_order` : un ordre non conventionnel
-// (ex. competences avant experiences) peut degrader la lecture automatique
-// par certains ATS - voir plan4.md §7.1 et §13. Les sections restent
-// masquables via `hidden_sections` : une section cachee reste une decision
-// du candidat, pas une question de compatibilite ATS.
-const ATS_CANONICAL_ORDER: CvSectionKey[] = [
-  "summary",
-  "experiences",
-  "education",
-  "skills",
-  "languages",
-  "certifications",
-  "projects",
-  "custom",
-];
 
 /**
  * Famille "Canadien ATS" : une colonne, aucun element graphique, texte
@@ -32,9 +15,18 @@ const ATS_CANONICAL_ORDER: CvSectionKey[] = [
  * barre de niveau (`PreviewSkills` rend des libelles texte), pas de tableau
  * HTML : ces regles sont deja satisfaites par les composants `Preview*`
  * reutilises tels quels.
+ *
+ * L'ordre suit `sections_order` (comme Europass/Executive), au lieu d'un
+ * ordre canonique fige : un ordre non conventionnel n'est pas en soi un
+ * risque d'extraction demontre (voir plan_modelcv.md M24/§13.3 - "formation
+ * avant experience autorisee pour un etudiant, titres standard conserves"),
+ * et verrouiller l'ordre empechait precisement la priorite etudiante
+ * (formation/projets avant experiences) sur les seuls modeles compacts
+ * penses pour ce profil (ats_canadian_minimal). Les sections restent
+ * masquables via `hidden_sections`, independamment de ce choix d'ordre.
  */
 export const AtsLayout = memo(function AtsLayout({ cv, headerData }: CvLayoutProps) {
-  const orderedKeys = ATS_CANONICAL_ORDER.filter((key) => !cv.hidden_sections.includes(key));
+  const orderedKeys = visibleSectionOrder(cv);
 
   return (
     <div className={styles.root}>

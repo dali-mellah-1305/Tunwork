@@ -10,6 +10,46 @@ modèle CV existant et préremplir le formulaire, sans jamais inventer une infor
 
 ---
 
+## 0. Migration réalisée (2026-09-05) — résultats réels
+
+EasyOCR a été **entièrement retiré** et remplacé par PaddleOCR PP-OCRv5 Mobile, vérifié par
+inférence réelle (pas seulement une installation) sur ce poste. Trois points bloquants identifiés
+en cours de route, chacun avec sa solution :
+
+1. **`paddlepaddle==3.0.0` est incompatible avec `paddleocr==3.7.0`** (échec à l'instanciation :
+   `ValueError: Type of attribute: strides is not right`, format PIR trop ancien). Résolu en
+   montant à `paddlepaddle==3.3.1` (dernière roue win_amd64 cp39 disponible).
+2. **Même en 3.3.1, l'exécution échoue encore** avec l'accélération oneDNN activée par défaut sur
+   CPU (`NotImplementedError: ConvertPirAttribute2RuntimeAttribute not support [...]`), reproduit
+   avec le détecteur par défaut *et* avec `PP-OCRv5_mobile_det` explicite — pas spécifique à un
+   modèle. Résolu via `PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=False`, positionné en variable
+   d'environnement **avant tout import de `paddle`** (voir `ocr-runtime/server.py`).
+3. **Ne jamais hériter du réglage `OMP_NUM_THREADS=1`/`MKL_NUM_THREADS=1` de l'ancien script
+   EasyOCR** : mesuré à **293 s** contre **75 s** (×3,9) sur la même page réelle une fois oneDNN
+   désactivé — ce réglage empêchait Paddle d'utiliser plusieurs cœurs pour ses noyaux CPU "plain".
+   Retiré de `start.ps1`.
+
+Résultats mesurés sur le vrai CV `Dali cv (1).pdf` (page dense, deux colonnes, ~90 lignes) :
+
+| | EasyOCR (avant) | PaddleOCR PP-OCRv5 Mobile (après) |
+|---|---|---|
+| Latence OCR | 60 s à >350 s, très variable | ~75 s, stable |
+| Ordre de lecture | Titres multi-lignes éclatés/inversés, catégories de compétences totalement mélangées | Nettement plus cohérent (les mêmes limites de colonnes subsistent, corrigées en aval par `ocr_layout.py`) |
+| Accents français | Non re-testé isolément | Vérifiés explicitement (`é è ê à ç ô û` + majuscules) : tous corrects sauf une confusion Ç/ç isolée sur un caractère |
+
+Fichiers modifiés pour la migration : `ocr-runtime/server.py`, `requirements.txt`,
+`runtime_config.yaml`, `README.md`, `setup.ps1`, `start.ps1`, `download_models.py/.ps1`,
+`smoke_test.py/.ps1`, `warmup.ps1` ; côté backend, uniquement des renommages de commentaires/nom de
+moteur (`ocr_service.py`, `ocr_layout.py`, `cv_import_service.py`, `schemas/cv_import.py`,
+`core/config.py`, `main.py`) — **le contrat HTTP `/ocr` et le contrat interne
+`OcrDocument`/`OcrPage`/`OcrBlock` n'ont pas changé**, donc aucune logique de mapping/évidence n'a
+eu besoin d'être touchée. Tests : `test_easyocr_integration.py` renommé
+`test_paddleocr_integration.py` (marqueur `paddleocr_integration`, variable
+`RUN_PADDLEOCR_INTEGRATION=1`), fixtures `engine="EasyOCR"` → `"PaddleOCR"` dans `test_cv_import.py`,
+`test_cv_import_enriched.py`, `test_ocr_service.py`.
+
+---
+
 ## 1. Objectif fonctionnel
 
 ```

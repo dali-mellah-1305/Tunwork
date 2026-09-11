@@ -5,12 +5,20 @@ import styles from "./RepeatableItemCard.module.css";
 interface RepeatableItemCardProps {
   dragHandle: DragHandleProps;
   title: string;
+  badges?: ReactNode;
   onDuplicate: () => void;
   onRemove: () => void;
   children: ReactNode;
 }
 
-export function RepeatableItemCard({ dragHandle, title, onDuplicate, onRemove, children }: RepeatableItemCardProps) {
+export function RepeatableItemCard({
+  dragHandle,
+  title,
+  badges,
+  onDuplicate,
+  onRemove,
+  children,
+}: RepeatableItemCardProps) {
   return (
     <div className={styles.card}>
       <div className={styles.header}>
@@ -24,6 +32,7 @@ export function RepeatableItemCard({ dragHandle, title, onDuplicate, onRemove, c
           ⠿
         </button>
         <span className={styles.title}>{title}</span>
+        {badges ? <span className={styles.badges}>{badges}</span> : null}
         <div className={styles.actions}>
           <button type="button" className={styles.actionButton} onClick={onDuplicate}>
             Dupliquer

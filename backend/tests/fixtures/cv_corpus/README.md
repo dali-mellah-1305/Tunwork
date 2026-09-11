@@ -1,8 +1,8 @@
 # Corpus synthétique OCR
 
-Corpus generique, reutilise pour tester successivement PaddleOCR-VL puis
-EasyOCR (voir `test_easyocr_integration.py`) : rendu en texte propre, il ne
-favorise aucun moteur en particulier.
+Corpus generique, reutilise pour tester successivement PaddleOCR-VL, EasyOCR,
+puis PaddleOCR PP-OCRv5 Mobile (voir `test_paddleocr_integration.py`) : rendu
+en texte propre, il ne favorise aucun moteur en particulier.
 
 Ce corpus ne contient aucune donnée personnelle réelle. Il couvre :
 

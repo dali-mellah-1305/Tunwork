@@ -1,6 +1,8 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import type { Cv } from "@/types/cv";
+import { CalendarIcon, GithubIcon, GlobeIcon, LinkedinIcon, MailIcon, PhoneIcon, PinIcon } from "./ContactIcons";
 import { formatCvDate } from "./formatDateRange";
+import { toHref } from "./previewLinks";
 import styles from "./PreviewHeader.module.css";
 
 /**
@@ -62,37 +64,78 @@ export interface PreviewHeaderData {
   other_links: Cv["other_links"];
 }
 
-function stripProtocol(url: string): string {
-  return url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+interface ContactItem {
+  key: string;
+  icon: ReactNode;
+  content: ReactNode;
 }
 
 export const PreviewHeader = memo(function PreviewHeader({ data }: { data: PreviewHeaderData }) {
   const fullName = [data.first_name, data.last_name].filter(Boolean).join(" ");
-  const location = [data.address, data.postal_code, data.city, data.region, data.country].filter(Boolean).join(", ");
+  const location = [data.city, data.region, data.country].filter(Boolean).join(", ");
 
-  const contactItems = [
-    data.email,
-    data.phone,
-    location,
-    data.website_url ? stripProtocol(data.website_url) : null,
-    data.portfolio_url ? stripProtocol(data.portfolio_url) : null,
-    data.linkedin_url ? stripProtocol(data.linkedin_url) : null,
-    data.github_url ? stripProtocol(data.github_url) : null,
-    ...data.other_links.map((link) => `${link.label} : ${stripProtocol(link.url)}`),
-  ].filter(Boolean) as string[];
+  // Coordonnees "essentielles" (icone + texte, jamais des liens) sur une
+  // ligne, separees des liens externes sur une autre : le CV de reference
+  // joignait email + telephone + adresse + site + portfolio + LinkedIn +
+  // GitHub en une seule ligne illisible (plan_modelcv.md §5). L'adresse
+  // complete (numero de rue) reste dans les donnees mais ne s'affiche pas
+  // ici : la ville/region/pays suffit a situer le candidat sans allonger
+  // cette ligne. Icones tres discretes devant chaque item, meme principe que
+  // "Dali cv (1).pdf" (voir ContactIcons.tsx) - jamais de gros logo.
+  const essentials: ContactItem[] = [
+    data.email ? { key: "email", icon: <MailIcon />, content: data.email } : null,
+    data.phone ? { key: "phone", icon: <PhoneIcon />, content: data.phone } : null,
+    location ? { key: "location", icon: <PinIcon />, content: location } : null,
+  ].filter(Boolean) as ContactItem[];
 
-  const optionalItems = [
+  // Liens externes + date de naissance sur une meme ligne (icone calendrier) :
+  // regroupe ce qui, dans le CV de reference, occupait deux lignes distinctes
+  // (liens, puis "Né(e) le...") sans toucher aux marges/espacements du
+  // document - un gain de hauteur par REORGANISATION, pas par compression.
+  const birthDateLabel =
     data.visible_optional_fields.includes("birth_date") && data.birth_date
-      ? `Né(e) le ${formatCvDate(data.birth_date, "day")}`
+      ? formatCvDate(data.birth_date, "day")
+      : null;
+
+  const links: ContactItem[] = [
+    data.linkedin_url
+      ? { key: "linkedin", icon: <LinkedinIcon />, content: <a href={toHref(data.linkedin_url)} target="_blank" rel="noreferrer noopener">LinkedIn</a> }
       : null,
-    data.visible_optional_fields.includes("age") && data.age != null ? `${data.age} ans` : null,
+    data.github_url
+      ? { key: "github", icon: <GithubIcon />, content: <a href={toHref(data.github_url)} target="_blank" rel="noreferrer noopener">GitHub</a> }
+      : null,
+    data.portfolio_url
+      ? { key: "portfolio", icon: <GlobeIcon />, content: <a href={toHref(data.portfolio_url)} target="_blank" rel="noreferrer noopener">Portfolio</a> }
+      : null,
+    data.website_url
+      ? { key: "website", icon: <GlobeIcon />, content: <a href={toHref(data.website_url)} target="_blank" rel="noreferrer noopener">Site web</a> }
+      : null,
+    ...data.other_links.map((link, index) => ({
+      key: `other-${index}`,
+      icon: <GlobeIcon />,
+      content: (
+        <a href={toHref(link.url)} target="_blank" rel="noreferrer noopener">
+          {link.label}
+        </a>
+      ),
+    })),
+    birthDateLabel ? { key: "birth_date", icon: <CalendarIcon />, content: birthDateLabel } : null,
+    // Regroupes dans la MEME rangee que les liens (flex-wrap se charge de
+    // les enchainer sur la largeur disponible avant de passer a la ligne) :
+    // age/nationalite/permis avaient chacun leur propre <p> - donc leur
+    // propre marge verticale - pour trois bouts de texte courts qui tiennent
+    // largement a cote des liens (plan_modelcv.md, "mieux exploiter
+    // horizontalement la page" plutot que reduire les marges).
+    data.visible_optional_fields.includes("age") && data.age != null
+      ? { key: "age", icon: null, content: `${data.age} ans` }
+      : null,
     data.visible_optional_fields.includes("nationality") && data.nationality
-      ? `Nationalité : ${data.nationality}`
+      ? { key: "nationality", icon: null, content: `Nationalité : ${data.nationality}` }
       : null,
     data.visible_optional_fields.includes("driving_license") && data.driving_license
-      ? `Permis : ${data.driving_license}`
+      ? { key: "license", icon: null, content: `Permis : ${data.driving_license}` }
       : null,
-  ].filter(Boolean) as string[];
+  ].filter(Boolean) as ContactItem[];
 
   return (
     <header className={styles.header}>
@@ -103,13 +146,34 @@ export const PreviewHeader = memo(function PreviewHeader({ data }: { data: Previ
       <div className={styles.identity}>
         <h1 className={styles.name}>{fullName || "Votre nom"}</h1>
         {data.headline ? <p className={styles.headline}>{data.headline}</p> : null}
+        {/* "Poste recherche" (target_job_title) - meme libelle que le
+            formulaire (SummarySection.tsx) : le CV de reference reutilisait
+            "Objectif" pour ce champ ET pour `professional_objective` dans
+            PreviewSummary, deux informations differentes sous un seul mot
+            (plan_modelcv.md §6). */}
         {data.target_job_title && data.target_job_title !== data.headline ? (
-          <p className={styles.target}>Objectif : {data.target_job_title}</p>
+          <p className={styles.target}>Poste recherché : {data.target_job_title}</p>
         ) : null}
-        {contactItems.length > 0 ? (
-          <p className={styles.contactLine}>{contactItems.join("  ·  ")}</p>
+        {essentials.length > 0 ? (
+          <p className={styles.contactLine}>
+            {essentials.map((item) => (
+              <span key={item.key} className={styles.contactItem}>
+                {item.icon}
+                {item.content}
+              </span>
+            ))}
+          </p>
         ) : null}
-        {optionalItems.length > 0 ? <p className={styles.optionalLine}>{optionalItems.join("  ·  ")}</p> : null}
+        {links.length > 0 ? (
+          <p className={styles.linksLine}>
+            {links.map((item) => (
+              <span key={item.key} className={styles.contactItem}>
+                {item.icon}
+                {item.content}
+              </span>
+            ))}
+          </p>
+        ) : null}
       </div>
     </header>
   );

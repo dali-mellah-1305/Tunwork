@@ -25,16 +25,116 @@
 
 .section {
   margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resultsHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.resultsTitle {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.resultsGroup {
+  color: var(--color-ink);
+  font-weight: 800;
+}
+
+.resultsCount {
+  font-size: 12.5px;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px;
+  /* Rejoue a chaque changement de categorie (la cle du conteneur change) :
+     signale que la liste a ete recalculee, sans faire attendre l'utilisateur. */
+  animation: gridEnter 0.22s ease;
 }
 
-.loading {
+@keyframes gridEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hiddenSelection {
   display: flex;
-  justify-content: center;
-  padding: 48px 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.hiddenSelectionLink,
+.emptyStateButton {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-accent-strong);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.hiddenSelectionLink:focus-visible,
+.emptyStateButton:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+/* Silhouette de la grille reelle : la mise en page ne saute pas quand les
+   modeles arrivent. */
+.skeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid {
+    animation: none;
+  }
 }

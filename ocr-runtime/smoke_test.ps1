@@ -8,5 +8,5 @@ if (-not (Test-Path -LiteralPath $python)) {
 
 & $python (Join-Path $runtimeRoot "smoke_test.py") @args
 if ($LASTEXITCODE -ne 0) {
-    throw "Le smoke test EasyOCR a echoue."
+    throw "Le smoke test PaddleOCR a echoue."
 }

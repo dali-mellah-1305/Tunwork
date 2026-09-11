@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { PAGE_HEIGHT_PX } from "@/utils/pageDimensions";
+import { FIT_LEVERS, ZOOM_VARIABLE, floorFor, zoomFloorFor } from "./fitLadder";
 
 // Marge de securite sous la vraie hauteur A4 : le moteur d'impression de
 // Chromium peut arrondir les metriques de police differemment de la mesure
@@ -8,13 +9,6 @@ import { PAGE_HEIGHT_PX } from "@/utils/pageDimensions";
 // quasi vide. Viser ~4mm de marge absorbe cet ecart sans impact visuel.
 const TARGET_HEIGHT_PX = PAGE_HEIGHT_PX * 0.985;
 
-// Les leviers sont appliques dans cet ordre (le moins couteux visuellement
-// d'abord) : on epuise chaque palier avant de passer au suivant.
-const SPACE_MIN = 0.55;
-const SPACE_STEP = 0.05;
-const FONT_MIN = 0.9;
-const FONT_STEP = 0.02;
-
 // Marge appliquee sur le facteur zoom lui-meme, pour la meme raison que
 // TARGET_HEIGHT_PX (le zoom CSS re-suit un calcul lineaire a partir d'une
 // mesure a zoom=1, un residu d'arrondi est possible).
@@ -22,31 +16,77 @@ const ZOOM_SAFETY = 0.99;
 
 export const FIT_STATUS_ATTRIBUTE = "data-cv-fit-status";
 export const FIT_STATUS_DONE = "done";
+/** Pose a "1" quand la mise en colonnes compacte (levier structurel) est active. */
+export const FIT_COMPACT_ATTRIBUTE = "data-cv-fit-compact";
+/**
+ * Pose a "1" quand le contenu depasse ENCORE une page alors que tous les
+ * leviers sont a leur plancher. Aucun contenu n'est masque pour autant (le
+ * CV deborde alors visiblement) : c'est le signal que la boucle de correction
+ * cote backend doit relancer une passe plus agressive, et qu'au-dela il faut
+ * alleger le contenu plutot que le rendu.
+ */
+export const FIT_OVERFLOW_ATTRIBUTE = "data-cv-fit-overflow";
 
 function setVar(el: HTMLElement, name: string, value: number): void {
   el.style.setProperty(name, String(value));
 }
 
 /**
- * Fait tenir le CV rendu par `ref` sur une seule page A4, sans jamais couper
- * de contenu : reduit d'abord les espacements (page/section/gaps/interlignes
- * via --cv-fit-space), puis les tailles de police et la photo (--cv-fit-font),
- * et seulement en dernier recours applique un `zoom` CSS global
- * (--cv-fit-zoom) qui garantit mathematiquement le tenue en une page quel que
- * soit le volume de contenu.
+ * Attend que chaque image DEJA presente dans `target` ait fini de decoder
+ * (ou ait definitivement echoue) avant de mesurer : une photo qui finit de
+ * charger APRES le calcul change la hauteur reelle du document sans que rien
+ * ne revienne recalculer l'ajustement (voir plan_modelcv.md, decouverte #4).
+ * `img.decode()` se resout/rejette des que la ressource est disponible ou
+ * definitivement en erreur - jamais indefiniment sur une image qui charge
+ * encore, ce qui est le comportement voulu ici (attendre tant qu'il y a une
+ * chance que la hauteur change).
+ */
+async function waitForImages(target: HTMLElement): Promise<void> {
+  const images = Array.from(target.querySelectorAll("img"));
+  await Promise.allSettled(
+    images.map((img) => (typeof img.decode === "function" ? img.decode() : Promise.resolve()))
+  );
+}
+
+/**
+ * Fait tenir le CV rendu par `ref` sur UNE page A4, sans jamais couper ni
+ * masquer de contenu.
  *
- * `zoom` (pas `transform: scale`) est utilise pour ce dernier recours : un
+ * Garantie INCONDITIONNELLE (regle produit : quel que soit le format
+ * importe - PDF, DOCX, JPG, JPEG, PNG - et quel que soit le nombre de pages
+ * du fichier d'origine, le CV genere vise une seule page A4). Auparavant
+ * cette garantie etait conditionnee au reglage `target_length === "one_page"`
+ * : un CV importe depuis un PDF de 2 pages ressortait donc en 2 pages des
+ * que le reglage etait "auto" (sa valeur par defaut), c'est-a-dire dans le
+ * cas courant. `target_length` ne pilote plus la pagination.
+ *
+ * Ordre des leviers : voir `fitLadder.ts`. Le point important est que les
+ * MARGES EXTERIEURES (--cv-fit-margin) et la typographie viennent en fin de
+ * chaine, apres la mise en colonnes et le resserrement des espaces internes.
+ *
+ * `zoom` (pas `transform: scale`) est utilise pour le dernier recours : un
  * `transform` ne change que le rendu visuel, pas la hauteur de mise en page
  * que Chromium utilise pour decider des sauts de page a l'impression - un CV
  * "scale" via `transform` continuerait donc a deborder sur une deuxieme page
  * PDF (invisible a l'ecran mais bien presente dans le fichier).
  *
+ * `fitPass` (0 par defaut) relache progressivement les planchers : il est
+ * pilote par la boucle de correction du backend (`?fitPass=N` sur la page
+ * d'impression), qui compte les pages du PDF REELLEMENT produit et relance
+ * un rendu tant qu'il en reste plus d'une (voir cv_export_service.py).
+ *
  * Le noeud `ref` recoit `data-cv-fit-status="done"` une fois l'ajustement
- * termine : c'est le signal que le backend (Playwright, voir
- * cv_export_service.py) attend avant de capturer le PDF/PNG/JPEG final,
- * plutot que de figer un etat intermediaire encore en cours d'ajustement.
+ * termine : c'est le signal que le backend attend avant de capturer le
+ * PDF/PNG/JPEG final, plutot que de figer un etat intermediaire encore en
+ * cours d'ajustement. Ce signal n'est jamais pose par un passage devenu
+ * obsolete (voir le test `cancelled`, qui couvre aussi la fin de
+ * `waitForImages`).
  */
-export function useFitToOnePage(ref: RefObject<HTMLElement | null>, deps: readonly unknown[]): void {
+export function useFitToOnePage(
+  ref: RefObject<HTMLElement | null>,
+  fitPass: number,
+  deps: readonly unknown[]
+): void {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     let cancelled = false;
@@ -69,32 +109,57 @@ export function useFitToOnePage(ref: RefObject<HTMLElement | null>, deps: readon
       }
       if (cancelled) return;
 
+      await waitForImages(el);
+      if (cancelled) return;
+
       const target = el;
-      setVar(target, "--cv-fit-space", 1);
-      setVar(target, "--cv-fit-font", 1);
-      setVar(target, "--cv-fit-zoom", 1);
+      for (const lever of FIT_LEVERS) setVar(target, lever.variable, 1);
+      setVar(target, ZOOM_VARIABLE, 1);
       target.removeAttribute(FIT_STATUS_ATTRIBUTE);
+      target.removeAttribute(FIT_COMPACT_ATTRIBUTE);
+      target.removeAttribute(FIT_OVERFLOW_ATTRIBUTE);
 
       const measure = () => target.scrollHeight;
+      const fits = () => measure() <= TARGET_HEIGHT_PX;
 
-      let space = 1;
-      while (space > SPACE_MIN && measure() > TARGET_HEIGHT_PX) {
-        space = Math.max(SPACE_MIN, +(space - SPACE_STEP).toFixed(2));
-        setVar(target, "--cv-fit-space", space);
+      // --- Niveau 1 : structure ------------------------------------------
+      // Mise en colonnes des sections a entrees courtes : exploite la
+      // largeur inutilisee AVANT de toucher au moindre espacement ou a la
+      // moindre taille de texte. Gratuit visuellement, donc systematique des
+      // que le contenu depasse - et seulement dans ce cas (un CV court garde
+      // sa mise en page aeree d'origine).
+      if (!fits()) {
+        target.setAttribute(FIT_COMPACT_ATTRIBUTE, "1");
       }
 
-      let font = 1;
-      while (font > FONT_MIN && measure() > TARGET_HEIGHT_PX) {
-        font = Math.max(FONT_MIN, +(font - FONT_STEP).toFixed(2));
-        setVar(target, "--cv-fit-font", font);
+      // --- Niveaux 2 a 5 : espaces internes, interligne, typographie,
+      //     puis seulement marges exterieures --------------------------------
+      for (const lever of FIT_LEVERS) {
+        if (fits()) break;
+        const floor = floorFor(lever, fitPass);
+        let value = 1;
+        while (value > floor && !fits()) {
+          value = Math.max(floor, +(value - lever.step).toFixed(4));
+          setVar(target, lever.variable, value);
+        }
       }
 
-      const finalHeight = measure();
-      if (finalHeight > TARGET_HEIGHT_PX) {
-        const zoom = (TARGET_HEIGHT_PX / finalHeight) * ZOOM_SAFETY;
-        setVar(target, "--cv-fit-zoom", zoom);
+      // --- Dernier recours : zoom global ---------------------------------
+      // Borne par un plancher de lisibilite : au-dela, on prefere signaler
+      // le depassement (data-cv-fit-overflow) plutot que produire un CV
+      // techniquement d'une page mais illisible. Aucun contenu n'est masque
+      // ni tronque dans ce cas.
+      const heightBeforeZoom = measure();
+      if (heightBeforeZoom > TARGET_HEIGHT_PX) {
+        const floor = zoomFloorFor(fitPass);
+        const rawZoom = (TARGET_HEIGHT_PX / heightBeforeZoom) * ZOOM_SAFETY;
+        setVar(target, ZOOM_VARIABLE, Math.max(floor, rawZoom));
+        if (rawZoom < floor) {
+          target.setAttribute(FIT_OVERFLOW_ATTRIBUTE, "1");
+        }
       }
 
+      if (cancelled) return;
       target.setAttribute(FIT_STATUS_ATTRIBUTE, FIT_STATUS_DONE);
     }
 

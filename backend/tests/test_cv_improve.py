@@ -70,6 +70,24 @@ def test_style_catalog_lists_palettes_fonts_and_layouts(client, valid_payload):
     }
 
 
+def test_style_catalog_only_exposes_toggles_the_rendering_actually_honours(client, valid_payload):
+    """`DesignPanel` affiche une case a cocher par entree de `visual_toggles`
+    (rendu generique) : une cle ici sans effet cote rendu est une fausse
+    promesse (voir plan_modelcv.md, decouverte #1 - show_contact_icons,
+    show_skill_bars, show_page_numbers et show_watermark n'etaient consultes
+    par aucun layout React)."""
+    _register_and_login(client, valid_payload)
+    cv_id = _create_cv(client)
+
+    body = client.get("/api/cv/{0}/style/catalog".format(cv_id)).json()
+
+    assert {toggle["key"] for toggle in body["visual_toggles"]} == {
+        "show_photo",
+        "show_section_dividers",
+        "show_timeline",
+    }
+
+
 def test_catalog_flags_ats_risk_without_removing_the_option(client, valid_payload):
     _register_and_login(client, valid_payload)
     cv_id = _create_cv(client)

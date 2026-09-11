@@ -98,3 +98,19 @@ def _ensure_indexes(db: Database) -> None:
     )
 
     db.admin_notifications.create_index([("is_read", 1), ("created_at", -1)])
+
+    # Consommation de tokens IA : les trois agregations admin commencent par un
+    # $match sur une plage [debut de periode, maintenant] (voir tokens.md §5/§6).
+    # Le groupement se fait sur user_id ou (provider, model) sans filtre sur ces
+    # champs : un index compose n'apporterait rien ici.
+    db.ai_usage.create_index([("created_at", -1)])
+
+    # Quota de generations IA (3 / 24h glissantes, voir 3_Essaies.md) : un
+    # document par essai reserve. Deux index de lecture (fenetre glissante par
+    # profil, puis par appareil) et un index d'idempotence - c'est lui qui
+    # empeche une double reservation pour une meme action utilisateur (meme
+    # generation_id), y compris sous requetes concurrentes (voir
+    # ai_quota_service.reserve_attempt).
+    db.ai_generation_attempts.create_index([("user_id", 1), ("created_at", -1)])
+    db.ai_generation_attempts.create_index([("device_hash", 1), ("created_at", -1)])
+    db.ai_generation_attempts.create_index("generation_id", unique=True)

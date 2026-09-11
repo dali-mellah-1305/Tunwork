@@ -1,10 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { cvService } from "@/services/cv";
 import { cvVersionService } from "@/services/cvVersions";
 import { cvImproveService, type StyleUpdate } from "@/services/cvImprove";
 import { useDebouncedAutosave, type SaveStatus } from "@/hooks/useDebouncedAutosave";
+import {
+  clearImportFieldWarnings,
+  readImportFieldWarnings,
+  type ImportFieldWarnings,
+} from "@/utils/cvImportConfidence";
 import { ApiError } from "@/types";
 import type {
   Cv,
@@ -135,6 +140,14 @@ export interface CvEditorContextValue {
   updateCertifications: (items: CvCertification[]) => void;
   updateProjects: (items: CvProject[]) => void;
   updateCustomSections: (items: CvCustomSection[]) => void;
+  /**
+   * Champs/entrées à confiance d'extraction faible, pour un CV qui vient
+   * d'être importé (`null` sinon, ou une fois vérifiés). Purement indicatif -
+   * n'affecte jamais la validation ni la sauvegarde. Voir `cvImportConfidence.ts`.
+   */
+  importFieldWarnings: ImportFieldWarnings | null;
+  /** À appeler une fois que le candidat a relu/corrigé les champs signalés. */
+  dismissImportFieldWarnings: () => void;
 }
 
 export const CvEditorContext = createContext<CvEditorContextValue | undefined>(undefined);
@@ -145,6 +158,21 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
   const [loadError, setLoadError] = useState<string | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [importFieldWarnings, setImportFieldWarnings] = useState<ImportFieldWarnings | null>(() =>
+    readImportFieldWarnings(cvId)
+  );
+  const dismissImportFieldWarnings = useCallback(() => {
+    clearImportFieldWarnings(cvId);
+    setImportFieldWarnings(null);
+  }, [cvId]);
+  // Serialise les mutations de style/historique : ces trois actions ecrivent
+  // une version et relisent le CV entier, les entrelacer produirait un etat
+  // local correspondant a aucune des deux ecritures.
+  const styleMutationLockRef = useRef(false);
+  // Lu apres un `await` pour detecter un changement de CV en cours de requete
+  // (une valeur capturee dans la closure resterait celle du rendu d'origine).
+  const cvIdRef = useRef(cvId);
+  cvIdRef.current = cvId;
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -243,14 +271,22 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
     // Vider la file d'autosave AVANT de remonter dans l'historique : une
     // ecriture encore en attente atterrirait apres l'annulation et
     // reappliquerait silencieusement ce que le candidat vient d'annuler.
-    await flushPending();
+    // Le booleen est verifie : un flush en echec doit bloquer l'annulation,
+    // pas la laisser partir sur un etat serveur qu'on n'a pas pu confirmer.
+    const saved = await flushPending();
+    if (!saved) {
+      throw new Error("Vos dernières modifications n'ont pas pu être enregistrées avant l'annulation.");
+    }
     const restored = await cvVersionService.undo(cvId);
     setCv(restored);
     await refreshHistoryFlags();
   }, [cvId, flushPending, refreshHistoryFlags]);
 
   const redo = useCallback(async () => {
-    await flushPending();
+    const saved = await flushPending();
+    if (!saved) {
+      throw new Error("Vos dernières modifications n'ont pas pu être enregistrées avant le rétablissement.");
+    }
     const restored = await cvVersionService.redo(cvId);
     setCv(restored);
     await refreshHistoryFlags();
@@ -263,7 +299,10 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
       source: VersionSource,
       label?: string
     ): Promise<ProposalApplyResult> => {
-      await flushPending();
+      const saved = await flushPending();
+      if (!saved) {
+        throw new Error("Vos dernières modifications n'ont pas pu être enregistrées avant cette application.");
+      }
       const result = await cvVersionService.applyProposals(cvId, proposals, proposalIds, source, label);
       if (result.applied.length > 0) {
         // Le serveur a ecrit : on relit plutot que de rejouer les changements
@@ -280,11 +319,35 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
 
   const applyStyle = useCallback(
     async (update: StyleUpdate) => {
-      const updated = await cvImproveService.updateStyle(cvId, update);
-      setCv(updated);
-      await refreshHistoryFlags();
+      // Verrou SYNCHRONE : un `useState`/`disabled` ne protege pas de deux
+      // clics dans le meme tick (les deux lisent la valeur d'avant le rendu).
+      // Deux PATCH concurrents creeraient deux versions pour un seul choix.
+      if (styleMutationLockRef.current) return;
+      styleMutationLockRef.current = true;
+      try {
+        // La sauvegarde generale envoie `design_settings` (cf.
+        // `pickCoreUpdatePayload`) : une ecriture encore en attente
+        // atterrirait APRES ce PATCH et remettrait le preset precedent, avec
+        // un `template_id` deja passe au nouveau modele - le CV afficherait
+        // alors un modele et l'habillage d'un autre.
+        const saved = await flushPending();
+        if (!saved) {
+          throw new Error(
+            "Vos dernières modifications n'ont pas pu être enregistrées. Le modèle n'a pas été appliqué."
+          );
+        }
+        const requestedCvId = cvId;
+        const updated = await cvImproveService.updateStyle(cvId, update);
+        // Changement de CV pendant la requete : la reponse ne concerne plus
+        // le CV affiche, l'appliquer ecraserait l'etat du nouveau.
+        if (requestedCvId !== cvIdRef.current) return;
+        setCv(updated);
+        await refreshHistoryFlags();
+      } finally {
+        styleMutationLockRef.current = false;
+      }
     },
-    [cvId, refreshHistoryFlags]
+    [cvId, flushPending, refreshHistoryFlags]
   );
 
   const value: CvEditorContextValue = useMemo(
@@ -310,9 +373,11 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
       updateCertifications: certifications.update,
       updateProjects: projects.update,
       updateCustomSections: customSections.update,
+      importFieldWarnings,
+      dismissImportFieldWarnings,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cv, isLoading, loadError, saveStatus, canUndo, canRedo]
+    [cv, isLoading, loadError, saveStatus, canUndo, canRedo, importFieldWarnings, dismissImportFieldWarnings]
   );
 
   return <CvEditorContext.Provider value={value}>{children}</CvEditorContext.Provider>;

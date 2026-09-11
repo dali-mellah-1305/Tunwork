@@ -30,13 +30,19 @@ interface PersonalInfoSectionProps {
   errors?: PersonalStepErrors;
 }
 
+const IMPORT_WARNING_HINT = "⚠ Extrait automatiquement de votre CV importé — vérifiez cette valeur.";
+
 export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
-  const { cv, updateCore, setPhotoUrl } = useCvEditor();
+  const { cv, updateCore, setPhotoUrl, importFieldWarnings } = useCvEditor();
   const [newLink, setNewLink] = useState({ label: "", url: "" });
 
   if (!cv) return null;
 
   const visibleOptional = cv.visible_optional_fields ?? [];
+
+  function importHint(field: string): string | undefined {
+    return importFieldWarnings?.personal.includes(field) ? IMPORT_WARNING_HINT : undefined;
+  }
 
   function showOptionalField(key: string) {
     updateCore({ visible_optional_fields: [...visibleOptional, key] });
@@ -72,6 +78,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="Prénom"
           value={cv.first_name ?? ""}
           error={errors?.first_name}
+          hint={importHint("first_name")}
           onCommit={(value) => updateCore({ first_name: value || null })}
         />
         <DebouncedTextField
@@ -79,6 +86,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="Nom"
           value={cv.last_name ?? ""}
           error={errors?.last_name}
+          hint={importHint("last_name")}
           onCommit={(value) => updateCore({ last_name: value || null })}
         />
         <div className={styles.spanTwo}>
@@ -87,6 +95,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
             label="Titre professionnel"
             placeholder="Ex. Développeuse Full Stack"
             value={cv.headline ?? ""}
+            hint={importHint("headline")}
             onCommit={(value) => updateCore({ headline: value || null })}
           />
         </div>
@@ -96,6 +105,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           type="email"
           value={cv.email ?? ""}
           error={errors?.email ?? (cv.email && !isValidEmail(cv.email) ? "Adresse email invalide." : undefined)}
+          hint={importHint("email")}
           onCommit={(value) => updateCore({ email: value || null })}
         />
         <DebouncedTextField
@@ -103,6 +113,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="Téléphone"
           type="tel"
           value={cv.phone ?? ""}
+          hint={importHint("phone")}
           onCommit={(value) => updateCore({ phone: value || null })}
         />
         <div className={styles.spanTwo}>
@@ -110,6 +121,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
             id="pi-address"
             label="Adresse"
             value={cv.address ?? ""}
+            hint={importHint("address")}
             onCommit={(value) => updateCore({ address: value || null })}
           />
         </div>
@@ -117,24 +129,28 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           id="pi-city"
           label="Ville"
           value={cv.city ?? ""}
+          hint={importHint("city")}
           onCommit={(value) => updateCore({ city: value || null })}
         />
         <DebouncedTextField
           id="pi-postal-code"
           label="Code postal"
           value={cv.postal_code ?? ""}
+          hint={importHint("postal_code")}
           onCommit={(value) => updateCore({ postal_code: value || null })}
         />
         <DebouncedTextField
           id="pi-country"
           label="Pays"
           value={cv.country ?? ""}
+          hint={importHint("country")}
           onCommit={(value) => updateCore({ country: value || null })}
         />
         <DebouncedTextField
           id="pi-region"
           label="Région"
           value={cv.region ?? ""}
+          hint={importHint("region")}
           onCommit={(value) => updateCore({ region: value || null })}
         />
       </div>
@@ -146,6 +162,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="Site web"
           value={cv.website_url ?? ""}
           error={!isValidOptionalUrl(cv.website_url) ? "URL invalide (doit commencer par http:// ou https://)." : undefined}
+          hint={importHint("website_url")}
           onCommit={(value) => updateCore({ website_url: value || null })}
         />
         <DebouncedTextField
@@ -153,6 +170,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="Portfolio"
           value={cv.portfolio_url ?? ""}
           error={!isValidOptionalUrl(cv.portfolio_url) ? "URL invalide (doit commencer par http:// ou https://)." : undefined}
+          hint={importHint("portfolio_url")}
           onCommit={(value) => updateCore({ portfolio_url: value || null })}
         />
         <DebouncedTextField
@@ -160,6 +178,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="LinkedIn"
           value={cv.linkedin_url ?? ""}
           error={!isValidOptionalUrl(cv.linkedin_url) ? "URL invalide (doit commencer par http:// ou https://)." : undefined}
+          hint={importHint("linkedin_url")}
           onCommit={(value) => updateCore({ linkedin_url: value || null })}
         />
         <DebouncedTextField
@@ -167,6 +186,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="GitHub"
           value={cv.github_url ?? ""}
           error={!isValidOptionalUrl(cv.github_url) ? "URL invalide (doit commencer par http:// ou https://)." : undefined}
+          hint={importHint("github_url")}
           onCommit={(value) => updateCore({ github_url: value || null })}
         />
       </div>
@@ -225,7 +245,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
       <div className={styles.grid}>
         {visibleOptional.includes("birth_date") ? (
           <div className={styles.optionalField}>
-            <FormField label="Date de naissance" htmlFor="pi-birth-date">
+            <FormField label="Date de naissance" htmlFor="pi-birth-date" hint={importHint("birth_date")}>
               <Input
                 id="pi-birth-date"
                 type="date"
@@ -246,6 +266,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
               label="Âge"
               type="number"
               value={cv.age == null ? "" : String(cv.age)}
+              hint={importHint("age")}
               onCommit={(value) => {
                 const parsed = Number(value);
                 updateCore({ age: value && Number.isFinite(parsed) && parsed >= 0 && parsed <= 120 ? parsed : null });
@@ -264,6 +285,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
               label="Permis de conduire"
               placeholder="Ex. Permis B"
               value={cv.driving_license ?? ""}
+              hint={importHint("driving_license")}
               onCommit={(value) => updateCore({ driving_license: value || null })}
             />
             <button
@@ -282,6 +304,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
               id="pi-nationality"
               label="Nationalité"
               value={cv.nationality ?? ""}
+              hint={importHint("nationality")}
               onCommit={(value) => updateCore({ nationality: value || null })}
             />
             <button type="button" className={styles.hideField} onClick={() => hideOptionalField("nationality")}>

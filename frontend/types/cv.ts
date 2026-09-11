@@ -94,7 +94,7 @@ export interface DesignSettings {
   line_height?: string | null;
   margins?: string | null;
   section_gap_px?: number | null;
-  target_length?: string | null;
+  target_length?: "one_page" | "two_pages" | "auto" | null;
   layout?: "single" | "two_column" | "sidebar" | "header_band" | null;
   columns: number;
   show_photo?: boolean | null;

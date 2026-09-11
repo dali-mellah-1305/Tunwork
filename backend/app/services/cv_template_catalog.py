@@ -38,6 +38,60 @@ FAMILY_LABELS: Dict[str, str] = {
 }
 
 # ---------------------------------------------------------------------------
+# Publics vises : classification par PROFIL de candidat, orthogonale a la
+# famille (qui, elle, decrit la mise en page). Un candidat ne cherche pas
+# "un modele Europass", il cherche "un modele pour mon stage de fin d'etudes" :
+# `family` sert au filtrage expert, `audiences` au filtrage de premier niveau.
+#
+# Chaque modele porte des tags FINS (`audiences`), et les GROUPES ci-dessous
+# les regroupent en categories affichables. Ajouter une categorie = ajouter
+# une entree a AUDIENCE_GROUPS (et les tags manquants a AUDIENCE_LABELS) :
+# aucun code de filtrage, cote serveur comme cote client, n'a a changer.
+# ---------------------------------------------------------------------------
+
+AUDIENCE_LABELS: Dict[str, str] = {
+    "student": "Étudiant",
+    "intern": "Stage / PFE",
+    "graduate": "Jeune diplômé",
+    "apprentice": "Alternant",
+    "junior": "Profil junior",
+    "freelance": "Freelance",
+    "expert": "Expert confirmé",
+    "manager": "Manager / Cadre",
+    "senior": "Profil senior",
+    "job_seeker": "Recherche d'emploi",
+    "international": "Candidature internationale",
+}
+
+AUDIENCE_GROUPS: List[Dict[str, Any]] = [
+    {
+        "id": "early_career",
+        # ID historique preserve (voir plan_modelcv.md §7.2) : seuls le libelle
+        # et `audience_kind` (semantique produit) changent, jamais cet id, dont
+        # depend deja `template.audience_groups` sur chaque modele.
+        "label": "CV Étudiant",
+        "audience_kind": "student",
+        "description": "Études en cours, premier emploi, stage ou PFE, alternance, mission freelance.",
+        "audiences": ["student", "intern", "graduate", "apprentice", "junior", "freelance"],
+        "display_order": 1,
+    },
+    {
+        "id": "experienced",
+        "label": "CV Professionnel",
+        "audience_kind": "professional",
+        "description": "Parcours confirmé, poste d'encadrement, recherche active ou candidature à l'international.",
+        "audiences": ["expert", "manager", "senior", "job_seeker", "international"],
+        "display_order": 2,
+    },
+]
+
+_GROUPS_BY_AUDIENCE: Dict[str, List[str]] = {}
+for _group in AUDIENCE_GROUPS:
+    for _audience in _group["audiences"]:
+        assert _audience in AUDIENCE_LABELS, "Tag de public inconnu : {0}".format(_audience)
+        _GROUPS_BY_AUDIENCE.setdefault(_audience, []).append(_group["id"])
+
+# ---------------------------------------------------------------------------
 # Registre : source de verite. Les 3 familles imposees par la specification
 # produit, 3 variantes chacune - voir plan4.md §4.
 # ---------------------------------------------------------------------------
@@ -51,6 +105,7 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "executive",
         "description": "Deux colonnes sobres, lisibilité maximale pour un profil confirmé.",
         "target_markets": ["TN", "FR", "INT"],
+        "audiences": ["expert", "manager", "job_seeker"],
         "ats_level": "risk",
         "photo_allowed": True,
         "layout_type": "two_column",
@@ -80,6 +135,9 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "executive",
         "description": "Colonne latérale colorée et frise chronologique des expériences.",
         "target_markets": ["TN", "FR", "INT"],
+        # Seul modele des deux categories : la colonne laterale coloree sert
+        # aussi bien un portfolio de freelance qu'un profil encadrant.
+        "audiences": ["expert", "manager", "freelance"],
         "ats_level": "risk",
         "photo_allowed": True,
         "layout_type": "sidebar",
@@ -109,6 +167,7 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "executive",
         "description": "Registre le plus soutenu : sidebar, bandeau et frise, pour un profil senior.",
         "target_markets": ["TN", "INT"],
+        "audiences": ["senior", "expert", "manager"],
         "ats_level": "risk",
         "photo_allowed": True,
         "layout_type": "sidebar",
@@ -140,6 +199,7 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "ats_canadian",
         "description": "Une colonne, sans élément graphique : lecture ATS maximale.",
         "target_markets": ["CA", "US"],
+        "audiences": ["job_seeker", "expert", "international"],
         "ats_level": "safe",
         "photo_allowed": False,
         "layout_type": "single",
@@ -173,6 +233,7 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "ats_canadian",
         "description": "Une colonne, typographie contemporaine, toujours sans photo.",
         "target_markets": ["CA", "US"],
+        "audiences": ["job_seeker", "expert", "international"],
         "ats_level": "safe",
         "photo_allowed": False,
         "layout_type": "single",
@@ -204,6 +265,9 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "ats_canadian",
         "description": "Version la plus compacte, pensée pour tenir sur une page.",
         "target_markets": ["CA", "US", "UK"],
+        # Le "une page" sans photo est le format attendu pour une candidature
+        # de stage ou de premier emploi.
+        "audiences": ["student", "intern", "graduate", "junior"],
         "ats_level": "safe",
         "photo_allowed": False,
         "layout_type": "single",
@@ -237,6 +301,9 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "europass",
         "description": "Structure inspirée d'Europass, met en avant langues et formations.",
         "target_markets": ["FR", "DE", "INT"],
+        # Formations et langues en avant, experiences en retrait : exactement
+        # l'equilibre d'un dossier etudiant / alternance.
+        "audiences": ["student", "intern", "graduate", "apprentice"],
         "ats_level": "ok",
         "photo_allowed": True,
         "layout_type": "single",
@@ -264,6 +331,7 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "europass",
         "description": "Bandeau d'en-tête coloré, présentation plus contemporaine.",
         "target_markets": ["FR", "DE", "INT"],
+        "audiences": ["student", "graduate", "junior", "freelance"],
         "ats_level": "ok",
         "photo_allowed": True,
         "layout_type": "header_band",
@@ -291,6 +359,8 @@ TEMPLATES: List[Dict[str, Any]] = [
         "family": "europass",
         "description": "Version dense, pour un parcours riche tenant sur peu de pages.",
         "target_markets": ["FR", "DE", "INT"],
+        # "Parcours riche" : la densite ne sert que s'il y a beaucoup a dire.
+        "audiences": ["expert", "job_seeker", "senior", "international"],
         "ats_level": "ok",
         "photo_allowed": True,
         "layout_type": "single",
@@ -317,6 +387,74 @@ _REGISTRY_BY_ID: Dict[str, Dict[str, Any]] = {entry["id"]: entry for entry in TE
 
 assert DEFAULT_TEMPLATE_ID in _REGISTRY_BY_ID, "DEFAULT_TEMPLATE_ID doit exister dans le registre."
 
+# Un modele sans public rattache serait invisible des que l'utilisateur
+# choisit une categorie : la faute doit se voir au demarrage, pas en
+# production sur une grille vide.
+for _entry in TEMPLATES:
+    assert _entry.get("audiences"), "Modele sans public vise : {0}".format(_entry["id"])
+    for _tag in _entry["audiences"]:
+        assert _tag in AUDIENCE_LABELS, "Tag de public inconnu sur {0} : {1}".format(_entry["id"], _tag)
+    assert _GROUPS_BY_AUDIENCE.keys() & set(_entry["audiences"]), (
+        "Modele rattache a aucune categorie : {0}".format(_entry["id"])
+    )
+
+
+def _audience_groups_for(audiences: List[str]) -> List[str]:
+    """Groupes (categories affichables) auxquels appartient un jeu de tags.
+
+    Ordre stable, calque sur `AUDIENCE_GROUPS` : deux modeles partageant les
+    memes groupes les listent toujours dans le meme ordre.
+    """
+    matched = {group_id for audience in audiences for group_id in _GROUPS_BY_AUDIENCE.get(audience, ())}
+    return [group["id"] for group in AUDIENCE_GROUPS if group["id"] in matched]
+
+
+def audience_groups() -> List[Dict[str, Any]]:
+    """Categories de profil proposees a l'etape "Choisir le modele".
+
+    Expose aussi les libelles des tags de chaque groupe, pour que l'interface
+    puisse decrire une categorie ("Étudiant, Stage / PFE, Jeune diplômé...")
+    sans dupliquer AUDIENCE_LABELS.
+    """
+    return [
+        {
+            "id": group["id"],
+            "label": group["label"],
+            "audience_kind": group["audience_kind"],
+            "description": group["description"],
+            "audiences": group["audiences"],
+            "audience_labels": [AUDIENCE_LABELS[audience] for audience in group["audiences"]],
+            "display_order": group["display_order"],
+        }
+        for group in sorted(AUDIENCE_GROUPS, key=lambda group: group["display_order"])
+    ]
+
+
+def design_preset(template_id: Optional[str]) -> Dict[str, Any]:
+    """Preset de `design_settings` porte par un modele (copie defensive).
+
+    Reste un detail d'implementation serveur : il n'est jamais expose tel quel
+    par l'API de catalogue. Seuls `PATCH /cv/{id}/style` (qui l'ecrit) et
+    `GET /cv/{id}/style/preview` (qui le simule) y accedent, via cet accesseur
+    unique - ils ne peuvent donc pas appliquer deux presets differents pour un
+    meme modele.
+    """
+    return dict(get_template(template_id)["design_preset"])
+
+
+def design_settings_for(current: Optional[Dict[str, Any]], template_id: str) -> Dict[str, Any]:
+    """Reglages de mise en forme qu'obtiendrait `current` en adoptant `template_id`.
+
+    Repond a l'apercu SANS rien ecrire : c'est ce qui garantit que l'apercu
+    d'un modele montre exactement ce que sa selection produira (voir
+    plan4.md §9). Un modele n'est pas qu'un composant de rendu - couleurs,
+    police, colonnes et frise viennent de son preset, sans lequel deux
+    modeles d'une meme famille paraitraient identiques.
+    """
+    merged = dict(current or {})
+    merged.update(design_preset(template_id))
+    return merged
+
 
 def _public_entry(entry: Dict[str, Any], *, active: bool, display_order: int, name: str, description: str) -> Dict[str, Any]:
     """Vue publique d'un modele (registre + overrides fusionnes), sans `design_preset`.
@@ -330,6 +468,7 @@ def _public_entry(entry: Dict[str, Any], *, active: bool, display_order: int, na
     """
     layout_type = entry["layout_type"]
     preset = entry["design_preset"]
+    audiences = entry["audiences"]
     return {
         "id": entry["id"],
         "name": name,
@@ -338,6 +477,14 @@ def _public_entry(entry: Dict[str, Any], *, active: bool, display_order: int, na
         "family_label": FAMILY_LABELS[entry["family"]],
         "description": description,
         "target_markets": entry["target_markets"],
+        "audiences": audiences,
+        # Libelles prets a afficher sur la carte ("Étudiant • Stage / PFE …") :
+        # le client n'a pas a maintenir un second dictionnaire de traduction.
+        "audience_labels": [AUDIENCE_LABELS[audience] for audience in audiences],
+        # Groupes DERIVES des tags, jamais saisis a la main : un modele ne peut
+        # pas se retrouver dans une categorie qui ne correspond a aucun de ses
+        # publics. C'est ce champ que le filtre de l'interface interroge.
+        "audience_groups": _audience_groups_for(audiences),
         "ats_level": entry["ats_level"],
         "photo_allowed": entry["photo_allowed"],
         "layout_type": layout_type,
@@ -377,6 +524,20 @@ def _overrides_by_id(db: Database) -> Dict[str, Dict[str, Any]]:
     return {doc["_id"]: doc for doc in db[TEMPLATE_OVERRIDES_COLLECTION].find({"_id": {"$in": list(_REGISTRY_BY_ID)}})}
 
 
+def is_active_template(db: Database, template_id: str) -> bool:
+    """Vrai si `template_id` est connu ET actif (registre + override admin).
+
+    Distinct de `is_known_template` : un modele retire du catalogue reste
+    connu (lecture/export du CV qui l'utilise deja), mais ne doit plus
+    pouvoir etre choisi par `PATCH /cv/{id}/style` - voir §14.6 du plan de
+    refonte ("le endpoint de style verifie le modele effectivement actif").
+    """
+    if template_id not in _REGISTRY_BY_ID:
+        return False
+    override = _overrides_by_id(db).get(template_id, {})
+    return override.get("active", True)
+
+
 def list_templates(db: Database, *, include_inactive: bool = False, include_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """Catalogue complet (registre + overrides admin), trie par `display_order`.
 
@@ -411,12 +572,15 @@ def _experience_level_is_senior(cv: Cv) -> bool:
     return bool(cv.years_experience and cv.years_experience >= 8)
 
 
-def recommend(cv: Cv) -> Optional[Tuple[Dict[str, Any], str]]:
+def recommend(db: Database, cv: Cv) -> Optional[Tuple[Dict[str, Any], str]]:
     """Recommandation deterministe (aucun appel IA) fondee sur `country_profile`
     et, pour la Tunisie, le niveau d'experience du candidat.
 
     Purement indicative : ne restreint jamais le choix (voir plan4.md §8).
-    Renvoie `None` quand aucun signal fiable n'est disponible.
+    Renvoie `None` quand aucun signal fiable n'est disponible, OU quand le
+    modele identifie par les regles ci-dessous a ete desactive depuis par un
+    administrateur - recommander un modele qui n'apparait plus dans la
+    bibliotheque serait une impasse (voir §2.5 / §14.6 du plan de refonte).
     """
     country = cv.country_profile
 
@@ -435,14 +599,12 @@ def recommend(cv: Cv) -> Optional[Tuple[Dict[str, Any], str]]:
     else:
         return None
 
-    entry = _REGISTRY_BY_ID[template_id]
-    return (
-        _public_entry(
-            entry,
-            active=True,
-            display_order=entry["display_order"],
-            name=entry["name"],
-            description=entry["description"],
-        ),
-        reason,
-    )
+    # Meme source que la bibliotheque (registre + overrides admin fusionnes) :
+    # une recommandation ne doit jamais pointer vers un id absent de ce que le
+    # candidat peut effectivement voir/choisir.
+    active_entries = {entry["id"]: entry for entry in list_templates(db)}
+    entry = active_entries.get(template_id)
+    if entry is None:
+        return None
+
+    return (entry, reason)

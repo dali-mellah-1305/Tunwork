@@ -13,6 +13,8 @@ import { cvImproveService } from "@/services/cvImprove";
 import { ApiError } from "@/types";
 import type { ImproveCatalog, ImproveResult } from "@/types/cvImprove";
 import type { CheckedProposal, VersionSource } from "@/types/cvVersion";
+import { newGenerationId } from "@/utils/generationId";
+import { quotaToastMessage } from "@/utils/quotaMessage";
 import styles from "./ImprovePanel.module.css";
 
 const DEFAULT_SECTIONS = ["summary", "experiences", "education", "projects"];
@@ -52,6 +54,7 @@ export function ImprovePanel({ kind, onClose, initialSections, initialExperience
   const [isRunning, setIsRunning] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [result, setResult] = useState<ImproveResult | null>(null);
+  const [quotaBlocked, setQuotaBlocked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +123,7 @@ export function ImprovePanel({ kind, onClose, initialSections, initialExperience
   async function run() {
     setIsRunning(true);
     setResult(null);
+    setQuotaBlocked(false);
     try {
       const payload = {
         sections: selectedSections,
@@ -127,13 +131,20 @@ export function ImprovePanel({ kind, onClose, initialSections, initialExperience
         options: Array.from(options),
         free_note: showFreeNote && freeNote.trim() ? freeNote.trim() : null,
       };
+      const generationId = newGenerationId();
       const response =
         kind === "content"
-          ? await cvImproveService.improveContent(cv!.id, { ...payload, ...parameters })
-          : await cvImproveService.improveForm(cv!.id, { ...payload, ...parameters });
+          ? await cvImproveService.improveContent(cv!.id, { ...payload, ...parameters }, generationId)
+          : await cvImproveService.improveForm(cv!.id, { ...payload, ...parameters }, generationId);
       setResult(response);
+      if (response.quota) {
+        showToast(quotaToastMessage(response.quota), "success");
+      }
     } catch (error) {
-      if (error instanceof ApiError && error.status === 503) {
+      if (error instanceof ApiError && error.status === 429) {
+        setQuotaBlocked(true);
+        showToast(error.message, "error");
+      } else if (error instanceof ApiError && error.status === 503) {
         showToast("Le service IA est momentanément indisponible.", "error");
       } else {
         showToast(error instanceof ApiError ? error.message : "L'analyse a échoué.", "error");
@@ -331,7 +342,7 @@ export function ImprovePanel({ kind, onClose, initialSections, initialExperience
                 aiOptionCount === 0 ? "aucun appel à l'assistant" : "assistant sollicité"
               }`}
         </span>
-        <Button type="button" onClick={run} disabled={options.size === 0 || sections.size === 0}>
+        <Button type="button" onClick={run} disabled={options.size === 0 || sections.size === 0 || quotaBlocked}>
           Analyser
         </Button>
       </div>

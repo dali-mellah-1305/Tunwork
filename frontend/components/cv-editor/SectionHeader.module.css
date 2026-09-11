@@ -15,3 +15,9 @@
   color: var(--color-text-muted);
   font-size: 14px;
 }
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}

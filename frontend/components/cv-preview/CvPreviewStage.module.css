@@ -1,0 +1,261 @@
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+/* --- Barre superieure : modele a gauche, controles a droite --------------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  flex-shrink: 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zoomGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.iconButton {
+  /* Cible tactile produit 44x44 (WCAG 2.2 AA n'exige que 24x24 sous
+     conditions - voir plan_modelcv.md §12.2) ; le glyphe reste visuellement
+     compact via `font-size`, seule la zone cliquable grandit. */
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+}
+
+.zoomValue {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.textButton {
+  padding: 5px 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.textButton:hover:not(:disabled) {
+  border-color: var(--color-accent-border);
+  color: var(--color-ink);
+}
+
+.iconButton:disabled,
+.textButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.iconButton:focus-visible,
+.textButton:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+/* --- Zone de defilement et feuille A4 ------------------------------------- */
+
+.viewport {
+  flex: 1;
+  min-height: 0;
+  /* Le zoom d'ajustement borne la largeur de la feuille a celle disponible :
+     `overflow-x: auto` ne sert que lorsque l'utilisateur agrandit lui-meme
+     au-dela de 100%, jamais au chargement. */
+  overflow: auto;
+  display: flex;
+  /* PAS `justify-content: center` : sur un flex container scrollable, un
+     enfant plus large deborde symetriquement des DEUX cotes, et le bord
+     gauche (debordement negatif) devient inatteignable au scroll. Le
+     centrage se fait via `margin: auto` sur chaque enfant (voir
+     plan_modelcv.md M18) - cette regle degrade proprement vers un alignement
+     au debut quand l'enfant deborde, au lieu d'un centrage inaccessible. */
+  padding: 20px 16px;
+  background: var(--color-surface-sunken);
+  /* Damier tres discret : donne la profondeur d'un plan de travail derriere
+     la feuille, sans concurrencer le document. */
+  background-image: radial-gradient(var(--color-border-strong) 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
+}
+
+/* Occupe la place REELLE du document mis a l'echelle : `transform` seul ne
+   reduit pas la hauteur reservee dans le flux, ce qui laissait un grand vide
+   sous un apercu reduit. */
+.sizer {
+  flex-shrink: 0;
+  position: relative;
+  margin: auto;
+}
+
+.scaled {
+  transform-origin: top left;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* La feuille A4 : c'est CE conteneur qui porte la hauteur d'une page, jamais
+   `#cv-print-root` (voir la documentation de CvPreviewStage). */
+.sheet {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  box-shadow: var(--shadow-lg);
+  border-radius: 2px;
+}
+
+/* L'ombre appartient a la feuille : gardee sur le document, elle dessinerait
+   un trait au milieu de la page des que le contenu est plus court qu'un A4. */
+.sheet > :global(#cv-print-root) {
+  box-shadow: none;
+}
+
+.skeletonSheet {
+  flex-shrink: 0;
+  margin: auto;
+  border-radius: 2px;
+  background: linear-gradient(
+    100deg,
+    #ffffff 30%,
+    var(--color-surface-muted) 50%,
+    #ffffff 70%
+  );
+  background-size: 220% 100%;
+  box-shadow: var(--shadow-md);
+  animation: sheetShimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes sheetShimmer {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+
+.message,
+.renderError {
+  max-width: 460px;
+  /* Marges auto sur les 4 cotes : centre l'enfant dans le viewport flex sans
+     `justify-content: center` sur le parent (voir la note sur `.viewport`). */
+  margin: auto;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.renderError {
+  padding: 24px;
+}
+
+.retryButton {
+  padding: 7px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.retryButton:hover {
+  border-color: var(--color-accent-border);
+}
+
+.retryButton:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+/* --- Plein ecran ---------------------------------------------------------- */
+
+.stage.fullscreen {
+  border-radius: 0;
+  border: none;
+  height: 100vh;
+}
+
+.stage.fullscreen .viewport {
+  padding: 28px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonSheet {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .viewport {
+    padding: 12px 8px;
+  }
+
+  .label {
+    width: 100%;
+  }
+}

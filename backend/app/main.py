@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routers import (
+    admin_ai_usage_router,
     admin_jobs_router,
     admin_router,
     admin_scraping_router,
@@ -47,7 +48,8 @@ def _configure_logging() -> None:
 
     Le handler est pose sur "tunwork" et non sur la racine, avec `propagate`
     desactive, afin que les bibliotheques HTTP/IA ne modifient ni le format ni
-    le niveau des traces applicatives. EasyOCR vit dans un autre processus.
+    le niveau des traces applicatives. Le moteur OCR (PaddleOCR) vit dans un
+    autre processus.
     """
     app_logger = logging.getLogger("tunwork")
     app_logger.setLevel(logging.INFO)
@@ -174,6 +176,7 @@ app.include_router(cv_improve_router, prefix=settings.API_PREFIX)
 app.include_router(ai_router, prefix=settings.API_PREFIX)
 app.include_router(cv_import_router, prefix=settings.API_PREFIX)
 app.include_router(admin_router, prefix=settings.API_PREFIX)
+app.include_router(admin_ai_usage_router, prefix=settings.API_PREFIX)
 app.include_router(admin_scraping_router, prefix=settings.API_PREFIX)
 app.include_router(admin_jobs_router, prefix=settings.API_PREFIX)
 app.include_router(jobs_router, prefix=settings.API_PREFIX)

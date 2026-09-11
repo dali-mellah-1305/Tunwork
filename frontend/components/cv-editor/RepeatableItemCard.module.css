@@ -49,6 +49,12 @@
   white-space: nowrap;
 }
 
+.badges {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .actions {
   display: flex;
   gap: 4px;

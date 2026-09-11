@@ -45,9 +45,11 @@
   --color-dark-text: #e8e4d8;
   --color-dark-muted: #a9a493;
 
-  /* Typographie */
-  --font-sans: "Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  /* Typographie : variables posees par next/font/google sur <body> (voir
+     styles/fonts.ts et app/layout.tsx) - jamais un nom de famille brut, qui
+     ne resoudrait a rien sans le fichier de police charge derriere. */
+  --font-sans: var(--font-app-sans), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-app-serif), Georgia, "Times New Roman", serif;
 
   /* Rayons / ombres / rythme */
   --radius-sm: 6px;
@@ -60,9 +62,6 @@
   --container-max: 1240px;
   --header-height: 64px;
 }
-
-/* Fonts (fallback systeme si hors-ligne) */
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Newsreader:ital,wght@1,400;1,500&display=swap");
 
 * {
   box-sizing: border-box;
@@ -196,10 +195,70 @@ body {
     margin: 0;
     box-shadow: none;
     background-image: none;
+    /* Aucun saut de page force ni herite : le moteur une-page
+       (useFitToOnePage) garantit deja que le contenu tient dans la premiere
+       page, ces regles empechent qu'un style de section en cree une seconde
+       malgre tout. */
+    break-before: auto;
+    break-after: avoid;
+  }
+
+  /* Une marge basse residuelle sur le dernier bloc suffit a faire deborder un
+     CV cale au millimetre pres et a produire une page 2 quasi vide - cause
+     classique de "1 page a l'ecran, 2 pages dans le PDF". */
+  #cv-print-root > *:last-child,
+  #cv-print-root section:last-child {
+    margin-bottom: 0;
   }
 
   @page {
-    size: A4;
+    /* `portrait` explicite : `size: A4` seul laisse Chromium basculer en
+       paysage si le contenu est plus large que haut. */
+    size: A4 portrait;
     margin: 0;
   }
+}
+
+/* --- Export image (PNG/JPEG) ---------------------------------------------
+   Pose par le navigateur headless (`data-cv-export="image"` sur <html>, voir
+   cv_export_service.py) AVANT la capture. Une capture "pleine page" produit
+   sinon une image verticale a la hauteur naturelle du document, sans aucun
+   rapport avec une feuille A4.
+
+   Ces regles ne touchent QUE le cadrage (position et taille du canvas) : la
+   mise en page du CV reste celle de CvDocument, identique au PDF et a
+   l'apercu - une seule source de verite pour tous les formats. */
+html[data-cv-export="image"],
+html[data-cv-export="image"] body {
+  margin: 0;
+  padding: 0;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+html[data-cv-export="image"] body * {
+  visibility: hidden;
+}
+
+html[data-cv-export="image"] #cv-print-root,
+html[data-cv-export="image"] #cv-print-root * {
+  visibility: visible;
+}
+
+html[data-cv-export="image"] #cv-print-root {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 210mm;
+  /* Canvas A4 complet : un CV plus court est cadre sur une page A4 blanche
+     (ratio 1:1.414 garanti) au lieu d'une image rognee a sa hauteur reelle. */
+  height: 297mm;
+  min-height: 297mm;
+  margin: 0;
+  box-shadow: none;
+  background-image: none;
+  /* Volontairement `visible` : rien ne doit etre masque par le cadrage. Si
+     le contenu debordait (data-cv-fit-overflow), il resterait visible plutot
+     que coupe silencieusement - le depassement doit se voir, pas disparaitre. */
+  overflow: visible;
 }

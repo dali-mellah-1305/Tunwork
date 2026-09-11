@@ -154,8 +154,15 @@ def begin_change(db: Database, cv_id: int) -> None:
 
 
 def list_versions(db: Database, cv_id: int) -> List[CvVersion]:
-    """Historique du plus recent au plus ancien (instantanes inclus : usage interne)."""
-    cursor = db.cv_versions.find({"cv_id": cv_id}).sort("created_at", -1)
+    """Historique du plus recent au plus ancien (instantanes inclus : usage interne).
+
+    Tri secondaire sur `_id` : deux versions inserees dans la meme requete
+    (ex. `begin_change` puis `record_change`) peuvent partager un `created_at`
+    identique a la resolution effective de l'horloge. `_id` (ObjectId) encode
+    un compteur strictement croissant a l'insertion et depage l'egalite de
+    facon stable, sans dependre de la resolution de l'horloge systeme.
+    """
+    cursor = db.cv_versions.find({"cv_id": cv_id}).sort([("created_at", -1), ("_id", -1)])
     return [CvVersion.from_document(document) for document in cursor]
 
 

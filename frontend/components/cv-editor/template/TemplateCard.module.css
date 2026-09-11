@@ -89,6 +89,15 @@
   line-height: 1.4;
 }
 
+/* Profils recommandes : mis en avant (accent, graisse) car c'est le critere
+   de choix reel du candidat, avant les caracteristiques du gabarit. */
+.audiences {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-accent-strong);
+  line-height: 1.35;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;

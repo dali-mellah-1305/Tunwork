@@ -13,8 +13,8 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError
 
 from app.core.config import settings
 from app.models_mongo.cv import Cv
-from app.services.ai import prompts
-from app.services.ai.client import get_baseten_client, get_client, get_gemini_client
+from app.services.ai import prompts, usage_context
+from app.services.ai.client import get_baseten_client, get_client, get_gemini_client, get_openrouter_client
 
 logger = logging.getLogger("tunwork.ai")
 
@@ -63,11 +63,11 @@ class _Tier:
 
 
 def _build_attempt_chain() -> List[_Tier]:
-    """Construit la chaine ordonnee : GLM-5.3, GLM-5.2, puis Gemini.
+    """Construit la chaine ordonnee : GLM-5.3, GLM-5.2, Gemini, puis OpenRouter.
 
-    Un palier non configure est omis. Ce comportement permet a un deploiement
-    sans cle Baseten de continuer avec GLM-5.2 puis Gemini, sans jamais
-    introduire de round-robin ni les anciens modeles NVIDIA supplementaires.
+    Un palier non configure est omis. Chaque palier a son propre timeout
+    (voir client.py) ; des qu'un appel echoue ou depasse ce delai, le palier
+    suivant prend le relais sans jamais introduire de round-robin.
     """
     chain: List[_Tier] = []
 
@@ -82,6 +82,10 @@ def _build_attempt_chain() -> List[_Tier]:
     gemini_client = get_gemini_client()
     if gemini_client is not None:
         chain.append(_Tier("fallback", "gemini", settings.GEMINI_MODEL, gemini_client, stream=False))
+
+    openrouter_client = get_openrouter_client()
+    if openrouter_client is not None:
+        chain.append(_Tier("fallback", "openrouter", settings.OPENROUTER_MODEL, openrouter_client, stream=False))
 
     return chain
 
@@ -159,6 +163,24 @@ def _usage_values(usage: Any) -> Tuple[Optional[int], Optional[int], Optional[in
         getattr(usage, "completion_tokens", None),
         getattr(usage, "total_tokens", None),
     )
+
+
+def _usage_outcome(finish_reason: Optional[str], content: Optional[str]) -> str:
+    """Classe le sort de cette reponse pour l'enregistrement de tokens (tokens.md §4).
+
+    Calcule avant les branches qui decident d'un repli ou d'une erreur : les
+    tokens ont ete factures des que la reponse est arrivee, quel que soit le
+    sort qui lui est reserve ensuite.
+    """
+    if finish_reason == "length":
+        return "truncated"
+    if finish_reason not in (None, "stop"):
+        # Filtrage de contenu ou autre arret non standard : traite comme une
+        # reponse interrompue, au meme titre qu'une limite de tokens.
+        return "truncated"
+    if not content or not content.strip():
+        return "empty"
+    return "success"
 
 
 def _consume_stream(stream: Any) -> Tuple[str, Optional[str], Any]:
@@ -287,6 +309,16 @@ def _complete_with_model(
             raise AIServiceUnavailableError("Le service IA est momentanement indisponible.") from exc
 
         latency_ms = round((time.monotonic() - started_at) * 1000)
+        # Un appel fournisseur reellement execute et porteur d'un usage = un
+        # enregistrement, quel que soit le sort reserve ensuite a sa reponse :
+        # les tokens sont factures des maintenant. Voir tokens.md §4.
+        usage_context.record(
+            provider=tier.provider,
+            model=tier.model,
+            usage=usage,
+            outcome=_usage_outcome(finish_reason, content),
+            latency_ms=latency_ms,
+        )
         if finish_reason == "length":
             if not is_last_attempt:
                 logger.warning(

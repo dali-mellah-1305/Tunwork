@@ -33,20 +33,29 @@ export const PreviewSkills = memo(function PreviewSkills({ items }: { items: CvS
   return (
     <section className={shared.section}>
       <h2 className={shared.sectionLabel}>Compétences</h2>
-      {Array.from(byCategory.entries()).map(([category, skills]) => (
-        <div key={category} className={shared.entry}>
-          <span className={shared.entrySubtitle}>{CATEGORY_LABELS[category]}</span>
-          <div className={shared.tagRow}>
-            {skills.map((skill) => (
-              <span key={skill.client_id} className={shared.tag}>
-                {skill.name}
-                {skill.level ? ` · ${skill.level}` : ""}
-                {skill.years_experience != null ? ` · ${skill.years_experience} an(s)` : ""}
-              </span>
-            ))}
+      {/* Grille 2 colonnes plutot qu'une pile verticale de categories : la
+          largeur de page etait sous-exploitee (chaque categorie sur sa
+          propre ligne, meme les plus courtes - "Systèmes" a elle seule sur
+          toute la largeur pour un seul mot). Meme espacement vertical
+          qu'avant (row-gap reprend la valeur de shared.entry), gagne
+          seulement en HORIZONTAL (plan_modelcv.md, priorite "exploitation
+          horizontale" avant toute reduction). */}
+      <div className={shared.twoColGrid}>
+        {Array.from(byCategory.entries()).map(([category, skills]) => (
+          <div key={category}>
+            <span className={shared.entrySubtitle}>{CATEGORY_LABELS[category]}</span>
+            <div className={shared.tagRow}>
+              {skills.map((skill) => (
+                <span key={skill.client_id} className={shared.tag}>
+                  {skill.name}
+                  {skill.level ? ` · ${skill.level}` : ""}
+                  {skill.years_experience != null ? ` · ${skill.years_experience} an(s)` : ""}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </section>
   );
 });

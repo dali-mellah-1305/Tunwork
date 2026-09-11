@@ -1,3 +1,5 @@
+import type { AiQuota } from "@/types/cvQuota";
+
 export type SummaryStyle = "professionnel" | "concis" | "moderne" | "dynamique" | "management" | "technique";
 export type RewriteAction = "reformulate" | "shorten" | "professional" | "fix_spelling" | "ats_optimize";
 export type AiExperienceLevel = "etudiant" | "junior" | "confirme" | "senior" | "manager";
@@ -28,4 +30,5 @@ export interface AiGenerateSuggestion {
 export interface AiGenerateResponse {
   suggestions: AiGenerateSuggestion[];
   flags: string[];
+  quota?: AiQuota | null;
 }

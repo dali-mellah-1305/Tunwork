@@ -43,6 +43,19 @@ describe("ImportDropzone - formats acceptés", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/pdf, png, jpg, jpeg et docx/i);
   });
 
+  it("rejette un .doc (Word legacy) avec un message actionnable dédié", () => {
+    const onFileSelected = vi.fn();
+    const { container } = render(
+      <ImportDropzone onFileSelected={onFileSelected} isUploading={false} error={null} />
+    );
+
+    selectFile(container, makeFile("cv.doc", "application/msword"));
+
+    expect(onFileSelected).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/\.doc/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/docx ou pdf/i);
+  });
+
   it("accepte un PDF", () => {
     const onFileSelected = vi.fn();
     const { container } = render(
@@ -81,5 +94,28 @@ describe("ImportDropzone - formats acceptés", () => {
     render(<ImportDropzone onFileSelected={vi.fn()} isUploading={false} error={null} />);
 
     expect(screen.getByText(/formats acceptés/i)).toHaveTextContent(/docx/i);
+  });
+
+  it("accepte un .jpg avec MIME vide ou générique (tolérance extension comme le backend)", () => {
+    const onFileSelected = vi.fn();
+    const { container } = render(
+      <ImportDropzone onFileSelected={onFileSelected} isUploading={false} error={null} />
+    );
+
+    selectFile(container, makeFile("cv.jpg", ""));
+
+    expect(onFileSelected).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("accepte image/jpg (variante MIME tolérée par le backend)", () => {
+    const onFileSelected = vi.fn();
+    const { container } = render(
+      <ImportDropzone onFileSelected={onFileSelected} isUploading={false} error={null} />
+    );
+
+    selectFile(container, makeFile("photo.jpg", "image/jpg"));
+
+    expect(onFileSelected).toHaveBeenCalledTimes(1);
   });
 });

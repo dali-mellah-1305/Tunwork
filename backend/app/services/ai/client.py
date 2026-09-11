@@ -60,17 +60,12 @@ def get_gemini_client() -> Optional[OpenAI]:
 
 @lru_cache
 def get_openrouter_client() -> Optional[OpenAI]:
-    """Client historique OpenRouter, non utilise par le routage LLM actif.
-
-    Le conserver evite de casser un import interne existant pendant la
-    transition, mais `_build_attempt_chain` n'ajoute volontairement plus ce
-    provider a la chaine Baseten -> GLM-5.2 -> Gemini.
-    """
+    """Retourne le client OpenRouter, dernier palier de la chaine, ou None sans secret/modele."""
     if not (settings.OPENROUTER_API_KEY.strip() and settings.OPENROUTER_MODEL.strip()):
         return None
     return OpenAI(
         base_url=settings.OPENROUTER_BASE_URL,
         api_key=settings.OPENROUTER_API_KEY,
-        timeout=settings.AI_TIMEOUT_SECONDS,
-        max_retries=0,  # voir get_client() ci-dessus
+        timeout=settings.AI_OPENROUTER_TIMEOUT_SECONDS,
+        max_retries=0,  # voir get_client() ci-dessus : pas de double boucle de retry sur un palier de secours
     )

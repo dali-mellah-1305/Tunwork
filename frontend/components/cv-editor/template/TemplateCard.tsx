@@ -11,6 +11,10 @@ const ATS_LABEL: Record<CvTemplate["ats_level"], string> = {
   risk: "Priorité au design",
 };
 
+// Au-dela, la ligne "profils recommandes" passe sur deux lignes et deforme la
+// grille : les publics suivants restent lisibles au survol.
+const MAX_VISIBLE_AUDIENCES = 3;
+
 interface TemplateCardProps {
   template: CvTemplate;
   isSelected: boolean;
@@ -39,6 +43,9 @@ export function TemplateCard({
     .filter(Boolean)
     .join(" ");
 
+  const visibleAudiences = template.audience_labels.slice(0, MAX_VISIBLE_AUDIENCES);
+  const hiddenCount = template.audience_labels.length - visibleAudiences.length;
+
   return (
     <div className={cardClassName} data-testid={`template-card-${template.id}`}>
       {isRecommended ? (
@@ -60,6 +67,17 @@ export function TemplateCard({
 
         <p className={styles.description}>{template.description}</p>
 
+        {/* Profils recommandes : la reponse a "est-ce un modele pour moi ?",
+            donnee avant les caracteristiques techniques du modele. Absents
+            d'un catalogue anterieur a la classification par public, auquel
+            cas la carte se lit sans eux plutot que d'afficher une ligne vide. */}
+        {visibleAudiences.length > 0 ? (
+          <p className={styles.audiences} title={template.audience_labels.join(" • ")}>
+            {visibleAudiences.join(" • ")}
+            {hiddenCount > 0 ? ` +${hiddenCount}` : ""}
+          </p>
+        ) : null}
+
         <div className={styles.badges}>
           <span className={[styles.badge, template.ats_level !== "risk" ? styles.badgeAts : ""].join(" ")}>
             {ATS_LABEL[template.ats_level]}
@@ -75,7 +93,13 @@ export function TemplateCard({
         {!template.active ? <p className={styles.inactiveNotice}>Modèle retiré du catalogue</p> : null}
 
         <div className={styles.actions}>
-          <Button type="button" variant="secondary" small onClick={onPreview}>
+          <Button
+            type="button"
+            variant="secondary"
+            small
+            onClick={onPreview}
+            aria-label={`Aperçu du modèle ${template.name}`}
+          >
             Aperçu
           </Button>
           <Button
@@ -85,9 +109,10 @@ export function TemplateCard({
             isLoading={isApplying}
             disabled={!template.active && !isSelected}
             aria-pressed={isSelected}
+            aria-label={isSelected ? `${template.name} est le modèle sélectionné` : `Choisir le modèle ${template.name}`}
             onClick={onSelect}
           >
-            {isSelected ? "Sélectionné" : "Sélectionner"}
+            {isSelected ? "Sélectionné" : "Choisir"}
           </Button>
         </div>
       </div>

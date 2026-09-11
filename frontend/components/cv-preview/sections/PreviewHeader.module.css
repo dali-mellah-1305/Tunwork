@@ -4,7 +4,7 @@
   gap: calc(18px * var(--cv-fit-space, 1));
   margin-bottom: calc(22px * var(--cv-fit-space, 1));
   padding-bottom: calc(16px * var(--cv-fit-space, 1));
-  border-bottom: 2px solid var(--color-ink);
+  border-bottom: 2px solid var(--cv-text-color);
   break-inside: avoid;
 }
 
@@ -22,37 +22,100 @@
 }
 
 .name {
-  font-size: calc(24px * var(--cv-fit-font, 1));
+  /* Relatif a --cv-base-font-size (voir CvDocument.tsx) : sinon le reglage
+     "Taille du corps" (body_size_pt) n'a aucun descendant a piloter.
+     Police : herite deja de --cv-heading-font via la regle globale
+     `.page :global(h1)` (CvDocument.module.css), <h1> etant l'element reel
+     de ce titre (voir PreviewHeader.tsx) - inutile de la redefinir ici. */
+  font-size: calc(var(--cv-base-font-size, 13px) * 24 / 13 * var(--cv-fit-font, 1));
   font-weight: 800;
   letter-spacing: -0.01em;
-  color: var(--color-ink);
+  color: var(--cv-text-color);
 }
 
 .headline {
-  font-family: var(--font-serif);
-  font-style: italic;
+  /* Police du preset (pas un serif italique force) : un CV "ATS Canadien",
+     sobre et monochrome par construction, affichait quand meme ce titre en
+     serif italique vert independamment du modele choisi (plan_modelcv.md
+     M07). `.headline` est un <p>, pas un <h1>/<h2> : il ne recoit pas la
+     regle globale `--cv-heading-font` de CvDocument.module.css, d'ou ce
+     rappel explicite ici. */
+  font-family: var(--cv-heading-font, inherit);
   font-weight: 500;
-  font-size: calc(14px * var(--cv-fit-font, 1));
-  color: var(--color-accent-strong);
+  font-size: calc(var(--cv-base-font-size, 13px) * 14 / 13 * var(--cv-fit-font, 1));
+  color: var(--cv-accent-color);
   margin-top: calc(2px * var(--cv-fit-space, 1));
 }
 
 .target {
   margin-top: calc(2px * var(--cv-fit-space, 1));
-  color: var(--color-text-muted);
-  font-size: calc(12px * var(--cv-fit-font, 1));
+  color: var(--cv-text-muted-color, var(--color-text-muted));
+  font-size: calc(var(--cv-base-font-size, 13px) * 12 / 13 * var(--cv-fit-font, 1));
   font-weight: 600;
+}
+
+/* Rangees d'items icone+texte en flex-wrap plutot qu'une chaine jointe par
+   " · " : la meme marge/espacement vertical qu'avant (margin-top inchange
+   ci-dessous), mais une organisation HORIZONTALE plus dense - le gain de
+   hauteur vient de la disposition, pas d'une reduction de police/marges
+   (voir plan_modelcv.md, contrainte "conserver les marges et espacements
+   actuels"). */
+.contactLine,
+.linksLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: calc(8px * var(--cv-fit-space, 1));
+  row-gap: calc(2px * var(--cv-fit-space, 1));
 }
 
 .contactLine {
   margin-top: calc(6px * var(--cv-fit-space, 1));
-  font-size: calc(11.5px * var(--cv-fit-font, 1));
-  color: var(--color-text-muted);
+  font-size: calc(var(--cv-base-font-size, 13px) * 11.5 / 13 * var(--cv-fit-font, 1));
+  color: var(--cv-text-muted-color, var(--color-text-muted));
+}
+
+/* Ligne separee des coordonnees "essentielles" : email/telephone/ville d'un
+   cote, liens externes (+ date de naissance) de l'autre - le CV de reference
+   joignait les sept dans une seule ligne illisible (plan_modelcv.md §5). De
+   vrais <a href> (voir PreviewHeader.tsx) plutot que du texte : un lien
+   reste cliquable dans le PDF (Chromium preserve les liens HTML a l'export -
+   voir §11). */
+.linksLine {
+  margin-top: calc(3px * var(--cv-fit-space, 1));
+  font-size: calc(var(--cv-base-font-size, 13px) * 11 / 13 * var(--cv-fit-font, 1));
+  color: var(--cv-text-muted-color, var(--color-text-muted));
+}
+
+.linksLine a {
+  color: var(--cv-accent-color);
+  font-weight: 600;
+}
+
+.linksLine a:hover {
+  text-decoration: underline;
+}
+
+/* Icone + texte d'un item de coordonnee : voir ContactIcons.tsx (taille
+   `1em`, alignee sur le texte). `white-space: nowrap` evite qu'"email" et
+   son icone se separent en fin de ligne au retour a la ligne du flex-wrap. */
+.contactItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(4px * var(--cv-fit-space, 1));
+  white-space: nowrap;
   word-break: break-word;
 }
 
-.optionalLine {
-  margin-top: calc(3px * var(--cv-fit-space, 1));
-  color: var(--color-text-subtle);
-  font-size: calc(10.5px * var(--cv-fit-font, 1));
+/* Separateur "|" entre items, comme demande explicitement (icone + libelle |
+   icone + libelle...) : porte par le conteneur pour ne pas dupliquer la
+   logique d'index dans PreviewHeader.tsx. */
+.contactItem:not(:first-child)::before {
+  content: "|";
+  margin-right: calc(8px * var(--cv-fit-space, 1));
+  color: var(--cv-text-subtle-color, var(--color-text-subtle));
+}
+
+.contactItem svg {
+  color: var(--cv-text-subtle-color, var(--color-text-subtle));
 }

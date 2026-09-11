@@ -30,17 +30,17 @@ Application web full-stack de génération de CV assistée par IA, composée de
                     │
                     ▼  HTTP (OCR_SERVICE_URL)
               OCR-RUNTIME — service Python séparé
-              EasyOCR (CRAFT + CRNN) · server.py
+              PaddleOCR (PP-OCRv5 Mobile) · server.py
 ```
 
 | Composant | Technologie | Port / accès | Rôle |
 |---|---|---|---|
 | Frontend | Next.js 14.2, React 18.3, TS 5.6 strict, Vitest | 3000 | UI, éditeur CV, prévisualisation, proxy `/api/*` |
 | Backend | FastAPI, Pydantic, pymongo | 8000 | API REST, auth JWT, orchestration métier, persistance |
-| OCR runtime | EasyOCR, FastAPI/HTTP (`server.py`) | configuré via `runtime_config.yaml` | OCR PDF/images → lignes + bbox ; le backend reconstruit colonnes/blocs |
+| OCR runtime | PaddleOCR, FastAPI/HTTP (`server.py`) | configuré via `runtime_config.yaml` | OCR PDF/images → lignes + bbox ; le backend reconstruit colonnes/blocs |
 | MongoDB | 6+ (docker-compose : **uniquement** Mongo) | 27017 | Persistance users, CVs, versions |
 
-Le backend ne contient ni PyTorch ni EasyOCR : il dialogue avec l'OCR en HTTP.
+Le backend ne contient ni PaddlePaddle ni PaddleOCR : il dialogue avec l'OCR en HTTP.
 Le LLM est appelé directement par le backend via `services/ai/client.py`
 (clé `AI_API_KEY`).
 
@@ -83,7 +83,7 @@ AI_Cv_Genarator/
 │   ├── tests/                    # pytest + mongomock (conftest override get_db)
 │   └── scripts/                  # migration ponctuelle Postgres → MongoDB
 │
-├── ocr-runtime/                  # service EasyOCR isolé
+├── ocr-runtime/                  # service PaddleOCR isolé
 ├── docker-compose.yml            # MongoDB uniquement
 ├── .env / .env.example
 ├── ARCHITECTURE.md               # ce fichier
@@ -164,7 +164,7 @@ schemas/                      ← validation Pydantic des payloads
 
 - `pytest` + **mongomock** via `app.dependency_overrides[get_db]`.
 - 15 suites : auth, cv, versions, sections, import (x2), improve, ai, ats,
-  matching, OCR service/layout, intégration EasyOCR, endpoints jobs.
+  matching, OCR service/layout, intégration PaddleOCR, endpoints jobs.
 - Aucune config mypy/ruff/flake8 dans le dépôt (pas de linting forcé).
 
 ---

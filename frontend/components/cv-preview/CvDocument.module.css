@@ -6,14 +6,24 @@
      @media print (styles/globals.css) force deja min-height: 0 sur
      #cv-print-root, l'impression suit la pagination navigateur native
      quel que soit ce reglage ecran. */
-  padding: calc(20mm * var(--cv-margin-scale, 1) * var(--cv-fit-space, 1))
-    calc(18mm * var(--cv-margin-scale, 1) * var(--cv-fit-space, 1));
+  /* --cv-fit-margin, PAS --cv-fit-space : les marges exterieures sont le
+     dernier levier de l'echelle d'optimisation (voir fitLadder.ts), avec le
+     plancher le plus haut. Les confondre avec les gaps internes rongeait la
+     marge de page des le PREMIER cran de resserrement, a l'oppose de la
+     regle "conserver les marges generales autant que possible". */
+  padding: calc(20mm * var(--cv-margin-scale, 1) * var(--cv-fit-margin, 1))
+    calc(18mm * var(--cv-margin-scale, 1) * var(--cv-fit-margin, 1));
   background: #ffffff;
   color: var(--cv-text-color, #1c1b17);
   box-shadow: var(--shadow-lg);
   font-family: var(--cv-body-font, var(--font-sans));
   font-size: calc(var(--cv-base-font-size, 13px) * var(--cv-fit-font, 1));
-  line-height: calc(1.45 * var(--cv-line-height-scale, 1) * var(--cv-fit-space, 1));
+  /* --cv-fit-line (pas --cv-fit-space) : l'interligne a son propre plancher,
+     bien plus doux que celui des marges (voir useFitToOnePage.ts) - le
+     confondre avec l'espacement general ecrasait l'interligne a ~0.80 des
+     qu'un CV dense atteignait le plancher de marges (plan_modelcv.md,
+     cause racine identifiee sur "mon-cv (3).pdf"). */
+  line-height: calc(1.45 * var(--cv-line-height-scale, 1) * var(--cv-fit-line, 1));
   box-sizing: border-box;
   /* Dernier recours de useFitToOnePage : un facteur < 1 ici reduit la
      hauteur de mise en page reellement utilisee pour la pagination
@@ -36,6 +46,28 @@
 .page :global(h1),
 .page :global(h2) {
   font-family: var(--cv-heading-font, inherit);
+}
+
+/* --- Levier structurel (niveau 1 de l'echelle, voir fitLadder.ts) ---------
+   Pose par useFitToOnePage des que le contenu depasse une page, AVANT toute
+   reduction d'espacement ou de police : les sections composees d'entrees
+   courtes passent sur deux colonnes, ce qui exploite la largeur inutilisee
+   sans rien retirer ni rapetisser.
+
+   Generique par construction : n'importe quelle section peut y participer en
+   posant `data-cv-columns="auto"` sur son conteneur d'entrees (voir
+   PreviewCertifications/PreviewLanguages) - aucune regle par modele ici. */
+.page[data-cv-fit-compact="1"] :global([data-cv-columns="auto"]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(24px * var(--cv-fit-space, 1));
+  align-items: start;
+}
+
+/* Chaque entree reste insecable et ne deborde pas de sa colonne. */
+.page[data-cv-fit-compact="1"] :global([data-cv-columns="auto"] > *) {
+  break-inside: avoid;
+  min-width: 0;
 }
 
 .page :global(h2) {

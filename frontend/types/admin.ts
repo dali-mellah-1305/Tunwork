@@ -29,6 +29,44 @@ export interface AdminProfileUpdatePayload {
   new_password?: string;
 }
 
+export interface AiUsagePeriodTotals {
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  calls: number;
+}
+
+export interface AiUsageSummary {
+  today: AiUsagePeriodTotals;
+  month: AiUsagePeriodTotals;
+}
+
+export interface AiUsageCandidateRow {
+  user_id: number;
+  full_name: string;
+  email: string;
+  today_tokens: number;
+  month_tokens: number;
+}
+
+export interface PaginatedAiUsageByCandidate {
+  items: AiUsageCandidateRow[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface AiUsageModelRow {
+  provider: string;
+  model: string;
+  today_tokens: number;
+  month_tokens: number;
+}
+
+export interface AiUsageByModelSeries {
+  items: AiUsageModelRow[];
+}
+
 export type ScrapingStatusValue = "idle" | "running" | "success" | "partial_success" | "failed";
 
 export interface ScrapingStatus {

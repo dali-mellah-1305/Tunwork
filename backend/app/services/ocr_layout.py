@@ -1,9 +1,9 @@
 """Reconstruction de l'ordre de lecture pour des detections OCR ligne par ligne.
 
-EasyOCR ne fait aucune analyse de mise en page : `Reader.readtext()` renvoie un
-sac de lignes positionnees, sans regroupement en paragraphes ni ordre de
-lecture (contrairement au pipeline PaddleX precedent, qui incluait un
-detecteur de layout dedie). Ce module recree cette structure a partir des
+PaddleOCR (pipeline PP-OCRv5 Mobile : detection + reconnaissance) ne fait
+aucune analyse de mise en page : il renvoie un sac de lignes positionnees,
+sans regroupement en paragraphes ni ordre de lecture au-dela de l'ordre de
+detection. Ce module recree cette structure a partir des
 seules coordonnees, pour qu'un CV a colonnes (sidebar CONTACT/SKILLS a cote du
 corps EXPERIENCE/FORMATION) ne soit pas aplati en un tri naif par position
 verticale, ce qui entrelacerait les deux colonnes ligne par ligne.
@@ -30,7 +30,7 @@ Bbox = Tuple[float, float, float, float]  # x0, y0, x1, y1
 
 @dataclass(frozen=True)
 class OcrLine:
-    """Une detection ligne par ligne telle que renvoyee par EasyOCR."""
+    """Une detection ligne par ligne telle que renvoyee par PaddleOCR."""
 
     text: str
     confidence: Optional[float]

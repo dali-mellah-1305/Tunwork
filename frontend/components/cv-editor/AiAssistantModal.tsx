@@ -13,6 +13,8 @@ import { useToast } from "@/hooks/useToast";
 import { aiService } from "@/services/ai";
 import { ApiError } from "@/types";
 import type { AiExperienceLevel, AiGenerateSuggestion, SummaryStyle } from "@/types/ai";
+import { newGenerationId } from "@/utils/generationId";
+import { quotaToastMessage } from "@/utils/quotaMessage";
 import styles from "./AiAssistantModal.module.css";
 
 const EXPERIENCE_LEVELS: { value: AiExperienceLevel; label: string }[] = [
@@ -58,25 +60,36 @@ export function AiAssistantModal({ isOpen, onClose }: AiAssistantModalProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [result, setResult] = useState<{ suggestions: AiGenerateSuggestion[]; flags: string[] } | null>(null);
   const [appliedTargets, setAppliedTargets] = useState<Set<string>>(new Set());
+  const [quotaBlocked, setQuotaBlocked] = useState(false);
 
   if (!cv) return null;
 
   async function handleGenerate() {
     setIsGenerating(true);
     setResult(null);
+    setQuotaBlocked(false);
     try {
-      const response = await aiService.generate({
-        cv_id: cv!.id,
-        target_job_title: targetJobTitle || undefined,
-        experience_level: experienceLevel || undefined,
-        sector: sector || undefined,
-        target_job_description: jobDescription || undefined,
-        style,
-      });
+      const response = await aiService.generate(
+        {
+          cv_id: cv!.id,
+          target_job_title: targetJobTitle || undefined,
+          experience_level: experienceLevel || undefined,
+          sector: sector || undefined,
+          target_job_description: jobDescription || undefined,
+          style,
+        },
+        newGenerationId()
+      );
       setResult(response);
       setAppliedTargets(new Set());
+      if (response.quota) {
+        showToast(quotaToastMessage(response.quota), "success");
+      }
     } catch (error) {
-      if (error instanceof ApiError && error.status === 503) {
+      if (error instanceof ApiError && error.status === 429) {
+        setQuotaBlocked(true);
+        showToast(error.message, "error");
+      } else if (error instanceof ApiError && error.status === 503) {
         showToast("Le service IA est momentanément indisponible.", "error");
       } else {
         showToast(error instanceof ApiError ? error.message : "Échec de la génération.", "error");
@@ -159,7 +172,7 @@ export function AiAssistantModal({ isOpen, onClose }: AiAssistantModalProps) {
           />
         </FormField>
 
-        <Button type="button" onClick={handleGenerate} isLoading={isGenerating} fullWidth>
+        <Button type="button" onClick={handleGenerate} isLoading={isGenerating} disabled={quotaBlocked} fullWidth>
           <span aria-hidden="true">✨</span> Générer les suggestions
         </Button>
         {isGenerating ? (

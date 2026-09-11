@@ -26,6 +26,12 @@
   max-width: 720px;
 }
 
+/* Largeur d'une page A4 (210mm ~ 794px) plus les marges de la scene : un
+   apercu de CV y tient a 100% sans etre reduit d'office. */
+.dialog.xl {
+  max-width: 900px;
+}
+
 .header {
   display: flex;
   align-items: center;

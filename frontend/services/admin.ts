@@ -3,6 +3,9 @@ import type { User } from "@/types";
 import type {
   AdminDashboardStats,
   AdminProfileUpdatePayload,
+  AiUsageByModelSeries,
+  AiUsageSummary,
+  PaginatedAiUsageByCandidate,
   PaginatedUsers,
   RegistrationsSeries,
   ScrapingStatus,
@@ -58,6 +61,14 @@ export const adminService = {
   listUsers: (page: number, pageSize: number, search?: string) =>
     apiClient.get<PaginatedUsers>(`/admin/users?${usersQuery(page, pageSize, search)}`),
   getScrapingStatus: () => apiClient.get<ScrapingStatus>("/admin/scraping/status"),
+
+  // --- Consommation de tokens IA ---
+  getAiUsageSummary: () => apiClient.get<AiUsageSummary>("/admin/ai-usage/summary"),
+  getAiUsageByCandidate: (page: number, pageSize: number) =>
+    apiClient.get<PaginatedAiUsageByCandidate>(
+      `/admin/ai-usage/by-candidate?page=${page}&page_size=${pageSize}`
+    ),
+  getAiUsageByModel: () => apiClient.get<AiUsageByModelSeries>("/admin/ai-usage/by-model"),
 
   // --- Web scraping ---
   listScrapingSources: () => apiClient.get<ScrapingSourceInfo[]>("/admin/scraping/sources"),

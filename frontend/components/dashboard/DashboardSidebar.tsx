@@ -67,7 +67,6 @@ export function DashboardSidebar() {
   const activeHref = NAV_ITEMS.find((item) => isActive(pathname, item.href))?.href ?? NAV_ITEMS[0].href;
 
   const [isCreating, setIsCreating] = useState(false);
-  const [isGeneratingWithAi, setIsGeneratingWithAi] = useState(false);
 
   async function handleCreate() {
     setIsCreating(true);
@@ -77,17 +76,6 @@ export function DashboardSidebar() {
     } catch (error) {
       showToast(genericErrorMessage(error), "error");
       setIsCreating(false);
-    }
-  }
-
-  async function handleGenerateWithAi() {
-    setIsGeneratingWithAi(true);
-    try {
-      const cv = await cvService.create();
-      router.push(`/dashboard/${cv.id}?ai=1`);
-    } catch (error) {
-      showToast(genericErrorMessage(error), "error");
-      setIsGeneratingWithAi(false);
     }
   }
 
@@ -110,9 +98,6 @@ export function DashboardSidebar() {
     <div className={styles.actions}>
       <Button fullWidth small onClick={handleCreate} isLoading={isCreating}>
         + Créer un nouveau CV
-      </Button>
-      <Button fullWidth small variant="secondary" onClick={handleGenerateWithAi} isLoading={isGeneratingWithAi}>
-        <span aria-hidden="true">✨</span> Générer avec l&rsquo;IA
       </Button>
       <Link href="/cv/import">
         <Button fullWidth small variant="secondary">

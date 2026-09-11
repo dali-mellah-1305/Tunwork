@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/dashboard/EmptyState";
+import { Badge } from "@/components/ui/Badge";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import type { CvProject } from "@/types/cv";
 import { SectionHeader } from "../SectionHeader";
@@ -11,7 +12,7 @@ import { createEmptyProject, duplicateWithNewId } from "./factories";
 import { ProjectItemForm } from "./ProjectItemForm";
 
 export function ProjectsSection() {
-  const { cv, updateProjects } = useCvEditor();
+  const { cv, updateProjects, importFieldWarnings } = useCvEditor();
   if (!cv) return null;
 
   const items = cv.projects;
@@ -55,6 +56,11 @@ export function ProjectsSection() {
                 <RepeatableItemCard
                   dragHandle={dragHandle}
                   title={item.name || "Nouveau projet"}
+                  badges={
+                    importFieldWarnings?.projects.includes(item.client_id) ? (
+                      <Badge tone="warning">⚠ À vérifier</Badge>
+                    ) : undefined
+                  }
                   onDuplicate={() => duplicateItem(item)}
                   onRemove={() => removeItem(item)}
                 >

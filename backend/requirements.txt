@@ -30,7 +30,7 @@ Pillow==11.3.0
 playwright==1.60.0
 
 # --- OCR (CV scannes / images : PNG, JPG, JPEG) ---
-# Le moteur (EasyOCR) tourne dans le runtime isole ocr-runtime/ (voir
+# Le moteur (PaddleOCR) tourne dans le runtime isole ocr-runtime/ (voir
 # ocr-runtime/requirements.txt), appele en HTTP par app/services/ocr_service.py
 # via httpx.
 httpx==0.28.1

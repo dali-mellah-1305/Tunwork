@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.ai import JOB_DESCRIPTION_MAX_LENGTH
+from app.schemas.ai_quota import QuotaRead
 from app.schemas.cv import CountryProfile, CvSectionKey, DesignSettings
 from app.schemas.cv_version import ProposalCheckRead
 
@@ -94,6 +95,9 @@ class ImproveResponse(BaseModel):
     missing_info: List[MissingInfoRead] = Field(default_factory=list)
     deterministic_count: int = 0
     ai_available: bool = True
+    # Absent quand aucun essai n'a ete reserve pour cette reponse (ex. IA non
+    # configuree sans options deterministes -> 503 avant reservation).
+    quota: Optional[QuotaRead] = None
 
 
 # --- Audit ------------------------------------------------------------------

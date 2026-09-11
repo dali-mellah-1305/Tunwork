@@ -61,16 +61,6 @@ describe("DashboardSidebar - creation de CV", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/77");
   });
 
-  it("« Générer avec l'IA » cree le CV puis navigue avec le parametre ?ai=1", async () => {
-    vi.mocked(cvService.create).mockResolvedValue({ id: 88 } as never);
-    renderSidebar();
-
-    fireEvent.click(screen.getAllByRole("button", { name: /Générer avec l.IA/ })[0]);
-
-    await waitFor(() => expect(cvService.create).toHaveBeenCalledTimes(1));
-    expect(push).toHaveBeenCalledWith("/dashboard/88?ai=1");
-  });
-
   it("affiche une erreur et ne navigue pas si la creation echoue", async () => {
     vi.mocked(cvService.create).mockRejectedValue(new ApiError(500, { message: "Erreur serveur." }));
     renderSidebar();
