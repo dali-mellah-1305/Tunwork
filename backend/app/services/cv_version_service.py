@@ -178,7 +178,14 @@ def _apply_snapshot(db: Database, cv_id: int, version: CvVersion, redo_id: Optio
     updates["updated_at"] = datetime.now(timezone.utc)
     updates["current_version_id"] = version.id
     updates["redo_version_id"] = redo_id
-    db.cvs.update_one({"_id": cv_id}, {"$set": updates})
+    # A newly introduced field must disappear when restoring an older snapshot.
+    # $set alone kept generated fields that did not exist in the baseline.
+    current_content = snapshot_of(_raw_cv(db, cv_id))
+    removed = {key: "" for key in current_content if key not in version.snapshot}
+    mutation = {"$set": updates}
+    if removed:
+        mutation["$unset"] = removed
+    db.cvs.update_one({"_id": cv_id}, mutation)
     return Cv.from_document(_raw_cv(db, cv_id))
 
 

@@ -8,6 +8,7 @@ collectées automatiquement par scraping.
 > Documents complémentaires : [ARCHITECTURE.md](ARCHITECTURE.md) (vue as-is détaillée),
 > [TODO.md](TODO.md) (dette technique priorisée), [CV_AI_AUDIT.md](CV_AI_AUDIT.md) (audit du module IA),
 > [plan_scraping.md](plan_scraping.md) (conception du pipeline de scraping).
+> [BILLING.md](BILLING.md) (abonnements Flouci, migration, sécurité, configuration et tests).
 
 ---
 
@@ -31,10 +32,10 @@ et **retaper ce contenu dans un nouvel outil est un abandon garanti**.
 | Besoin | Fonctionnalité |
 |---|---|
 | Ne pas repartir de zéro | **Import** PDF / DOCX / image (scan) → OCR → structuration IA → brouillon éditable |
-| Structurer le contenu | Éditeur en **assistant (wizard)** par sections, avec autosave et undo/redo |
+| Structurer le contenu | **Créateur IA intégré depuis Cavi**, notes libres, aperçu avant application et édition libre par sections avec autosave et undo/redo |
 | Améliorer la rédaction | **Assistant IA** : résumé professionnel, reformulation, enrichissement d'expériences |
 | Ne pas se faire filtrer | **Analyse ATS** + **Quality Gate** (cohérence, mentions à risque, hallucinations) |
-| Rendu professionnel | 9 **modèles** de CV (Executive / ATS canadien / Europass) + réglages de mise en forme |
+| Rendu professionnel | 17 **modèles** de CV (Executive / ATS canadien / Europass / Cavi) + réglages de mise en forme |
 | Livrable exploitable | **Export** PDF, DOCX, PNG, JPEG |
 | Trouver des offres | **Matching CV ↔ offres** avec score pondéré et raisons explicites |
 | Alimenter la base d'offres | **Scraping** de sites d'emploi tunisiens, piloté depuis un back-office admin |
@@ -224,7 +225,7 @@ mentionne souvent « 2021 » ou « mars 2021 », jamais un jour exact.
 
 ### 4.5 Modèles de CV (rendu)
 
-9 modèles dans `services/cv_template_catalog.py`, répartis en 3 familles × 3 variantes,
+17 modèles dans `services/cv_template_catalog.py` : les 9 modèles TunWork et 8 compositions Cavi,
 avec 4 types de mise en page (`single`, `two_column`, `sidebar`, `header_band`) :
 
 | Famille | Cible |
@@ -232,9 +233,13 @@ avec 4 types de mise en page (`single`, `two_column`, `sidebar`, `header_band`) 
 | **Executive** (classic / modern / premium) | Marché européen, postes à responsabilité |
 | **ATS canadien** (classic / modern / minimal) | Mise en page mono-colonne, lisible par les robots |
 | **Europass** (classic / modern / compact) | Format normalisé européen |
+| **Cavi / Collection créative** (modern, executive, creative, ats, nordic, minimalist, tech_dark, compact_pro) | Huit compositions adaptées aux données et au rendu natifs |
 
-Le catalogue est **côté serveur** ; le frontend n'implémente que 3 layouts React
+Le catalogue est **côté serveur** ; le frontend utilise les layouts React natifs et `CaviLayout`
 (`components/cv-preview/layouts/`) pilotés par les métadonnées du catalogue.
+
+Le workflow, le mapping JSON, les contrôles de propriété et les tests sont détaillés dans
+[CAVI_INTEGRATION.md](CAVI_INTEGRATION.md).
 
 ---
 
@@ -354,7 +359,7 @@ AI_Cv_Genarator/
 │   ├── app/                       # routes : login, register, dashboard, cv/[id], jobs, admin
 │   ├── components/
 │   │   ├── ui/                    # 16 primitives (+ *.module.css)
-│   │   ├── cv-editor/             # shell, wizard, sections/, design/, template/, ai-hub/, improve/, dnd/
+│   │   ├── cv-editor/             # shell, ComposePanel, sections/, design/, template/, ai-hub/, improve/, dnd/
 │   │   ├── cv-preview/            # rendu du CV : layouts/ (3) + sections/
 │   │   ├── cv-import/ · jobs/ · admin/ · dashboard/ · auth/ · layout/ · home/
 │   ├── context/                   # AuthContext, CvEditorContext, ToastContext

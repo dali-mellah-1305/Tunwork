@@ -56,7 +56,8 @@ def test_style_catalog_lists_palettes_fonts_and_layouts(client, valid_payload):
     body = client.get("/api/cv/{0}/style/catalog".format(cv_id)).json()
 
     assert len(body["palettes"]) == 10
-    assert len(body["font_pairs"]) == 10
+    assert len(body["font_pairs"]) == 12
+    assert {"outfit", "poppins"} <= {font["key"] for font in body["font_pairs"]}
     assert {layout["key"] for layout in body["layouts"]} == {
         "single",
         "two_column",
@@ -217,7 +218,7 @@ def test_improve_content_returns_validated_proposals(client, valid_payload):
         [{"target": "experience:0", "question": "Combien d'utilisateurs cette API servait-elle ?"}],
     )
 
-    with patch("app.services.ai.service.improve", return_value=fake):
+    with patch("app.services.ai.service.is_configured", return_value=True), patch("app.services.ai.service.improve", return_value=fake):
         response = client.post(
             "/api/cv/{0}/improve/content".format(cv_id),
             json={"sections": ["experiences"], "options": ["action_verbs"], "intensity": "moderate"},
@@ -250,7 +251,7 @@ def test_improve_content_blocks_an_invented_figure(client, valid_payload):
         [],
     )
 
-    with patch("app.services.ai.service.improve", return_value=fake):
+    with patch("app.services.ai.service.is_configured", return_value=True), patch("app.services.ai.service.improve", return_value=fake):
         body = client.post(
             "/api/cv/{0}/improve/content".format(cv_id),
             json={"sections": ["experiences"], "options": ["achievements"]},
@@ -267,15 +268,16 @@ def test_improve_content_reports_ai_outage(client, valid_payload):
 
     from app.services.ai import service as ai_service
 
-    with patch(
+    with patch("app.services.ai.service.is_configured", return_value=True), patch(
         "app.services.ai.service.improve", side_effect=ai_service.AIServiceUnavailableError("indisponible")
-    ):
+    ) as improve:
         response = client.post(
             "/api/cv/{0}/improve/content".format(cv_id),
             json={"sections": ["summary"], "options": ["summary"]},
         )
 
     assert response.status_code == 503
+    improve.assert_called_once()
 
 
 def test_improve_content_leaves_the_cv_untouched(client, valid_payload):
@@ -286,12 +288,13 @@ def test_improve_content_leaves_the_cv_untouched(client, valid_payload):
     before = client.get("/api/cv/{0}".format(cv_id)).json()["experiences"][0]["description"]
 
     fake = ([{"id": "ai_1", "target": "experience:0.description", "before": before, "after": "Autre texte."}], [])
-    with patch("app.services.ai.service.improve", return_value=fake):
-        client.post(
+    with patch("app.services.ai.service.is_configured", return_value=True), patch("app.services.ai.service.improve", return_value=fake):
+        response = client.post(
             "/api/cv/{0}/improve/content".format(cv_id),
             json={"sections": ["experiences"], "options": ["action_verbs"]},
         )
 
+    assert response.status_code == 200
     after = client.get("/api/cv/{0}".format(cv_id)).json()["experiences"][0]["description"]
     assert after == before
     assert client.get("/api/cv/{0}/versions".format(cv_id)).json()["versions"] == []
@@ -640,6 +643,7 @@ def test_improve_content_with_only_a_job_description_reaches_the_model(client, v
         return '{"proposals":[],"missing_info":[]}', "fake-model"
 
     monkeypatch.setattr(ai_service, "_complete_with_model", fake_complete)
+    monkeypatch.setattr(ai_service, "is_configured", lambda: True)
 
     response = client.post(
         "/api/cv/{0}/improve/content".format(cv_id),
@@ -666,6 +670,7 @@ def test_improve_content_with_only_a_free_note_reaches_the_model(client, valid_p
         return '{"proposals":[],"missing_info":[]}', "fake-model"
 
     monkeypatch.setattr(ai_service, "_complete_with_model", fake_complete)
+    monkeypatch.setattr(ai_service, "is_configured", lambda: True)
 
     response = client.post(
         "/api/cv/{0}/improve/content".format(cv_id),

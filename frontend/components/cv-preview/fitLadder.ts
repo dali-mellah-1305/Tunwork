@@ -89,3 +89,43 @@ export function parseFitPass(value: string | null | undefined): number {
   if (!Number.isFinite(parsed)) return 0;
   return Math.min(Math.max(Math.trunc(parsed), 0), MAX_FIT_PASSES);
 }
+
+/**
+ * Echelle d'AMPLEUR, symetrique de FIT_LEVERS mais dans l'autre sens : un CV
+ * qui tient deja largement sur une page (contenu court) ne doit pas rester
+ * concentre en haut avec un grand vide en bas. Memes variables CSS que
+ * FIT_LEVERS - `--cv-fit-space` a 1.1 est 10% plus genereux que la
+ * reference, exactement comme 0.9 le resserre de 10% - donc jamais actifs
+ * simultanement dans les deux sens (voir useFitToOnePage : l'ampleur ne se
+ * declenche QUE si le rendu nominal tenait deja, avant tout retrecissement).
+ *
+ * Les marges exterieures et le zoom ne sont volontairement PAS des leviers
+ * d'ampleur : combler le vide par des marges plus larges donnerait une page
+ * mal centree plutot qu'une mise en page equilibree, et un zoom > 1
+ * grandirait aussi ces memes marges. Seuls les espaces internes, l'interligne
+ * et la typographie secondaire grandissent - dans cet ordre, du moins au plus
+ * coûteux visuellement, comme pour le retrecissement.
+ */
+export interface GrowLever {
+  /** Variable CSS posee sur `#cv-print-root` (partagee avec FIT_LEVERS). */
+  readonly variable: string;
+  /** Increment par iteration. */
+  readonly step: number;
+  /** Plafond au-dela duquel ce levier n'agrandit plus rien. */
+  readonly ceiling: number;
+}
+
+export const GROW_LEVERS: readonly GrowLever[] = [
+  { variable: "--cv-fit-space", step: 0.03, ceiling: 1.18 },
+  { variable: "--cv-fit-line", step: 0.02, ceiling: 1.1 },
+  { variable: "--cv-fit-font", step: 0.015, ceiling: 1.05 },
+];
+
+/**
+ * Part de TARGET_HEIGHT_PX (useFitToOnePage.ts) que l'ampleur cherche a
+ * occuper avant de s'arreter : ni un remplissage force a 100% (remplir
+ * artificiellement chaque centimetre n'est pas l'objectif), ni un seuil si
+ * bas qu'un CV a moitie vide resterait inchange. ~92% de la cible retombe
+ * dans la fourchette "90-95% de la zone exploitable" visee.
+ */
+export const GROW_TARGET_RATIO = 0.92;

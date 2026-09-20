@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Tabs } from "@/components/ui/Tabs";
+import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/hooks/useAuth";
 import { adminService } from "@/services/admin";
@@ -14,6 +14,7 @@ import styles from "./AdminSidebar.module.css";
 const UNREAD_NOTIFICATIONS_POLL_MS = 30000;
 
 const NAV_ITEMS = [
+  { href: "/admin/billing", label: "Abonnements et paiements", icon: <span aria-hidden="true">◇</span> },
   {
     href: "/admin",
     label: "Dashboard",
@@ -159,11 +160,10 @@ export function AdminSidebar() {
       </div>
 
       <div className={styles.mobileNav}>
-        <Tabs
-          options={NAV_ITEMS.map((item) => ({ value: item.href, label: item.label }))}
-          value={activeHref}
-          onChange={(value) => router.push(value)}
-        />
+        <label htmlFor="admin-navigation">Navigation de l’administration</label>
+        <Select id="admin-navigation" value={activeHref} onChange={(event) => router.push(event.target.value)}>
+          {NAV_ITEMS.map(item => <option key={item.href} value={item.href}>{item.label}</option>)}
+        </Select>
       </div>
     </nav>
   );

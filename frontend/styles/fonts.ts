@@ -25,6 +25,8 @@
  * pas l'etre, c'est precisement leur ubiquite qui sert les presets ATS.
  */
 import {
+  Outfit,
+  Poppins,
   Manrope,
   Newsreader,
   Inter,
@@ -118,7 +120,12 @@ const merriweather = Merriweather({
  * polices d'application ET des presets de CV sur tout l'arbre, y compris
  * `/cv/[id]/print` (meme layout racine, voir app/cv/layout.tsx) et les
  * modales d'apercu. */
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-preset-outfit", display: "swap", preload: false });
+const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-preset-poppins", display: "swap", preload: false });
+
 export const FONT_VARIABLES_CLASSNAME = [
+  outfit.variable,
+  poppins.variable,
   manrope.variable,
   newsreader.variable,
   inter.variable,
@@ -141,6 +148,8 @@ export const FONT_VARIABLES_CLASSNAME = [
  * l'interpolation brute du nom, qui reste correcte pour une police systeme.
  */
 export const PRESET_FONT_FAMILY_VAR: Record<string, string> = {
+  Outfit: "var(--font-preset-outfit)",
+  Poppins: "var(--font-preset-poppins)",
   Inter: "var(--font-preset-inter)",
   "Source Sans 3": "var(--font-preset-source-sans-3)",
   Lato: "var(--font-preset-lato)",

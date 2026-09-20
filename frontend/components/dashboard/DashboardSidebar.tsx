@@ -9,6 +9,7 @@ import { cvService } from "@/services/cv";
 import { useToast } from "@/hooks/useToast";
 import { ApiError } from "@/types";
 import styles from "./DashboardSidebar.module.css";
+import { CurrentPlan } from "@/components/billing/CurrentPlan";
 
 const NAV_ITEMS = [
   {
@@ -50,7 +51,8 @@ const NAV_ITEMS = [
   },
 ];
 
-const [MES_CV_ITEM, OFFRES_ITEM, PROFILE_ITEM] = NAV_ITEMS;
+NAV_ITEMS.push({ href: "/dashboard/subscription", label: "Abonnement", icon: <span aria-hidden="true">◇</span> });
+const [MES_CV_ITEM, OFFRES_ITEM, PROFILE_ITEM, SUBSCRIPTION_ITEM] = NAV_ITEMS;
 
 function genericErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Une erreur est survenue. Merci de réessayer.";
@@ -114,6 +116,7 @@ export function DashboardSidebar() {
         {actions}
         {navLink(OFFRES_ITEM)}
         {navLink(PROFILE_ITEM)}
+        {navLink(SUBSCRIPTION_ITEM)}
       </div>
 
       <div className={styles.mobileNav}>
@@ -124,6 +127,7 @@ export function DashboardSidebar() {
         />
         {actions}
       </div>
+      <CurrentPlan />
     </nav>
   );
 }

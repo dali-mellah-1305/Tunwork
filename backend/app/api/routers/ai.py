@@ -6,20 +6,15 @@ explicite du candidat cote frontend.
 """
 
 from datetime import datetime, timezone
-from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pymongo.database import Database
 
 from app.api.deps import get_current_user
-from app.api.device import get_device_hash
 from app.database import get_db
 from app.models_mongo.user import User
 from app.schemas.ai import (
     AiExperienceImproveRequest,
-    AiGenerateRequest,
-    AiGenerateResponse,
-    AiGenerateSuggestion,
     AiRewriteRequest,
     AiStatus,
     AiSummaryRequest,
@@ -31,9 +26,6 @@ from app.services.ai import service as ai_service
 from app.services.ai import usage_context
 
 router = APIRouter(prefix="/ai", tags=["ai"])
-
-# Voir cv_improve.py::GENERATION_ID_HEADER pour le detail de l'idempotence.
-GENERATION_ID_HEADER = "X-Generation-Id"
 
 
 def _get_owned_cv(db: Database, cv_id: int, current_user: User):
@@ -118,42 +110,3 @@ def improve_experience(
     except ai_service.AIServiceUnavailableError:
         raise _unavailable()
     return AiSuggestionResponse(suggestion=suggestion)
-
-
-@router.post("/generate", response_model=AiGenerateResponse, summary="Assistant IA guidé")
-def generate(
-    payload: AiGenerateRequest,
-    request: Request,
-    db: Database = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    device_hash: str = Depends(get_device_hash),
-) -> AiGenerateResponse:
-    cv = _get_owned_cv(db, payload.cv_id, current_user)
-
-    # Aucun palier configure -> aucun appel reseau (voir
-    # ai_service._complete_with_model) : pas d'essai a reserver.
-    if not ai_service.is_configured():
-        raise _unavailable()
-
-    generation_id = request.headers.get(GENERATION_ID_HEADER) or str(uuid4())
-    try:
-        quota_state = ai_quota_service.reserve_attempt(db, current_user.id, device_hash, generation_id, "generate")
-    except ai_quota_service.QuotaExceededError as exc:
-        raise _quota_exceeded(exc.state)
-
-    try:
-        with usage_context.track(db, user_id=current_user.id, feature="generate", cv_id=payload.cv_id):
-            suggestions, flags = ai_service.generate_suggestions(
-                cv, payload.target_job_title, payload.sector, payload.target_job_description, payload.style
-            )
-    except ai_service.AIServiceUnavailableError:
-        ai_quota_service.finalize_attempt(db, generation_id, "failed")
-        raise _unavailable()
-
-    ai_quota_service.finalize_attempt(db, generation_id, "succeeded")
-
-    return AiGenerateResponse(
-        suggestions=[AiGenerateSuggestion(**item) for item in suggestions],
-        flags=flags,
-        quota=QuotaRead.from_state(quota_state),
-    )

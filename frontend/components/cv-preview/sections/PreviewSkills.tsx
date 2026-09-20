@@ -23,11 +23,12 @@ const CATEGORY_LABELS: Record<SkillCategory, string> = {
 };
 
 export const PreviewSkills = memo(function PreviewSkills({ items }: { items: CvSkill[] }) {
-  const byCategory = new Map<SkillCategory, CvSkill[]>();
+  const byCategory = new Map<string, CvSkill[]>();
   for (const skill of items) {
-    const list = byCategory.get(skill.category) ?? [];
+    const category = skill.category_label || CATEGORY_LABELS[skill.category];
+    const list = byCategory.get(category) ?? [];
     list.push(skill);
-    byCategory.set(skill.category, list);
+    byCategory.set(category, list);
   }
 
   return (
@@ -43,7 +44,7 @@ export const PreviewSkills = memo(function PreviewSkills({ items }: { items: CvS
       <div className={shared.twoColGrid}>
         {Array.from(byCategory.entries()).map(([category, skills]) => (
           <div key={category}>
-            <span className={shared.entrySubtitle}>{CATEGORY_LABELS[category]}</span>
+            <span className={shared.entrySubtitle}>{category}</span>
             <div className={shared.tagRow}>
               {skills.map((skill) => (
                 <span key={skill.client_id} className={shared.tag}>

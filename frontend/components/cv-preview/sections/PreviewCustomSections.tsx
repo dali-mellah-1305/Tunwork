@@ -22,7 +22,7 @@ export const PreviewCustomSections = memo(function PreviewCustomSections({
             <div className={shared.tagRow}>
               {section.entries.map((entry) => (
                 <span key={entry.client_id} className={shared.tag}>
-                  {entry.title}
+                  {entry.title}{entry.description ? ` — ${entry.description}` : ""}
                 </span>
               ))}
             </div>

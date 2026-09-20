@@ -34,7 +34,8 @@ export function Navbar() {
               {user?.role === "ADMIN" ? (
                 <Link href="/admin">
                   <Button variant="ghost" small>
-                    Administration
+                    <span className={styles.desktopLabel}>Administration</span>
+                    <span className={styles.mobileLabel}>Admin</span>
                   </Button>
                 </Link>
               ) : null}

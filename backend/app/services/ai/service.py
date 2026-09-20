@@ -18,8 +18,6 @@ from app.services.ai.client import get_baseten_client, get_client, get_gemini_cl
 
 logger = logging.getLogger("tunwork.ai")
 
-MAX_EXPERIENCES_PER_GENERATE = 3
-
 # Le schema de parsing (personal_info + field_confidence + toutes les sections
 # repetables + warnings) est nettement plus volumineux que les autres appels :
 # le budget par defaut (1024) tronquerait la reponse JSON d'un CV consequent
@@ -491,46 +489,6 @@ def build_profile_text(
         lines.append("Competences : {0}".format(", ".join(skill.name for skill in cv.skills)))
 
     return "\n".join(lines) if lines else "Aucune information de profil renseignee pour l'instant."
-
-
-def generate_suggestions(
-    cv: Cv,
-    target_job_title: Optional[str],
-    sector: Optional[str],
-    target_job_description: Optional[str],
-    style: Optional[str],
-) -> Tuple[List[Dict[str, str]], List[str]]:
-    """Fait remonter plusieurs suggestions independantes (resume + quelques
-    experiences), plutot qu'un unique "méga-prompt" JSON structure : des
-    appels plus petits sont moins susceptibles de depasser les delais du
-    fournisseur ou de produire une reponse malformee.
-    """
-    suggestions: List[Dict[str, str]] = []
-    flags: List[str] = []
-
-    profile_text = build_profile_text(cv, target_job_title, sector, target_job_description)
-    summary_suggestion = generate_summary(profile_text, style or "professionnel")
-    suggestions.append({"target": "summary", "suggestion": summary_suggestion})
-
-    if not cv.professional_summary:
-        flags.append("Résumé professionnel absent.")
-
-    if not cv.experiences:
-        flags.append("Aucune expérience renseignée.")
-    else:
-        candidates = [exp for exp in cv.experiences if exp.description or exp.missions]
-        for exp in candidates[:MAX_EXPERIENCES_PER_GENERATE]:
-            improved = improve_experience(exp.job_title, exp.company, exp.description or "", exp.missions, exp.achievements)
-            suggestions.append({"target": "experience:{0}".format(exp.order_index), "suggestion": improved})
-
-    if len(cv.skills) < 3:
-        flags.append("Moins de 3 compétences renseignées.")
-    if not cv.education_entries:
-        flags.append("Aucune formation renseignée.")
-    if not (cv.email and cv.phone):
-        flags.append("Coordonnées de contact incomplètes.")
-
-    return suggestions, flags
 
 
 # ---------------------------------------------------------------------------

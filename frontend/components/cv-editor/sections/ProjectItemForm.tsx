@@ -5,6 +5,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { isDateRangeValid, isValidOptionalUrl } from "@/utils/cvValidation";
+import { DESCRIPTION_CHAR_LIMIT, describeLengthHint, exceedsLineLimit } from "@/utils/descriptionLimits";
 import type { CvProject } from "@/types/cv";
 import { DatePrecisionField } from "../fields/DatePrecisionField";
 import { TagListField } from "../fields/TagListField";
@@ -111,12 +112,23 @@ export function ProjectItemForm({ item, onCommit }: ProjectItemFormProps) {
           onChange={(value, precision) => commitDate("end_date", "end_date_precision", value, precision)}
         />
         <div className={styles.spanTwo}>
-          <FormField label="Description" htmlFor={`proj-description-${item.client_id}`}>
+          <FormField
+            label="Description"
+            htmlFor={`proj-description-${item.client_id}`}
+            error={
+              exceedsLineLimit(local.description ?? "")
+                ? "Ce texte dépasse ~2 lignes à l'affichage : il sera coupé dans l'aperçu et l'export. Raccourcissez-le."
+                : undefined
+            }
+            hint={
+              exceedsLineLimit(local.description ?? "") ? undefined : describeLengthHint(local.description ?? "")
+            }
+          >
             <Textarea
               id={`proj-description-${item.client_id}`}
               value={local.description ?? ""}
               rows={3}
-              maxLength={3000}
+              maxLength={DESCRIPTION_CHAR_LIMIT}
               onChange={(event) => set("description", event.target.value || null)}
               onBlur={commit}
             />

@@ -329,7 +329,7 @@ def _write_experiences(blocks: List[_Block], cv: Cv) -> None:
         if period:
             blocks.append(("meta", period))
         if exp.description:
-            blocks.append(("body", exp.description))
+            blocks.append(("description", _clamp_description(exp.description)))
         for mission in exp.missions or []:
             blocks.append(("bullet", mission))
         for achievement in exp.achievements or []:
@@ -346,7 +346,7 @@ def _write_education(blocks: List[_Block], cv: Cv) -> None:
         if period:
             blocks.append(("meta", period))
         if edu.description:
-            blocks.append(("body", edu.description))
+            blocks.append(("description", _clamp_description(edu.description)))
 
 
 def _write_skills(blocks: List[_Block], cv: Cv) -> None:
@@ -390,7 +390,7 @@ def _write_projects(blocks: List[_Block], cv: Cv) -> None:
     for project in cv.projects:
         blocks.append(("h2", project.name))
         if project.description:
-            blocks.append(("body", project.description))
+            blocks.append(("description", _clamp_description(project.description)))
 
 
 def _write_custom_sections(blocks: List[_Block], cv: Cv) -> None:
@@ -439,6 +439,13 @@ _DOCX_METRICS = {
     "meta": (8.5, False, 0.0, 1.0),
     "body": (9.5, False, 0.0, 3.0),
     "bullet": (9.5, False, 0.0, 1.5),
+    # Memes metriques que "body" : kind distinct pour que le clamp 2 lignes
+    # (voir _clamp_description) ne cible QUE les descriptions Experience/
+    # Formation/Projet, jamais le resume/objectif ni les autres blocs "body"
+    # (competences, langues) qui n'ont pas cette contrainte cote web non plus
+    # (PreviewShared.module.css .entryDescription est le seul a porter
+    # -webkit-line-clamp).
+    "description": (9.5, False, 0.0, 3.0),
 }
 
 _DOCX_LINE_SPACING = 1.15
@@ -454,6 +461,56 @@ _DOCX_BULLET_INDENT_MM = 6
 # cote web : on retient LE PREMIER qui tient, jamais directement le plus
 # petit - un CV court garde une mise en forme normale.
 _DOCX_SCALES = (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7)
+
+# Miroir de DESCRIPTION_LINE_LIMIT (frontend/utils/descriptionLimits.ts) et du
+# -webkit-line-clamp:2 sur .entryDescription (PreviewShared.module.css) :
+# meme regle produit pour Experience/Formation/Projet, deux moteurs de rendu
+# qui ne partagent aucun code.
+DESCRIPTION_LINE_LIMIT = 2
+
+
+def _clamp_description(text: Optional[str]) -> Optional[str]:
+    """Tronque une description Experience/Formation/Projet a
+    DESCRIPTION_LINE_LIMIT lignes visibles, estimees a la taille NOMINALE
+    (scale=1.0, la police la plus grande donc l'estimation la plus stricte) :
+    `_docx_scale_for` ne fait que RETRECIR la police ensuite, un texte qui
+    tient a scale=1.0 tient donc aussi a tout scale plus dense.
+
+    Compte les sauts de ligne explicites paragraphe par paragraphe, comme
+    `_docx_block_height_pt` juste au-dessus : un budget de caracteres global
+    laisserait passer sans coupe un texte en 2 paragraphes courts qui, une
+    fois chacun renvoye a la ligne, occupe deja 3 lignes visibles ou plus.
+    Coupe sur une frontiere de mot (jamais en plein mot) et le signale par
+    une ellipse plutot que de couper silencieusement.
+    """
+    if not text:
+        return text
+    size_pt, _bold, _before, _after = _DOCX_METRICS["description"]
+    usable_width_mm = A4_WIDTH_MM - 2 * DOCX_MARGIN_SIDE_MM
+    char_width_mm = size_pt * _DOCX_AVG_CHAR_WIDTH_RATIO * 25.4 / 72
+    chars_per_line = max(1, int(usable_width_mm / char_width_mm))
+
+    lines_used = 0
+    kept_paragraphs: List[str] = []
+    for paragraph in text.split("\n"):
+        remaining_lines = DESCRIPTION_LINE_LIMIT - lines_used
+        if remaining_lines <= 0:
+            break
+        paragraph_lines = max(1, math.ceil(len(paragraph) / chars_per_line))
+        if paragraph_lines <= remaining_lines:
+            kept_paragraphs.append(paragraph)
+            lines_used += paragraph_lines
+            continue
+        budget = remaining_lines * chars_per_line
+        cut = paragraph[:budget]
+        last_space = cut.rfind(" ")
+        if last_space > 0:
+            cut = cut[:last_space]
+        kept_paragraphs.append(cut.rstrip() + "…")
+        lines_used = DESCRIPTION_LINE_LIMIT
+        break
+
+    return "\n".join(kept_paragraphs)
 
 
 def _docx_block_height_pt(kind: str, text: str, scale: float, usable_width_mm: float) -> float:

@@ -5,10 +5,10 @@
  * typer la reponse de l'API.
  */
 
-export type TemplateFamily = "executive" | "ats_canadian" | "europass";
+export type TemplateFamily = "executive" | "ats_canadian" | "europass" | "cavi";
 export type TemplateAtsLevel = "safe" | "ok" | "risk";
 export type TemplateLayoutType = "single" | "two_column" | "sidebar" | "header_band";
-export type TemplateRendererKey = "executive" | "ats" | "europass";
+export type TemplateRendererKey = "executive" | "ats" | "europass" | "cavi";
 
 /** Tags de public portes par un modele (voir cv_template_catalog.AUDIENCE_LABELS). */
 export type TemplateAudience =

@@ -22,7 +22,7 @@ import type { AtsAnalysisResponse } from "@/types/ats";
  * juste apres reception, a chaque element repetable d'un CV.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function hydrateCv(raw: any): Cv {
+export function hydrateCv(raw: any): Cv {
   return {
     ...raw,
     experiences: withClientIds(raw.experiences ?? []),

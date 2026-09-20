@@ -1,0 +1,30 @@
+.root { min-width: 0; overflow-wrap: anywhere; }
+.header { border-bottom: 2px solid var(--cv-primary-color); margin-bottom: 1.2em; }
+.columns { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.5em; }
+.main, .aside { min-width: 0; }
+.modern h2 { color: var(--cv-primary-color); letter-spacing: .06em; }
+.executive .header { text-align: center; border-bottom-style: double; border-bottom-width: 4px; }
+.executive .header > header { justify-content: center; }
+.executive h1 { letter-spacing: .04em; }
+.creative .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.creative .main { grid-column: 2; grid-row: 1; }
+.creative .aside { grid-column: 1; grid-row: 1; background: var(--cv-accent-soft-color); padding: 1em; border-left: 5px solid var(--cv-primary-color); }
+.ats .header { border-bottom: 1px solid #111; }
+.ats h1, .ats h2 { color: #111; letter-spacing: 0; }
+.ats .header img { display: none; }
+.nordic { background: #f8fafc; padding: 1em; border-radius: .8em; }
+.nordic section, .nordic .header { background: white; border: 1px solid #e2e8f0; border-radius: .7em; padding: .9em; }
+.nordic .columns { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1em; }
+.minimalist .header { border-bottom: 1px solid #cbd5e1; padding-bottom: 1em; }
+.minimalist h2 { font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+.minimalist .aside { border-left: 1px solid #e2e8f0; padding-left: 1.2em; }
+.tech_dark .header { background: #0f172a; padding: 1.3em; border-left: 5px solid var(--cv-accent-color); --cv-text-color: #f8fafc; --cv-text-muted-color: #cbd5e1; --cv-text-subtle-color: #cbd5e1; --cv-primary-color: #7dd3fc; color: #f8fafc; }
+.tech_dark .header h1 { color: #f8fafc; }
+.tech_dark .header { --cv-accent-color: #7dd3fc; }
+.tech_dark h2 { font-family: monospace; letter-spacing: .06em; }
+
+.compact_pro .columns { gap: 1em; }
+.compact_pro .main section { border-left: 2px solid var(--cv-accent-border-color); padding-left: .8em; }
+.compact_pro h2 { font-size: 1em; }
+
+.aside section > div { grid-template-columns: minmax(0, 1fr); }

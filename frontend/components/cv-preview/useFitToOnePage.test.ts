@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PAGE_HEIGHT_PX } from "@/utils/pageDimensions";
-import { FIT_LEVERS, MAX_FIT_PASSES, ZOOM_FLOOR, ZOOM_HARD_FLOOR, floorFor } from "./fitLadder";
+import { FIT_LEVERS, GROW_LEVERS, MAX_FIT_PASSES, ZOOM_FLOOR, ZOOM_HARD_FLOOR, floorFor } from "./fitLadder";
 import {
   FIT_COMPACT_ATTRIBUTE,
   FIT_OVERFLOW_ATTRIBUTE,
@@ -43,14 +43,70 @@ async function runFit(node: HTMLElement, fitPass = 0): Promise<void> {
 }
 
 describe("useFitToOnePage — echelle d'optimisation une page", () => {
-  it("un contenu qui tient deja ne declenche aucun levier, pas meme la mise en colonnes", async () => {
+  it("un contenu qui tient deja ne declenche aucun levier de RETRECISSEMENT, pas meme la mise en colonnes", async () => {
     const node = makeNode(0.5);
     await runFit(node);
 
-    for (const lever of FIT_LEVERS) expect(readVar(node, lever.variable)).toBe(1);
+    // Aucun levier ne descend sous 1 : le contenu tenait deja au rendu
+    // nominal, rien n'a besoin d'etre resserre.
+    for (const lever of FIT_LEVERS) expect(readVar(node, lever.variable)).toBeGreaterThanOrEqual(1);
+    // Les leviers d'AMPLEUR (memes variables, sens inverse - voir le test
+    // dedie plus bas) montent en revanche jusqu'a leur plafond : le mock
+    // `scrollHeight` est fige a 0.5 page, donc rien ne fait jamais atteindre
+    // GROW_TARGET_RATIO et la boucle epuise chaque levier.
+    for (const lever of GROW_LEVERS) expect(readVar(node, lever.variable)).toBeCloseTo(lever.ceiling);
+    // Marges exterieures et zoom ne sont jamais un levier d'ampleur.
+    expect(readVar(node, "--cv-fit-margin")).toBe(1);
     expect(readVar(node, "--cv-fit-zoom")).toBe(1);
     expect(node.hasAttribute(FIT_COMPACT_ATTRIBUTE)).toBe(false);
     expect(node.hasAttribute(FIT_OVERFLOW_ATTRIBUTE)).toBe(false);
+  });
+
+  it("l'ampleur etoffe un CV court jusqu'a bien occuper la page, sans jamais la depasser", async () => {
+    // Hauteur simulee qui croit reellement avec l'espacement, comme un vrai
+    // document (contrairement au mock fige de makeNode ci-dessus).
+    const node = document.createElement("div");
+    Object.defineProperty(node, "scrollHeight", {
+      configurable: true,
+      get: () => {
+        const space = Number(node.style.getPropertyValue("--cv-fit-space") || "1");
+        return PAGE_HEIGHT_PX * 0.6 * space;
+      },
+    });
+    document.body.appendChild(node);
+    await runFit(node);
+
+    expect(readVar(node, "--cv-fit-space")).toBeGreaterThan(1);
+    expect(node.scrollHeight).toBeLessThanOrEqual(PAGE_HEIGHT_PX * 0.985);
+  });
+
+  it("l'ampleur s'arrete avant de deborder, meme si le plafond d'un levier n'est pas encore atteint", async () => {
+    const node = document.createElement("div");
+    Object.defineProperty(node, "scrollHeight", {
+      configurable: true,
+      get: () => {
+        const space = Number(node.style.getPropertyValue("--cv-fit-space") || "1");
+        // Un tres leger surcroit d'espacement suffit a saturer la page : le
+        // plafond du levier (1.18) n'est jamais atteint, c'est la garde
+        // anti-depassement qui doit arreter la croissance avant.
+        return PAGE_HEIGHT_PX * (0.6 + (space - 1) * 10);
+      },
+    });
+    document.body.appendChild(node);
+    await runFit(node);
+
+    expect(node.scrollHeight).toBeLessThanOrEqual(PAGE_HEIGHT_PX * 0.985);
+    expect(readVar(node, "--cv-fit-space")).toBeLessThan(GROW_LEVERS[0].ceiling);
+  });
+
+  it("un CV qui a du se retrecir n'est jamais regonfle ensuite", async () => {
+    // Contenu surdimensionne : le retrecissement s'active. Une fois tombe
+    // sous la cible, l'ampleur ne doit PAS reprendre la main et re-etoffer ce
+    // qui vient d'etre resserre.
+    const node = makeNode(1.4);
+    await runFit(node);
+
+    expect(readVar(node, "--cv-fit-space")).toBeLessThanOrEqual(1);
   });
 
   it("le levier structurel (colonnes) precede toute reduction", async () => {

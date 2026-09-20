@@ -127,7 +127,7 @@ def test_update_cv_applies_partial_fields(client, valid_payload):
     body = response.json()
     assert body["first_name"] == "Camille"
     assert body["headline"] == "Ingenieure logicielle"
-    assert body["last_name"] is None
+    assert body["last_name"] == "Moreau"
 
 
 def test_update_cv_recomputes_completeness(client, valid_payload):

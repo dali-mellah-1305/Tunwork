@@ -1,10 +1,32 @@
-import Link from "next/link";
+"use client";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/useToast";
+import { cvService } from "@/services/cv";
 import { Container } from "@/components/layout/Container";
 import { Button } from "@/components/ui/Button";
 import { CvPreviewCard } from "./CvPreviewCard";
 import styles from "./Hero.module.css";
 
 export function Hero() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const { showToast } = useToast();
+  const router = useRouter();
+  const creating = useRef(false);
+  const [pending, setPending] = useState(false);
+  async function createCv() {
+    if (!isAuthenticated) { router.push("/register"); return; }
+    if (creating.current) return;
+    creating.current = true; setPending(true);
+    try {
+      const cv = await cvService.create();
+      router.push(`/dashboard/${cv.id}`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Impossible de créer le CV.", "error");
+      creating.current = false; setPending(false);
+    }
+  }
   return (
     <section className={styles.hero}>
       <Container>
@@ -19,9 +41,7 @@ export function Hero() {
               filtres ATS, en quelques minutes.
             </p>
             <div className={styles.ctaRow}>
-              <Link href="/register">
-                <Button variant="primary">Générer mon CV</Button>
-              </Link>
+              <Button variant="primary" disabled={isLoading} isLoading={pending} onClick={() => void createCv()}>Créer mon CV</Button>
               <a href="#fonctionnalites">
                 <Button variant="secondary">Voir les templates</Button>
               </a>

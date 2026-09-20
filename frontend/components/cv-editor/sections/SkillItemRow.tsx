@@ -48,7 +48,7 @@ export function SkillItemRow({ item, dragHandle, onCommit, onRemove }: SkillItem
   useEffect(() => setLocal(item), [item]);
 
   function commitNow<K extends keyof CvSkill>(key: K, value: CvSkill[K]) {
-    const next = { ...local, [key]: value };
+    const next = { ...local, [key]: value, ...(key === "category" ? { category_label: null } : {}) };
     setLocal(next);
     onCommit(next);
   }
@@ -80,6 +80,9 @@ export function SkillItemRow({ item, dragHandle, onCommit, onRemove }: SkillItem
         ))}
       </datalist>
 
+      {local.category_label != null && <Input aria-label="Groupe de compétences" value={local.category_label}
+        maxLength={100} onChange={(event) => setLocal((current) => ({ ...current, category_label: event.target.value }))}
+        onBlur={() => onCommit(local)} />}
       <Select
         aria-label="Catégorie"
         value={local.category}

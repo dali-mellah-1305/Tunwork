@@ -8,11 +8,16 @@ documentee dans `admin_service.py` (celle-ci ne vaut que pour
 `$dateToString`, que ces pipelines n'utilisent pas).
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from math import ceil
 from typing import Dict, List, Tuple
 
 from pymongo.database import Database
+from app.core.config import settings
+
+# Model identifiers declared by the supplied Cavi archive, not a promise of
+# provider availability. Listing a reference never enables an API call.
+CAVI_MODELS = ('gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-flash-latest')
 
 
 def period_bounds(now: datetime = None) -> Tuple[datetime, datetime]:
@@ -67,8 +72,10 @@ def summary(db: Database, now: datetime = None) -> Dict[str, Dict[str, int]]:
     }
 
 
-def _totals_by_user(db: Database, since: datetime, user_ids: List[int] = None) -> Dict[int, int]:
+def _totals_by_user(db: Database, since: datetime, user_ids: List[int] = None, until: datetime = None) -> Dict[int, int]:
     match: Dict = {"created_at": {"$gte": since}}
+    if until is not None:
+        match['created_at']['$lte'] = until
     if user_ids is not None:
         match["user_id"] = {"$in": user_ids}
     pipeline = [
@@ -79,17 +86,18 @@ def _totals_by_user(db: Database, since: datetime, user_ids: List[int] = None) -
 
 
 def by_candidate(db: Database, page: int, page_size: int, now: datetime = None) -> Tuple[List[Dict], int]:
-    """Page de candidats classee par consommation du mois, avec le total du jour.
+    """Candidats actifs ce mois ou cette semaine, classes par total mensuel.
 
-    Le classement porte sur le mois en cours : un candidat sans aucune
-    consommation ce mois-ci n'apparait pas (limite assumee, tokens.md §6.2 -
-    "aujourd'hui" est inclus dans "ce mois", un candidat actif aujourd'hui y
-    figure donc necessairement).
+    La semaine commence le lundi a 00:00 UTC, y compris lorsqu'elle debute
+    dans le mois precedent. Les totaux mensuels restent independants.
     """
+    now = now or datetime.now(timezone.utc)
     start_of_day, start_of_month = period_bounds(now)
+    start_of_week = start_of_day - timedelta(days=start_of_day.weekday())
+    window = {"$gte": min(start_of_week, start_of_month), "$lte": now}
 
     count_pipeline = [
-        {"$match": {"created_at": {"$gte": start_of_month}}},
+        {"$match": {"created_at": window}},
         {"$group": {"_id": "$user_id"}},
         {"$count": "total"},
     ]
@@ -97,8 +105,11 @@ def by_candidate(db: Database, page: int, page_size: int, now: datetime = None) 
     total = count_rows[0]["total"] if count_rows else 0
 
     page_pipeline = [
-        {"$match": {"created_at": {"$gte": start_of_month}}},
-        {"$group": {"_id": "$user_id", "total_tokens": {"$sum": "$total_tokens"}}},
+        {"$match": {"created_at": window}},
+        {"$group": {"_id": "$user_id", "total_tokens": {"$sum": {
+            # BSON dates are UTC without a timezone attribute (also in mongomock).
+            "$cond": [{"$gte": ["$created_at", start_of_month.replace(tzinfo=None)]}, "$total_tokens", 0]
+        }}}},
         {"$sort": {"total_tokens": -1, "_id": 1}},
         {"$skip": (page - 1) * page_size},
         {"$limit": page_size},
@@ -106,7 +117,8 @@ def by_candidate(db: Database, page: int, page_size: int, now: datetime = None) 
     page_rows = list(db.ai_usage.aggregate(page_pipeline))
     page_user_ids = [row["_id"] for row in page_rows]
 
-    today_by_user = _totals_by_user(db, start_of_day, page_user_ids) if page_user_ids else {}
+    today_by_user = _totals_by_user(db, start_of_day, page_user_ids, now) if page_user_ids else {}
+    week_by_user = _totals_by_user(db, start_of_week, page_user_ids, now) if page_user_ids else {}
     identities = {
         doc["_id"]: doc
         for doc in db.users.find({"_id": {"$in": page_user_ids}}, {"full_name": 1, "email": 1})
@@ -122,6 +134,7 @@ def by_candidate(db: Database, page: int, page_size: int, now: datetime = None) 
                 "full_name": identity.get("full_name", ""),
                 "email": identity.get("email", ""),
                 "today_tokens": today_by_user.get(user_id, 0),
+                "week_tokens": week_by_user.get(user_id, 0),
                 "month_tokens": row["total_tokens"],
             }
         )
@@ -147,17 +160,32 @@ def by_model(db: Database, now: datetime = None) -> List[Dict]:
     today = _by_model(db, start_of_day)
     month = _by_model(db, start_of_month)
 
-    keys = set(today.keys()) | set(month.keys())
+    configured = set()
+    declared = set()
+    for provider, model, enabled in [
+        ('baseten', settings.BASETEN_MODEL, settings.baseten_is_configured),
+        ('nvidia', settings.AI_MODEL, settings.ai_is_configured),
+        ('gemini', settings.GEMINI_MODEL, settings.gemini_is_configured),
+        ('openrouter', settings.OPENROUTER_MODEL, bool(settings.OPENROUTER_API_KEY.strip())),
+    ]:
+        if model.strip():
+            declared.add((provider, model))
+            if enabled:
+                configured.add((provider, model))
+    cavi = {('gemini', model) for model in CAVI_MODELS}
+    keys = set(today.keys()) | set(month.keys()) | declared | cavi
     items = [
         {
             "provider": provider,
             "model": model,
             "today_tokens": today.get((provider, model), 0),
             "month_tokens": month.get((provider, model), 0),
+            "is_cavi_model": (provider, model) in cavi,
+            "is_configured": (provider, model) in configured,
         }
         for provider, model in keys
     ]
-    items.sort(key=lambda item: item["month_tokens"], reverse=True)
+    items.sort(key=lambda item: (-item["month_tokens"], item["provider"], item["model"]))
     return items
 
 

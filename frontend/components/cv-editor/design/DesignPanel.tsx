@@ -81,7 +81,7 @@ function LayoutThumb({ layout }: { layout: string }) {
  * esthétique — c'est une règle produit, pas un oubli d'implémentation.
  */
 export function DesignPanel({ onClose }: { onClose: () => void }) {
-  const { cv, applyStyle } = useCvEditor();
+  const { cv, applyStyle, updateCore } = useCvEditor();
   const { showToast } = useToast();
 
   const [catalog, setCatalog] = useState<StyleCatalog | null>(null);
@@ -109,7 +109,7 @@ export function DesignPanel({ onClose }: { onClose: () => void }) {
     return () => {
       cancelled = true;
     };
-  }, [cv]);
+  }, [cv?.id]);
 
   const flush = useCallback(async () => {
     if (timerRef.current !== null) {
@@ -143,6 +143,14 @@ export function DesignPanel({ onClose }: { onClose: () => void }) {
   }, []);
 
   function schedule(update: StyleUpdate) {
+    // Ordering uses the editor's immediate state and serialized autosave.
+    // Waiting three seconds here made repeated clicks start from stale order.
+    if (update.sections_order) {
+      updateCore({ sections_order: update.sections_order });
+      const { sections_order, ...rest } = update;
+      if (Object.keys(rest).length === 0) return;
+      update = rest;
+    }
     const merged: StyleUpdate = {
       ...pendingRef.current,
       ...update,

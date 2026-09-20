@@ -32,6 +32,7 @@ _EUROPASS_MARKET_COUNTRIES = ("FR", "DE", "INT")
 _EXECUTIVE_MARKET_COUNTRIES = ("TN",)
 
 FAMILY_LABELS: Dict[str, str] = {
+    "cavi": "Collection créative",
     "executive": "Exécutif",
     "ats_canadian": "Canadien ATS",
     "europass": "Europass / Style européen",
@@ -382,6 +383,38 @@ TEMPLATES: List[Dict[str, Any]] = [
         },
     },
 ]
+
+
+# Les huit compositions Cavi sont distinctes des neuf gabarits historiques.
+CAVI_VARIANTS = [
+    ('modern', 'Moderne', 'En-tête compact et sections soulignées, inspiré du modèle Modern de Cavi.', '#0284c7', 'single', 'ok'),
+    ('executive', 'Exécutif Centré', 'En-tête centré, double filet et typographie éditoriale.', '#0f766e', 'single', 'ok'),
+    ('creative', 'Créatif', 'Colonne latérale colorée pour les compétences et les langues.', '#7c3aed', 'sidebar', 'risk'),
+    ('ats', 'ATS Essentiel', 'Colonne unique sans photo, titres simples et texte sélectionnable.', '#111827', 'single', 'safe'),
+    ('nordic', 'Nordique', 'Cartes claires et blocs de formation et compétences en deux colonnes.', '#334155', 'two_column', 'risk'),
+    ('minimalist', 'Minimaliste', 'Composition suisse épurée, filets fins et espace blanc.', '#1e293b', 'two_column', 'ok'),
+    ('tech_dark', 'Tech Sombre', 'En-tête sombre et accents techniques, contenu sur fond clair.', '#0f172a', 'header_band', 'ok'),
+    ('compact_pro', 'Compact Pro', 'Sections denses, repères chronologiques et colonne complémentaire.', '#2563eb', 'two_column', 'risk'),
+]
+
+for _index, (_key, _name, _description, _color, _layout, _ats) in enumerate(CAVI_VARIANTS):
+    TEMPLATES.append({
+        "id": "cavi_" + _key, "name": _name, "slug": "cavi-" + _key,
+        "family": "cavi", "description": _description,
+        "target_markets": ["TN", "FR", "CA", "US", "INT"],
+        "audiences": ["student", "intern", "junior", "freelance", "expert", "manager", "international"],
+        "ats_level": _ats, "photo_allowed": _key != "ats", "layout_type": _layout,
+        "supported_languages": ["fr", "en"], "preview_variant": "cavi_" + _key,
+        "renderer": "cavi", "display_order": 10 + _index,
+        "design_preset": {
+            "primary_color": _color, "accent_color": _color, "text_color": "#1F2937",
+            "font": "Inter", "heading_font": "Georgia" if _key == "executive" else "Inter",
+            "layout": _layout, "columns": 2 if _layout in ("sidebar", "two_column") else 1,
+            "density": "compact" if _key == "compact_pro" else "comfortable",
+            "show_photo": _key != "ats", "show_contact_icons": _key != "ats",
+            "show_section_dividers": True,
+        },
+    })
 
 _REGISTRY_BY_ID: Dict[str, Dict[str, Any]] = {entry["id"]: entry for entry in TEMPLATES}
 

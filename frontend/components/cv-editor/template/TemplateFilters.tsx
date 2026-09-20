@@ -6,6 +6,7 @@ import type { TemplateFamily } from "@/types/cvTemplate";
 import styles from "./TemplateFilters.module.css";
 
 const FAMILY_OPTIONS: { value: TemplateFamily | "all"; label: string }[] = [
+  { value: "cavi", label: "Collection créative" },
   { value: "all", label: "Toutes" },
   { value: "executive", label: "Exécutif" },
   { value: "ats_canadian", label: "Canadien ATS" },

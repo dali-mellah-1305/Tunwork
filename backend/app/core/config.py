@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     API_PREFIX: str = "/api"
     ENVIRONMENT: str = "development"
 
+    # Flouci v2: use TEST APP keys for test payments, production app keys for live.
+    FLOUCI_PUBLIC_KEY: str = ""
+    FLOUCI_PRIVATE_KEY: str = ""
+    FLOUCI_ACCEPT_CARD: bool = True
+    BILLING_PUBLIC_URL: str = "http://localhost:3000"
+    BILLING_API_PUBLIC_URL: str = "http://localhost:3000"
+
     # --- Base de donnees (MongoDB) ---
     MONGODB_URI: str = "mongodb://localhost:27017"
     MONGODB_DB_NAME: str = "tunwork"

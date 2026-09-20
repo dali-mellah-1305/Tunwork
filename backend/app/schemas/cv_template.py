@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from app.schemas.common import HEX_COLOR_RE
 from app.schemas.cv import CountryProfile
 
-TemplateFamily = Literal["executive", "ats_canadian", "europass"]
+TemplateFamily = Literal["executive", "ats_canadian", "europass", "cavi"]
 # Signification produit d'une categorie de profil, ORTHOGONALE a son `id`
 # historique (`early_career`/`experienced`, jamais renomme - voir
 # plan_modelcv.md §7.2). Facultatif : un ancien backend ne le sert pas encore,
@@ -20,7 +20,7 @@ TemplateFamily = Literal["executive", "ats_canadian", "europass"]
 AudienceKind = Literal["student", "professional"]
 TemplateAtsLevel = Literal["safe", "ok", "risk"]
 TemplateLayoutType = Literal["single", "two_column", "sidebar", "header_band"]
-TemplateRenderer = Literal["executive", "ats", "europass"]
+TemplateRenderer = Literal["executive", "ats", "europass", "cavi"]
 
 # Publics vises (voir cv_template_catalog.AUDIENCE_LABELS) : tags fins portes
 # par chaque modele. Les CATEGORIES affichees dans l'interface en sont

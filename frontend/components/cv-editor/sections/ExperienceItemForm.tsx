@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { isDateRangeValid } from "@/utils/cvValidation";
+import { DESCRIPTION_CHAR_LIMIT, describeLengthHint, exceedsLineLimit } from "@/utils/descriptionLimits";
 import type { CvExperience } from "@/types/cv";
 import { AiMicroActionButton } from "../ai/AiMicroActionButton";
 import { AiSuggestionDiffPanel } from "../ai/AiSuggestionDiffPanel";
@@ -163,12 +164,23 @@ export function ExperienceItemForm({ item, onCommit }: ExperienceItemFormProps) 
           />
         ) : null}
         <div className={styles.spanTwo}>
-          <FormField label="Description" htmlFor={`exp-description-${item.client_id}`}>
+          <FormField
+            label="Description"
+            htmlFor={`exp-description-${item.client_id}`}
+            error={
+              exceedsLineLimit(local.description ?? "")
+                ? "Ce texte dépasse ~2 lignes à l'affichage : il sera coupé dans l'aperçu et l'export. Raccourcissez-le."
+                : undefined
+            }
+            hint={
+              exceedsLineLimit(local.description ?? "") ? undefined : describeLengthHint(local.description ?? "")
+            }
+          >
             <Textarea
               id={`exp-description-${item.client_id}`}
               value={local.description ?? ""}
               rows={3}
-              maxLength={3000}
+              maxLength={DESCRIPTION_CHAR_LIMIT}
               onChange={(event) => set("description", event.target.value || null)}
               onBlur={commit}
             />

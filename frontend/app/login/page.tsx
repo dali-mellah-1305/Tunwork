@@ -13,6 +13,7 @@ import { Alert } from "@/components/ui/Alert";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/types";
 import { validateLoginForm } from "@/utils/validation";
+import { billingReturn } from "@/utils/billing";
 
 export default function LoginPage() {
   return (
@@ -26,6 +27,7 @@ function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const resume = billingReturn(searchParams.get("next"));
   const justRegistered = searchParams.get("registered") === "1";
   const justResetPassword = searchParams.get("reset") === "1";
 
@@ -52,7 +54,7 @@ function LoginForm() {
     setIsSubmitting(true);
     try {
       const user = await login(values);
-      router.push(user.role === "ADMIN" ? "/admin" : "/dashboard");
+      router.push(resume ?? (user.role === "ADMIN" ? "/admin" : "/dashboard"));
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
@@ -71,7 +73,7 @@ function LoginForm() {
         subtitle="Accédez à votre espace pour continuer votre CV."
         footer={
           <>
-            Pas encore de compte ? <Link href="/register">Créer un compte</Link>
+            Pas encore de compte ? <Link href={resume ? `/register?next=${encodeURIComponent(resume)}` : "/register"}>Créer un compte</Link>
             <div style={{ marginTop: 8 }}>
               <Link href="/forgot-password">Mot de passe oublié ?</Link>
             </div>

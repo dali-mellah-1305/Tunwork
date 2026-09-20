@@ -26,6 +26,7 @@ class AiUsageCandidateRow(BaseModel):
     full_name: str
     email: str
     today_tokens: int
+    week_tokens: int
     month_tokens: int
 
 
@@ -43,6 +44,8 @@ class AiUsageModelRow(BaseModel):
     model: str
     today_tokens: int
     month_tokens: int
+    is_cavi_model: bool = False
+    is_configured: bool = False
 
 
 class AiUsageByModelSeries(BaseModel):

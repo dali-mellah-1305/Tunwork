@@ -100,6 +100,20 @@
   line-height: calc(1.5 * var(--cv-fit-line, 1));
   color: var(--cv-text-muted-color, var(--color-text-muted));
   white-space: pre-line;
+  /* Garde-fou INCONDITIONNEL a 2 lignes visibles, partage par l'apercu et
+     les exports PDF/PNG/JPEG (meme composant, voir CvDocument.tsx) : la
+     saisie est deja bornee a ~2 lignes (frontend/utils/descriptionLimits.ts),
+     ce clamp ne devrait donc quasiment jamais se declencher pour une
+     description saisie apres cette limite - il protege le contenu deja
+     enregistre plus long (import, ancien CV) sans jamais faire deborder la
+     page. Le DOCX (rendu separe, sans CSS) applique la meme regle par
+     troncature explicite - voir _clamp_description dans
+     cv_export_service.py. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .linkLine,

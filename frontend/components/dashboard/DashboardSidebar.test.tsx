@@ -17,6 +17,10 @@ vi.mock("@/services/cv", () => ({
   cvService: { create: vi.fn() },
 }));
 
+// Subscription rendering has dedicated billing tests; keep these navigation
+// tests independent of network requests and asynchronous badge updates.
+vi.mock("@/components/billing/CurrentPlan", () => ({ CurrentPlan: () => null }));
+
 function renderSidebar() {
   return render(
     <ToastProvider>

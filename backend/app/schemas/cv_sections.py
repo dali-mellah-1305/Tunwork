@@ -13,7 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import validate_date_range, validate_optional_url
 
-DESCRIPTION_MAX_LENGTH = 3000
+# Plafond absolu (pas la cible reelle : voir DESCRIPTION_CHAR_LIMIT cote
+# frontend, frontend/utils/descriptionLimits.ts, ~200 caracteres pour tenir
+# en 2 lignes visibles). 600 reste au-dessus de tout contenu deja enregistre
+# aujourd'hui (mesure sur les CV existants : max reel 579 caracteres) - donc
+# aucune donnee existante n'est invalidee - tout en empechant reellement un
+# pave de texte disproportionne, contrairement a l'ancienne limite (3000).
+DESCRIPTION_MAX_LENGTH = 600
 LIST_ITEM_MAX_LENGTH = 300
 MAX_LIST_ITEMS = 30
 MAX_SECTION_ITEMS = 30
@@ -129,6 +135,7 @@ class CvSkillWrite(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=100)
     category: SkillCategory
+    category_label: Optional[str] = Field(None, max_length=100)
     level: Optional[SkillLevel] = None
     years_experience: Optional[int] = Field(None, ge=0, le=60)
 

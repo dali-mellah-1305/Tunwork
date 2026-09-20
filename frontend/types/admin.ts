@@ -46,6 +46,7 @@ export interface AiUsageCandidateRow {
   full_name: string;
   email: string;
   today_tokens: number;
+  week_tokens: number;
   month_tokens: number;
 }
 
@@ -61,6 +62,8 @@ export interface AiUsageModelRow {
   model: string;
   today_tokens: number;
   month_tokens: number;
+  is_cavi_model?: boolean;
+  is_configured?: boolean;
 }
 
 export interface AiUsageByModelSeries {

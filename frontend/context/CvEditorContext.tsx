@@ -356,7 +356,7 @@ export function CvEditorProvider({ cvId, children }: { cvId: number; children: R
       isLoading,
       loadError,
       saveStatus,
-      reload: load,
+      reload: async () => { await load(); await refreshHistoryFlags(); },
       flushPending,
       canUndo,
       canRedo,

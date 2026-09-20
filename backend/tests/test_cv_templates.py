@@ -34,20 +34,21 @@ def test_list_templates_requires_authentication(client):
     assert response.status_code == 401
 
 
-def test_list_templates_returns_nine_active(client, valid_payload):
+def test_list_templates_returns_union_of_seventeen_active(client, valid_payload):
     _register_and_login(client, valid_payload)
 
     response = client.get("/api/cv-templates")
 
     assert response.status_code == 200
     templates = response.json()
-    assert len(templates) == 9
+    assert len(templates) == 17
     assert all(template["active"] for template in templates)
 
     families = [template["family"] for template in templates]
     assert families.count("executive") == 3
     assert families.count("ats_canadian") == 3
     assert families.count("europass") == 3
+    assert families.count("cavi") == 8
 
     orders = [template["display_order"] for template in templates]
     assert orders == sorted(orders)

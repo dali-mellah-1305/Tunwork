@@ -42,6 +42,8 @@ FONT_PAIRS: List[Dict[str, Any]] = [
     {"key": "inter", "label": "Inter", "heading": "Inter", "body": "Inter", "register": "Moderne neutre", "ats": "ok"},
     {"key": "source", "label": "Source Sans 3", "heading": "Source Sans 3", "body": "Source Sans 3", "register": "Moderne lisible", "ats": "ok"},
     {"key": "lato", "label": "Lato", "heading": "Lato", "body": "Lato", "register": "Chaleureux", "ats": "ok"},
+    {"key": "outfit", "label": "Outfit", "heading": "Outfit", "body": "Outfit", "register": "Moderne", "ats": "ok"},
+    {"key": "poppins", "label": "Poppins", "heading": "Poppins", "body": "Poppins", "register": "Créatif", "ats": "ok"},
     {"key": "roboto", "label": "Roboto", "heading": "Roboto", "body": "Roboto", "register": "Technique", "ats": "ok"},
     {"key": "plex", "label": "IBM Plex Sans", "heading": "IBM Plex Sans", "body": "IBM Plex Sans", "register": "Ingénierie", "ats": "ok"},
     {"key": "merriweather", "label": "Merriweather / Source Sans 3", "heading": "Merriweather", "body": "Source Sans 3", "register": "Éditorial", "ats": "ok"},

@@ -37,3 +37,6 @@ npm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Archive source locale de l'integration (contient des secrets historiques)
+.integration-reference/

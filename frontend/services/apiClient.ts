@@ -225,7 +225,7 @@ export const apiClient = {
       method: "PATCH",
       body: jsonBody(data),
     }),
-  delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  delete: <T>(path: string, init?: RequestInit) => request<T>(path, { ...init, method: "DELETE" }),
   uploadFile,
   getBlob,
 };

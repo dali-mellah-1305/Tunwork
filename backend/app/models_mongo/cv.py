@@ -86,6 +86,7 @@ class CvSkill(BaseModel):
     order_index: int
     name: str
     category: str
+    category_label: Optional[str] = None
     level: Optional[str] = None
     years_experience: Optional[int] = None
 

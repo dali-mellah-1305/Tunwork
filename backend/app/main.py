@@ -33,9 +33,13 @@ from app.api.routers import (
     jobs_router,
 )
 from app.core.config import settings
+from app.core.billing_logging import BillingLogFilter
 from app.database import mongo
 from app.services import ocr_service
 from app.services.scraping import repository as scraping_repository
+from app.api.routers.cv_workspace import router as cv_workspace_router
+from app.api.routers.billing import router as billing_router
+from app.api.routers.admin_billing import router as admin_billing_router
 
 def _configure_logging() -> None:
     """Installe un handler dedie sur le logger applicatif "tunwork".
@@ -63,6 +67,12 @@ def _configure_logging() -> None:
             )
         )
         app_logger.addHandler(handler)
+    for handler in app_logger.handlers:
+        if not any(isinstance(item, BillingLogFilter) for item in handler.filters):
+            handler.addFilter(BillingLogFilter())
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, BillingLogFilter) for item in access_logger.filters):
+        access_logger.addFilter(BillingLogFilter())
 
 
 _configure_logging()
@@ -169,6 +179,7 @@ def health() -> Dict[str, str]:
 
 app.include_router(auth_router, prefix=settings.API_PREFIX)
 app.include_router(cv_router, prefix=settings.API_PREFIX)
+app.include_router(cv_workspace_router, prefix=settings.API_PREFIX)
 app.include_router(cv_sections_router, prefix=settings.API_PREFIX)
 app.include_router(cv_templates_router, prefix=settings.API_PREFIX)
 app.include_router(cv_versions_router, prefix=settings.API_PREFIX)
@@ -180,6 +191,8 @@ app.include_router(admin_ai_usage_router, prefix=settings.API_PREFIX)
 app.include_router(admin_scraping_router, prefix=settings.API_PREFIX)
 app.include_router(admin_jobs_router, prefix=settings.API_PREFIX)
 app.include_router(jobs_router, prefix=settings.API_PREFIX)
+app.include_router(billing_router, prefix=settings.API_PREFIX)
+app.include_router(admin_billing_router, prefix=settings.API_PREFIX)
 
 # Fichiers uploades (photos de profil) : servis sous le meme prefixe /api afin
 # de rester derriere le proxy same-origin de Next.js sans configuration dediee.

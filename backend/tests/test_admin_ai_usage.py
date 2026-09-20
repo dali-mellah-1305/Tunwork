@@ -129,12 +129,15 @@ def test_by_candidate_is_empty_on_empty_database(client, db_session):
     assert body == {"items": [], "total": 0, "page": 1, "page_size": 20}
 
 
-def test_by_model_is_empty_on_empty_database(client, db_session):
+def test_by_model_lists_cavi_references_without_fabricating_usage(client, db_session):
     _login_admin(client, db_session)
 
     body = client.get("/api/admin/ai-usage/by-model").json()
 
-    assert body == {"items": []}
+    cavi = [row for row in body['items'] if row['is_cavi_model']]
+    assert {row['model'] for row in cavi} == set(ai_usage_service.CAVI_MODELS)
+    assert all(row['today_tokens'] == row['month_tokens'] == 0 for row in body['items'])
+    assert db_session.ai_usage.count_documents({}) == 0
 
 
 # --------------------------------------------------------------------------
@@ -160,6 +163,7 @@ def test_a_single_record_appears_consistently_in_all_three_views(client, db_sess
     assert candidate_row["full_name"] == "Candidate Test"
     assert candidate_row["email"] == "candidate-test@example.com"
     assert candidate_row["today_tokens"] == 460
+    assert candidate_row["week_tokens"] == 460
     assert candidate_row["month_tokens"] == 460
 
     model_row = by_model["items"][0]
@@ -283,3 +287,54 @@ def test_by_candidate_respects_pagination_and_sort_order(db_session):
     items_page_2, total_page_2 = ai_usage_service.by_candidate(db_session, page=2, page_size=2, now=now)
     assert total_page_2 == 3
     assert [row["user_id"] for row in items_page_2] == [1]
+
+
+def test_week_starts_on_monday_and_excludes_future_usage(db_session):
+    now = datetime(2026, 9, 20, 12, tzinfo=timezone.utc)  # Sunday
+    monday = datetime(2026, 9, 14, tzinfo=timezone.utc)
+    for when, tokens in [(monday - timedelta(milliseconds=1), 100), (monday, 200),
+                         (now, 300), (now + timedelta(seconds=1), 900)]:
+        _insert_usage(db_session, user_id=1, total_tokens=tokens, created_at=when)
+    rows, total = ai_usage_service.by_candidate(db_session, 1, 20, now)
+    assert total == 1
+    assert rows[0]['today_tokens'] == 300
+    assert rows[0]['week_tokens'] == 500
+    assert rows[0]['month_tokens'] == 600
+
+
+def test_week_crossing_year_includes_candidate_with_no_usage_this_month(db_session):
+    now = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)  # Friday
+    _insert_usage(db_session, user_id=1, total_tokens=400,
+                  created_at=datetime(2026, 12, 28, tzinfo=timezone.utc))
+    _insert_usage(db_session, user_id=2, total_tokens=100, created_at=now)
+    _insert_usage(db_session, user_id=3, total_tokens=900,
+                  created_at=datetime(2026, 12, 27, tzinfo=timezone.utc))
+    first, total = ai_usage_service.by_candidate(db_session, 1, 1, now)
+    second, _ = ai_usage_service.by_candidate(db_session, 2, 1, now)
+    assert total == 2
+    assert first[0]['user_id'] == 2
+    assert second[0]['user_id'] == 1
+    assert second[0]['week_tokens'] == 400
+    assert second[0]['month_tokens'] == second[0]['today_tokens'] == 0
+
+
+def test_cavi_model_actual_usage_merges_with_catalog_once(db_session, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, 'GEMINI_API_KEY', 'fake-test-key')
+    monkeypatch.setattr(settings, 'GEMINI_MODEL', 'gemini-3.6-flash')
+    now = datetime(2026, 9, 20, 12, tzinfo=timezone.utc)
+    _insert_usage(db_session, user_id=1, provider='gemini', model='gemini-3.6-flash',
+                  total_tokens=120, created_at=now)
+    _insert_usage(db_session, user_id=2, provider='gemini', model='gemini-3.6-flash',
+                  total_tokens=80, created_at=now - timedelta(days=1))
+    rows = ai_usage_service.by_model(db_session, now)
+    matching = [row for row in rows if row['provider'] == 'gemini' and row['model'] == 'gemini-3.6-flash']
+    assert len(matching) == 1
+    assert matching[0]['is_cavi_model'] is True
+    assert matching[0]['is_configured'] is True
+    assert matching[0]['today_tokens'] == 120
+    assert matching[0]['month_tokens'] == 200
+    assert sum(row['month_tokens'] for row in rows) == 200
+    other = next(row for row in rows if row['model'] == 'gemini-3.5-flash')
+    assert other['is_configured'] is False
+    assert other['month_tokens'] == 0

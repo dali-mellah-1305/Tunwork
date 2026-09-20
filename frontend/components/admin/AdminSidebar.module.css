@@ -90,5 +90,9 @@
 
   .mobileNav {
     display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 8px;
+    font-size: 13px;
   }
 }

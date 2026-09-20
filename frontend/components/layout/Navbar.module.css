@@ -45,7 +45,16 @@
   margin-right: 4px;
 }
 
+.mobileLabel {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  .inner { gap: 8px; }
+  .actions { gap: 4px; }
+  .actions button { padding: 8px 10px; font-size: 12px; }
+  .desktopLabel { display: none; }
+  .mobileLabel { display: inline; }
   .links {
     display: none;
   }

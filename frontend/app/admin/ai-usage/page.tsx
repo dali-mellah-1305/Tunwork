@@ -17,8 +17,12 @@ function genericErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Une erreur est survenue. Merci de réessayer.";
 }
 
-function formatTokens(value: number): string {
-  return value.toLocaleString("fr-FR");
+function formatTokens(value: number | null | undefined): string {
+  // An older API may not expose the weekly field yet. Missing usage is
+  // unavailable, not zero; keep the rest of the dashboard usable.
+  return typeof value === "number" && Number.isFinite(value)
+    ? value.toLocaleString("fr-FR")
+    : "Indisponible";
 }
 
 export default function AdminAiUsagePage() {
@@ -114,6 +118,7 @@ export default function AdminAiUsagePage() {
 
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>Consommation par candidat</h2>
+        <p className={styles.subtitle}>Tokens par période. Cette semaine : depuis lundi à 00:00 UTC. Classement par consommation du mois.</p>
         {candidateError ? (
           <Alert variant="error">{candidateError}</Alert>
         ) : candidateItems === null ? (
@@ -122,7 +127,7 @@ export default function AdminAiUsagePage() {
           </div>
         ) : candidateItems.length === 0 ? (
           <EmptyState
-            title="Aucune consommation enregistrée ce mois-ci."
+            title="Aucune consommation enregistrée ce mois-ci ou cette semaine."
             description="Les tokens consommés par les candidats apparaîtront ici après leur première génération IA."
           />
         ) : (
@@ -134,6 +139,7 @@ export default function AdminAiUsagePage() {
                     <th>Candidat</th>
                     <th>Email</th>
                     <th className={styles.numeric}>Aujourd&apos;hui</th>
+                    <th className={styles.numeric}>Cette semaine</th>
                     <th className={styles.numeric}>Ce mois</th>
                   </tr>
                 </thead>
@@ -143,6 +149,7 @@ export default function AdminAiUsagePage() {
                       <td>{row.full_name}</td>
                       <td>{row.email}</td>
                       <td className={styles.numeric}>{formatTokens(row.today_tokens)}</td>
+                      <td className={styles.numeric}>{formatTokens(row.week_tokens)}</td>
                       <td className={styles.numeric}>{formatTokens(row.month_tokens)}</td>
                     </tr>
                   ))}
@@ -156,6 +163,7 @@ export default function AdminAiUsagePage() {
 
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>Consommation par modèle</h2>
+        <p className={styles.subtitle}>Modèles configurés, modèles utilisés et références Gemini de Cavi. Les totaux comptent uniquement les tokens enregistrés par TunWork ; les anciens appels externes de Cavi ne sont pas inclus.</p>
         {modelError ? (
           <Alert variant="error">{modelError}</Alert>
         ) : modelItems === null ? (
@@ -174,6 +182,7 @@ export default function AdminAiUsagePage() {
                 <tr>
                   <th>Fournisseur</th>
                   <th>Modèle</th>
+                  <th>Configuration</th>
                   <th className={styles.numeric}>Aujourd&apos;hui</th>
                   <th className={styles.numeric}>Ce mois</th>
                 </tr>
@@ -182,7 +191,8 @@ export default function AdminAiUsagePage() {
                 {modelItems.map((row) => (
                   <tr key={`${row.provider}/${row.model}`}>
                     <td>{row.provider}</td>
-                    <td>{row.model}</td>
+                    <td>{row.model}{row.is_cavi_model ? " · Cavi" : ""}</td>
+                    <td>{row.is_configured === undefined ? "Indisponible" : row.is_configured ? "Configuré" : row.is_cavi_model ? "Référence Cavi (non configuré)" : "Non configuré"}</td>
                     <td className={styles.numeric}>{formatTokens(row.today_tokens)}</td>
                     <td className={styles.numeric}>{formatTokens(row.month_tokens)}</td>
                   </tr>

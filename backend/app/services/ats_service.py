@@ -16,6 +16,18 @@ NUMBER_RE = re.compile(r"\b\d+([.,]\d+)?\s*(%|k€|€|k\$|\$|ans?|mois|personne
 
 MAX_KEYWORDS = 15
 
+# Cavi's bilingual action-verb heuristic, shared with the native audit.
+ACTION_VERBS = re.compile(
+    r'\b(développé|conçu|optimisé|piloté|dirigé|implémenté|créé|géré|coordonné|automatisé|'
+    r'accéléré|augmenté|réduit|restructuré|négocié|supervisé|animé|déployé|analysé|formé|'
+    r'orchestré|intégré|engineered|designed|built|led|managed|improved|increased|developed)\b', re.I
+)
+
+
+def has_action_verbs(cv: Cv) -> bool:
+    return any(ACTION_VERBS.search(' '.join([exp.description or ''] + (exp.missions or []) +
+                                          (exp.achievements or []))) for exp in cv.experiences)
+
 SECTION_LABELS = {
     "contact": "Coordonnées de contact",
     "headline": "Titre professionnel",
@@ -78,7 +90,7 @@ def _readability_feedback(cv: Cv) -> str:
 
 def _has_quantified_results(cv: Cv) -> bool:
     for exp in cv.experiences:
-        text = " ".join([exp.description or ""] + (exp.achievements or []))
+        text = " ".join([exp.description or ""] + (exp.missions or []) + (exp.achievements or []))
         if NUMBER_RE.search(text):
             return True
     for project in cv.projects:

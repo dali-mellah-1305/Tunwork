@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/Input";
 import { useCvEditor } from "@/hooks/useCvEditor";
 import { isValidEmail } from "@/utils/validation";
 import { isValidOptionalUrl } from "@/utils/cvValidation";
-import type { PersonalStepErrors } from "@/utils/cvStepValidation";
 import type { OtherLink } from "@/types/cv";
 import { DebouncedTextField } from "../fields/DebouncedTextField";
 import { PhotoUploadField } from "./PhotoUploadField";
@@ -20,19 +19,9 @@ const OPTIONAL_FIELDS: { key: string; label: string }[] = [
   { key: "nationality", label: "Nationalité" },
 ];
 
-interface PersonalInfoSectionProps {
-  /**
-   * Erreurs "champ requis pour avancer" declenchees par le wizard (bouton
-   * Suivant), en plus des verifications de format deja faites localement
-   * ci-dessous. Absent (ou vide) hors du parcours guide, ex. acces direct
-   * via ?section=personal - le comportement reste alors identique a avant.
-   */
-  errors?: PersonalStepErrors;
-}
-
 const IMPORT_WARNING_HINT = "⚠ Extrait automatiquement de votre CV importé — vérifiez cette valeur.";
 
-export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
+export function PersonalInfoSection() {
   const { cv, updateCore, setPhotoUrl, importFieldWarnings } = useCvEditor();
   const [newLink, setNewLink] = useState({ label: "", url: "" });
 
@@ -77,7 +66,6 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           id="pi-first-name"
           label="Prénom"
           value={cv.first_name ?? ""}
-          error={errors?.first_name}
           hint={importHint("first_name")}
           onCommit={(value) => updateCore({ first_name: value || null })}
         />
@@ -85,7 +73,6 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           id="pi-last-name"
           label="Nom"
           value={cv.last_name ?? ""}
-          error={errors?.last_name}
           hint={importHint("last_name")}
           onCommit={(value) => updateCore({ last_name: value || null })}
         />
@@ -104,7 +91,7 @@ export function PersonalInfoSection({ errors }: PersonalInfoSectionProps = {}) {
           label="Email"
           type="email"
           value={cv.email ?? ""}
-          error={errors?.email ?? (cv.email && !isValidEmail(cv.email) ? "Adresse email invalide." : undefined)}
+          error={cv.email && !isValidEmail(cv.email) ? "Adresse email invalide." : undefined}
           hint={importHint("email")}
           onCommit={(value) => updateCore({ email: value || null })}
         />

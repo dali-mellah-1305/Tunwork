@@ -5,6 +5,7 @@ Voir 3_Essaies.md. Couvre les scenarios A a O de la section J du plan.
 
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -12,6 +13,13 @@ from app.core.config import settings
 from app.database import get_db
 from app.main import app
 from app.services.ai import service as ai_service
+
+
+@pytest.fixture(autouse=True)
+def configured_mock_ai(monkeypatch):
+    # Quota scenarios stub improve() below, so provider availability must be
+    # explicit too instead of depending on credentials from a developer .env.
+    monkeypatch.setattr(ai_service, "is_configured", lambda: True)
 
 
 def _register_and_login(client, payload):

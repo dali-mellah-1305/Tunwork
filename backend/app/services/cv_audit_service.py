@@ -334,6 +334,13 @@ def _ats_level(collection: List[Dict[str, Any]], key: Optional[str], match_field
 
 def _audit_ats(cv: Cv) -> List[Dict[str, Any]]:
     issues: List[Dict[str, Any]] = []
+    from app.services.ats_service import has_action_verbs
+    if cv.experiences and not has_action_verbs(cv):
+        issues.append(_issue(
+            'ats-action-verbs', 'C', MINOR, 'Valorisez vos actions',
+            'Commencez vos missions par des verbes d’action (Conçu, Développé, Piloté). '
+            'Ajoutez uniquement des résultats chiffrés que vous pouvez justifier.',
+        ))
     design = cv.design_settings or {}
     layout = design.get("layout")
 

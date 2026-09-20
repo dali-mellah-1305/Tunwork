@@ -33,6 +33,8 @@ vi.mock("next/font/google", () => {
     Source_Sans_3: makeFontLoader("source-sans-3"),
     Lato: makeFontLoader("lato"),
     Roboto: makeFontLoader("roboto"),
+    Outfit: makeFontLoader("outfit"),
+    Poppins: makeFontLoader("poppins"),
     IBM_Plex_Sans: makeFontLoader("ibm-plex-sans"),
     Merriweather: makeFontLoader("merriweather"),
     Playfair_Display: makeFontLoader("playfair-display"),

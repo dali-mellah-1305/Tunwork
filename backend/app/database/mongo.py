@@ -65,6 +65,8 @@ def get_db() -> Generator[Database, None, None]:
 
 def _ensure_indexes(db: Database) -> None:
     """Cree les index utiles aux requetes reelles du projet (voir services concernes)."""
+    from app.database.billing_migration import ensure_billing_indexes
+    ensure_billing_indexes(db)
     db.users.create_index("email", unique=True)
     db.users.create_index("role")
     db.cvs.create_index("user_id")

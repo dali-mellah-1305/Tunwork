@@ -188,46 +188,9 @@ def test_improve_experience_returns_suggestion(client, valid_payload, ai_configu
 # --------------------------------------------------------------------------
 
 
-def test_generate_returns_suggestions_and_flags(client, valid_payload, ai_configured):
+def test_retired_generator_is_not_exposed(client, valid_payload):
     _register_and_login(client, valid_payload)
-    cv_id = client.post("/api/cv", json={}).json()["id"]
-    client.put(
-        "/api/cv/{0}/experiences".format(cv_id),
-        json=[{"job_title": "Développeuse", "company": "Acme", "description": "Développement web."}],
-    )
-
-    response = client.post(
-        "/api/ai/generate",
-        json={"cv_id": cv_id, "target_job_title": "Développeuse Full Stack", "style": "moderne"},
-    )
-
-    assert response.status_code == 200
-    body = response.json()
-    assert any(item["target"] == "summary" for item in body["suggestions"])
-    assert any(item["target"].startswith("experience:") for item in body["suggestions"])
-    # Peu de competences renseignees : doit etre signale.
-    assert any("compétences" in flag for flag in body["flags"])
-
-
-def test_generate_flags_missing_sections(client, valid_payload, ai_configured):
-    _register_and_login(client, valid_payload)
-    cv_id = client.post("/api/cv", json={}).json()["id"]
-
-    response = client.post("/api/ai/generate", json={"cv_id": cv_id})
-
-    assert response.status_code == 200
-    flags = response.json()["flags"]
-    assert "Aucune expérience renseignée." in flags
-    assert "Aucune formation renseignée." in flags
-
-
-def test_generate_unavailable_returns_503(client, valid_payload, ai_unavailable):
-    _register_and_login(client, valid_payload)
-    cv_id = client.post("/api/cv", json={}).json()["id"]
-
-    response = client.post("/api/ai/generate", json={"cv_id": cv_id})
-
-    assert response.status_code == 503
+    assert client.post("/api/ai/generate", json={"cv_id": 1}).status_code == 404
 
 
 # --------------------------------------------------------------------------

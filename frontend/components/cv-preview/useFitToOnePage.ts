@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { PAGE_HEIGHT_PX } from "@/utils/pageDimensions";
-import { FIT_LEVERS, ZOOM_VARIABLE, floorFor, zoomFloorFor } from "./fitLadder";
+import { FIT_LEVERS, GROW_LEVERS, GROW_TARGET_RATIO, ZOOM_VARIABLE, floorFor, zoomFloorFor } from "./fitLadder";
 
 // Marge de securite sous la vraie hauteur A4 : le moteur d'impression de
 // Chromium peut arrondir les metriques de police differemment de la mesure
@@ -81,6 +81,12 @@ async function waitForImages(target: HTMLElement): Promise<void> {
  * cours d'ajustement. Ce signal n'est jamais pose par un passage devenu
  * obsolete (voir le test `cancelled`, qui couvre aussi la fin de
  * `waitForImages`).
+ *
+ * Symetrique du retrecissement : si le rendu NOMINAL tenait deja largement
+ * (CV court), une echelle d'AMPLEUR (voir GROW_LEVERS, fitLadder.ts) etoffe
+ * progressivement espaces internes / interligne / typographie secondaire
+ * jusqu'a occuper GROW_TARGET_RATIO de la page - jamais au-dela d'une page,
+ * et jamais si un retrecissement a ete necessaire (voir `fitsAtNominal`).
  */
 export function useFitToOnePage(
   ref: RefObject<HTMLElement | null>,
@@ -121,6 +127,11 @@ export function useFitToOnePage(
 
       const measure = () => target.scrollHeight;
       const fits = () => measure() <= TARGET_HEIGHT_PX;
+      // Capture AVANT tout retrecissement : pilote la branche d'ampleur en
+      // fin de fonction. Un CV qui debordait au rendu nominal et que le
+      // retrecissement a fait rentrer ne doit jamais etre "regonfle" ensuite
+      // - seul un CV qui tenait deja largement doit l'etre.
+      const fitsAtNominal = fits();
 
       // --- Niveau 1 : structure ------------------------------------------
       // Mise en colonnes des sections a entrees courtes : exploite la
@@ -156,6 +167,30 @@ export function useFitToOnePage(
         setVar(target, ZOOM_VARIABLE, Math.max(floor, rawZoom));
         if (rawZoom < floor) {
           target.setAttribute(FIT_OVERFLOW_ATTRIBUTE, "1");
+        }
+      }
+
+      // --- Ampleur : mieux occuper la page quand il en reste beaucoup ----
+      // Symetrique du bloc ci-dessus, mais seulement si RIEN au-dessus n'a du
+      // se resserrer (voir fitsAtNominal). Meme ordre de leviers, du moins au
+      // plus coûteux, et meme garde-fou : jamais au-dela d'une page, quitte a
+      // s'arreter avant le plafond d'un levier.
+      if (fitsAtNominal) {
+        const growTarget = TARGET_HEIGHT_PX * GROW_TARGET_RATIO;
+        for (const lever of GROW_LEVERS) {
+          if (measure() >= growTarget) break;
+          let value = 1;
+          while (value < lever.ceiling && measure() < growTarget) {
+            const next = Math.min(lever.ceiling, +(value + lever.step).toFixed(4));
+            setVar(target, lever.variable, next);
+            if (measure() > TARGET_HEIGHT_PX) {
+              // Ce cran suffirait a deborder : on revient au dernier cran
+              // sur, et on n'essaie plus ce levier.
+              setVar(target, lever.variable, value);
+              break;
+            }
+            value = next;
+          }
         }
       }
 

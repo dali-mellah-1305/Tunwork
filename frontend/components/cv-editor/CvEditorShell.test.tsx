@@ -10,6 +10,8 @@ import { CvEditorShell } from "./CvEditorShell";
 const push = vi.fn();
 const replace = vi.fn();
 
+vi.mock("@/components/cv-preview/CvPreviewStage", () => ({ CvPreviewStage: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/components/cv-preview/CvDocument", () => ({ CvDocument: ({ cv }: { cv: Cv }) => <div data-testid="live-preview">{cv.headline}</div> }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   useSearchParams: () => new URLSearchParams(),
@@ -46,7 +48,7 @@ vi.mock("@/services/cvVersions", () => ({
   },
 }));
 
-// AiAssistantModal/SummarySection appellent le service IA au montage : hors
+// SummarySection appelle le service IA au montage : hors
 // sujet pour ces tests de navigation, on le neutralise pour eviter des
 // requetes non pertinentes et des actes async parasites.
 vi.mock("@/services/ai", () => ({
@@ -121,132 +123,34 @@ beforeEach(() => {
   vi.mocked(cvService.replaceCustomSections).mockResolvedValue([]);
 });
 
-describe("CvEditorShell - validation avant progression", () => {
-  it("bloque Suivant sur un CV vide et affiche les erreurs sous les champs concernés", async () => {
+describe("Créateur intégré - navigation et aperçu", () => {
+  it("affiche le générateur, les sections natives et l’aperçu en direct", async () => {
     renderShell(makeCv());
-
-    fireEvent.click(await screen.findByRole("button", { name: "Suivant →" }));
-
-    await screen.findAllByText("Ce champ est requis.");
-    // Toujours sur la meme etape : aucune navigation n'a eu lieu.
-    expect(screen.getByRole("heading", { name: "Informations personnelles" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Créez votre CV avec l’IA" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Générer mon CV" })).toBeDisabled();
+    expect(screen.getByTestId("live-preview")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Votre parcours et le poste recherché"), { target: { value: "Développeuse Python depuis 2020." } });
+    expect(screen.getByRole("button", { name: "Générer mon CV" })).toBeEnabled();
   });
-
-  it("laisse passer des que prenom/nom/email sont valides", async () => {
+  it("conserve les modifications quand on change de section", async () => {
     renderShell(makeCv());
-    await screen.findByLabelText("Prénom");
-
-    fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Camille" } });
-    fireEvent.blur(screen.getByLabelText("Prénom"));
-    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Moreau" } });
-    fireEvent.blur(screen.getByLabelText("Nom"));
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "camille@example.com" } });
-    fireEvent.blur(screen.getByLabelText("Email"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Suivant →" }));
-
-    await screen.findByRole("heading", { name: "Profil professionnel" });
+    const field = await screen.findByLabelText("Titre professionnel");
+    fireEvent.change(field, { target: { value: "Développeuse" } });
+    fireEvent.blur(field);
+    const nav = screen.getByRole("navigation", { name: "Sections du CV" });
+    fireEvent.click(within(nav).getByText("Compétences"));
+    expect(await screen.findByRole("heading", { name: "Compétences" })).toBeInTheDocument();
+    fireEvent.click(within(nav).getByText("Informations personnelles"));
+    expect(await screen.findByLabelText("Titre professionnel")).toHaveValue("Développeuse");
+    expect(screen.getByTestId("live-preview")).toHaveTextContent("Développeuse");
   });
-});
-
-describe("CvEditorShell - conservation des donnees", () => {
-  it("Précédent ne perd pas les champs deja saisis sur l'etape precedente", async () => {
-    renderShell(makeCv());
-    await screen.findByLabelText("Prénom");
-
-    fireEvent.change(screen.getByLabelText("Prénom"), { target: { value: "Camille" } });
-    fireEvent.blur(screen.getByLabelText("Prénom"));
-    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Moreau" } });
-    fireEvent.blur(screen.getByLabelText("Nom"));
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "camille@example.com" } });
-    fireEvent.blur(screen.getByLabelText("Email"));
-    fireEvent.change(screen.getByLabelText("Titre professionnel"), { target: { value: "Développeuse" } });
-    fireEvent.blur(screen.getByLabelText("Titre professionnel"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Suivant →" }));
-    await screen.findByRole("heading", { name: "Profil professionnel" });
-
-    fireEvent.click(screen.getByRole("button", { name: "← Précédent" }));
-
-    const headline = await screen.findByLabelText("Titre professionnel");
-    expect(headline).toHaveValue("Développeuse");
-    expect(screen.getByLabelText("Prénom")).toHaveValue("Camille");
-  });
-});
-
-describe("CvEditorShell - stepper", () => {
-  it("le clic direct sur une etape du stepper reste libre (navigation non bloquee)", async () => {
-    renderShell(makeCv());
-
-    const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Compétences"));
-
-    await screen.findByRole("heading", { name: "Compétences" });
-  });
-
-  it("reprend un CV deja rempli sur la premiere etape incomplete, pas toujours sur 'personal'", async () => {
-    renderShell(
-      makeCv({
-        first_name: "Camille",
-        last_name: "Moreau",
-        email: "camille@example.com",
-        professional_summary: "Développeuse Full Stack avec 5 ans d'expérience en France.",
-      })
-    );
-
-    // personal + summary deja complets -> reprise sur experiences.
-    await screen.findByRole("heading", { name: "Expériences professionnelles" });
-  });
-});
-
-describe("CvEditorShell - dernier pas de saisie et aperçu final", () => {
-  // "Modèle de CV" est desormais la derniere etape de saisie, juste avant
-  // "Aperçu final" (voir plan4.md §6) : "Autres sections" precede maintenant
-  // "Modèle de CV" et affiche donc "Suivant →", pas "Voir mon CV →".
-  it("affiche 'Voir mon CV' sur la derniere etape de saisie (Modèle de CV)", async () => {
-    renderShell(makeCv());
-    const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
-
-    await screen.findByRole("button", { name: "Voir mon CV →" });
-    expect(screen.queryByRole("button", { name: "Suivant →" })).not.toBeInTheDocument();
-  });
-
-  it("'Voir mon CV' mene a l'apercu final avec le document complet", async () => {
-    const cv = makeCv({ first_name: "Camille", last_name: "Moreau", email: "camille@example.com" });
-    renderShell(cv);
-    const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
-
-    fireEvent.click(await screen.findByRole("button", { name: "Voir mon CV →" }));
-
-    await screen.findByRole("heading", { name: "Aperçu final" });
-    expect(screen.getByRole("button", { name: "Finaliser mon CV" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Télécharger" })).toBeInTheDocument();
-  });
-
-  it("« Modifier mes informations » depuis l'apercu revient a la derniere etape de saisie", async () => {
-    renderShell(makeCv());
-    const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
-    fireEvent.click(await screen.findByRole("button", { name: "Voir mon CV →" }));
-    await screen.findByRole("heading", { name: "Aperçu final" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Modifier mes informations" }));
-
-    await screen.findByRole("heading", { name: "Modèle de CV" });
-  });
-
-  it("« Finaliser mon CV » enregistre le statut completed et retourne au tableau de bord", async () => {
-    renderShell(makeCv());
-    const stepperNav = await screen.findByRole("navigation", { name: "Étapes de création du CV" });
-    fireEvent.click(within(stepperNav).getByText("Modèle de CV"));
-    fireEvent.click(await screen.findByRole("button", { name: "Voir mon CV →" }));
-    await screen.findByRole("heading", { name: "Aperçu final" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Finaliser mon CV" }));
-
-    await waitFor(() => expect(cvService.update).toHaveBeenCalledWith(42, { status: "completed" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  it("bascule entre aperçu seul et éditeur sans changer le CV", async () => {
+    renderShell(makeCv({ headline: "Architecte" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Aperçu seul" }));
+    expect(screen.queryByLabelText("Titre professionnel")).not.toBeInTheDocument();
+    expect(screen.getByTestId("live-preview")).toHaveTextContent("Architecte");
+    fireEvent.click(screen.getByRole("button", { name: "Éditeur seul" }));
+    expect(screen.getByLabelText("Titre professionnel")).toHaveValue("Architecte");
+    expect(screen.queryByTestId("live-preview")).not.toBeInTheDocument();
   });
 });

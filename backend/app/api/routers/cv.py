@@ -38,6 +38,10 @@ def create_my_cv(
     payload: CvCreate, db: Database = Depends(get_db), current_user: User = Depends(get_current_user)
 ) -> CvRead:
     cv = cv_service.create_cv(db, current_user.id, payload)
+    first, _, last = current_user.full_name.strip().partition(' ')
+    if len(first) > 80 or len(last) > 80:
+        first, last = current_user.full_name[:80], current_user.full_name[80:]
+    cv = cv_service.update_cv(db, cv, CvUpdate(first_name=first, last_name=last, email=current_user.email))
     return cv_service.to_read_model(cv)
 
 

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
+import { billingReturn } from "@/utils/billing";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
@@ -25,8 +26,14 @@ const INITIAL_VALUES: RegisterFormValues = {
 };
 
 export default function RegisterPage() {
+  return <Suspense fallback={null}><RegisterForm /></Suspense>;
+}
+
+function RegisterForm() {
   const { register } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resume = billingReturn(searchParams.get("next"));
 
   const [values, setValues] = useState<RegisterFormValues>(INITIAL_VALUES);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -60,7 +67,7 @@ export default function RegisterPage() {
     setIsSubmitting(true);
     try {
       await register(values);
-      router.push("/login?registered=1");
+      router.push(`/login?registered=1${resume ? `&next=${encodeURIComponent(resume)}` : ""}`);
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
@@ -79,7 +86,7 @@ export default function RegisterPage() {
         subtitle="Générez votre premier CV optimisé en quelques minutes."
         footer={
           <>
-            Déjà un compte ? <Link href="/login">Se connecter</Link>
+            Déjà un compte ? <Link href={resume ? `/login?next=${encodeURIComponent(resume)}` : "/login"}>Se connecter</Link>
           </>
         }
       >

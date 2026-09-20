@@ -16,6 +16,14 @@ import type { TemplateRendererKey } from "@/types/cvTemplate";
  * cote serveur, voir plan4.md §9.3).
  */
 const TEMPLATE_RENDERERS: Record<string, TemplateRendererKey> = {
+  cavi_modern: "cavi",
+  cavi_executive: "cavi",
+  cavi_creative: "cavi",
+  cavi_ats: "cavi",
+  cavi_nordic: "cavi",
+  cavi_minimalist: "cavi",
+  cavi_tech_dark: "cavi",
+  cavi_compact_pro: "cavi",
   executive_classic: "executive",
   executive_modern: "executive",
   executive_premium: "executive",

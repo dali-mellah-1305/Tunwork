@@ -160,6 +160,7 @@ export interface CvEducation extends WithClientId {
 export interface CvSkill extends WithClientId {
   name: string;
   category: SkillCategory;
+  category_label?: string | null;
   level?: SkillLevel | null;
   years_experience?: number | null;
 }
