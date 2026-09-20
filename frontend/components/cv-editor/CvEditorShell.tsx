@@ -80,8 +80,8 @@ export function CvEditorShell() {
   </div>;
 
   return <div className={styles.shell}>
-    <ActionBar onOpenImprovementHub={() => setIsImprovementHubOpen(true)} showImprovementAction />
-    <AiImprovementHub isOpen={isImprovementHubOpen} onClose={() => setIsImprovementHubOpen(false)} />
+    <ActionBar onAnalyze={() => setIsImprovementHubOpen(true)} />
+    <AiImprovementHub initialView="analyze" isOpen={isImprovementHubOpen} onClose={() => setIsImprovementHubOpen(false)} />
     <main className={styles.workspace}>
       <ComposePanel />
       <div className={styles.toolbar}>

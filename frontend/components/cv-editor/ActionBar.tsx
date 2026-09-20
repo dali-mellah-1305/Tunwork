@@ -8,12 +8,10 @@ import { UndoRedoControls } from "./shared/UndoRedoControls";
 import styles from "./ActionBar.module.css";
 
 interface ActionBarProps {
-  onOpenImprovementHub: () => void;
-  /** L'amelioration IA n'a de sens qu'une fois le CV complet : reservee a l'etape "Apercu final". */
-  showImprovementAction: boolean;
+  onAnalyze: () => void;
 }
 
-export function ActionBar({ onOpenImprovementHub, showImprovementAction }: ActionBarProps) {
+export function ActionBar({ onAnalyze }: ActionBarProps) {
   const { cv, saveStatus } = useCvEditor();
 
   return (
@@ -26,11 +24,9 @@ export function ActionBar({ onOpenImprovementHub, showImprovementAction }: Actio
       <div className={styles.status}>
         <SaveStatusIndicator status={saveStatus} />
       </div>
-      {showImprovementAction ? (
-        <Button type="button" small onClick={onOpenImprovementHub}>
-          <span aria-hidden="true">🤖</span> Améliorer avec l&rsquo;IA
-        </Button>
-      ) : null}
+      <Button type="button" small onClick={onAnalyze}>
+        <span aria-hidden="true">📊</span> Analyser mon CV
+      </Button>
     </div>
   );
 }

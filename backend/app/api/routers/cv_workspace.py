@@ -8,6 +8,7 @@ from app.api.device import get_device_hash
 from app.api.routers.ai import _get_owned_cv, _quota_exceeded, _unavailable
 from app.database import get_db
 from app.schemas.cv import CvRead
+from app.schemas.ai_quota import QuotaRead
 from app.schemas.cv_workspace import WorkspaceApply, WorkspaceGenerate
 from app.services import cv_service, cv_workspace_service, ai_quota_service
 from app.services.ai import service as ai, usage_context
@@ -44,6 +45,13 @@ def import_json(cv_id: int, payload: JsonImport, db=Depends(get_db), user=Depend
             'expected_updated_at': cv.updated_at, 'warnings': warnings}
 
 
+@router.get('/{cv_id}/compose/quota', response_model=QuotaRead)
+def compose_quota(cv_id: int, db=Depends(get_db), user=Depends(get_current_user),
+                  device_hash=Depends(get_device_hash)):
+    _get_owned_cv(db, cv_id, user)
+    return QuotaRead.from_state(ai_quota_service.peek_quota(db, user.id, device_hash, 'generate'))
+
+
 @router.post('/{cv_id}/compose')
 def compose(cv_id: int, payload: WorkspaceGenerate, db=Depends(get_db),
             user=Depends(get_current_user), device_hash=Depends(get_device_hash)):
@@ -61,7 +69,8 @@ def compose(cv_id: int, payload: WorkspaceGenerate, db=Depends(get_db),
             content = cv_workspace_service.generate(cv, payload)
         outcome = 'succeeded'
         return {'content': content.model_dump(mode='json', exclude_unset=True),
-                'expected_updated_at': cv.updated_at}
+                'expected_updated_at': cv.updated_at,
+                'quota': QuotaRead.from_state(ai_quota_service.peek_quota(db, user.id, device_hash, 'generate'))}
     except ai.AIServiceUnavailableError:
         raise _unavailable()
     finally:

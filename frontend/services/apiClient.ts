@@ -87,8 +87,12 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs: number = 
     window.clearTimeout(timer);
   }
 
+  // Un 204/205 n'a pas de corps, mais FastAPI le renvoie quand meme avec
+  // `content-type: application/json` : response.json() lèverait alors une
+  // SyntaxError (non-ApiError) et une suppression reussie s'affichait en erreur.
+  const hasBody = response.status !== 204 && response.status !== 205;
   const isJson = response.headers.get("content-type")?.includes("application/json");
-  const body = isJson ? await response.json() : null;
+  const body = hasBody && isJson ? await response.json() : null;
 
   if (!response.ok) {
     const errorBody: ApiErrorBody = body ?? { message: nonJsonErrorMessage(response.status) };

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Textarea } from "@/components/ui/Textarea";
@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/useToast";
 import { cvService, hydrateCv } from "@/services/cv";
 import { cvWorkspace, type Tone, type WorkspaceProposal } from "@/services/cvWorkspace";
 import type { Cv } from "@/types/cv";
+import type { AiQuota } from "@/types/cvQuota";
 import styles from "./ComposePanel.module.css";
 
 const TONES: [Tone, string][] = [["professional", "Professionnel"], ["executive", "Cadre / Direction"],
@@ -30,11 +31,19 @@ export function ComposePanel() {
   const [language, setLanguage] = useState(cv?.language === "en" ? "en" : "fr");
   const [onePageFit, setOnePageFit] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [quota, setQuota] = useState<AiQuota | null>(null);
   const lock = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<WorkspaceProposal | null>(null);
   const [base, setBase] = useState<Cv | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (cv) void cvWorkspace.quota(cv.id).then(value => {
+      if (!cancelled) setQuota(value);
+    }).catch(() => { /* Generation remains available when quota lookup fails. */ });
+    return () => { cancelled = true; };
+  }, [cv?.id]);
   const preview = useMemo(() => base && proposal ? hydrateCv({ ...base, ...proposal.content,
     ...(proposal.content.photo_data !== undefined ? { photo_url: proposal.content.photo_data } : {}) }) : null,
     [base, proposal]);
@@ -50,9 +59,17 @@ export function ComposePanel() {
     if (!cv || !(await flushPending())) throw new Error("Sauvegardez vos modifications avant de continuer.");
     const saved = await cvService.get(cv.id);
     setBase(saved);
-    setProposal(text === undefined
-      ? await cvWorkspace.compose(cv.id, prompt, tone, language, onePageFit)
-      : await cvWorkspace.importJson(cv.id, text));
+    try {
+      const result = text === undefined
+        ? await cvWorkspace.compose(cv.id, prompt, tone, language, onePageFit)
+        : await cvWorkspace.importJson(cv.id, text);
+      setProposal(result);
+      if (result.quota) setQuota(result.quota);
+    } finally {
+      if (text === undefined) {
+        try { setQuota(await cvWorkspace.quota(cv.id)); } catch { /* Keep the last known quota. */ }
+      }
+    }
   }
   async function apply() {
     if (!cv || !proposal) return;
@@ -85,6 +102,9 @@ export function ComposePanel() {
   return <section className={styles.panel} aria-label="Génération de CV">
     <h1>Créez votre CV avec l’IA</h1>
     <p>Décrivez votre parcours ou collez vos notes. Relisez le résultat, puis personnalisez chaque section.</p>
+    {quota && <p role="status">Générations restantes : {quota.remaining} / {quota.limit}.
+      {quota.remaining === 0 && quota.next_available_at ? ` Prochain essai disponible le ${new Date(quota.next_available_at).toLocaleString("fr-FR")}.` : ""}
+      {" "}Les améliorations du CV ne consomment pas ces essais.</p>}
     {error && <Alert variant="error">{error}</Alert>}
     <details><summary>Guides pour décrire mon parcours</summary><div className={styles.controls}>
       {PRESETS.map(([label, text]) => <Button key={label} small variant="secondary" disabled={busy} onClick={() => setPrompt(text)}>{label}</Button>)}

@@ -202,3 +202,47 @@ def test_explicit_and_existing_global_skills_are_not_removed():
         'Expérience : développement chez Exemple.\nTechnologies : Laravel') == ['Laravel']
     assert _misplaced_skills(generated, {'skills': [{'name': 'Laravel'}]},
         'Expérience : Laravel chez Exemple.') == []
+
+
+def test_three_compose_clicks_are_allowed_despite_improvement_and_internal_retries(client, valid_payload, monkeypatch, db_session):
+    from app.services import ai_quota_service
+    from app.api.device import _hash_device_id
+    from app.core.config import settings
+    from datetime import timedelta
+    cv = create(client, valid_payload)
+    path = f"/api/cv/{cv['id']}/compose"
+    assert client.get(path + '/quota').json()['remaining'] == 3
+    device = _hash_device_id(client.cookies.get(settings.DEVICE_COOKIE_NAME))
+    user_id = db_session.cvs.find_one({'_id': cv['id']})['user_id']
+    ai_quota_service.reserve_attempt(db_session, user_id, device, 'prior-improvement', 'improve_form')
+    ai_quota_service.finalize_attempt(db_session, 'prior-improvement', 'succeeded')
+    assert client.get(path + '/quota').json()['remaining'] == 3
+    monkeypatch.setattr(ai, 'is_configured', lambda: True)
+    calls = []
+    def complete(*args, **kwargs):
+        calls.append(1)
+        if len(calls) % 2:
+            return json.dumps({'skills': [{'name': 'Laravel', 'category': 'outils'}]})
+        return json.dumps({'experiences': [{'job_title': 'Dev', 'company': 'Test', 'technologies': ['Laravel']}]})
+    monkeypatch.setattr(ai, '_complete', complete)
+    for remaining in [2, 1, 0]:
+        response = client.post(path, json={'prompt': 'Expérience : développeuse Laravel chez Test.'})
+        assert response.status_code == 200, response.text
+        assert response.json()['quota']['remaining'] == remaining
+    assert len(calls) == 6  # Two provider calls per action, but only three attempts.
+    assert db_session.ai_generation_attempts.count_documents({'endpoint': 'generate'}) == 3
+    assert client.post(path, json={'prompt': 'Expérience : développeuse Laravel chez Test.'}).status_code == 429
+    assert len(calls) == 6
+    assert client.get(path + '/quota').json()['remaining'] == 0
+    future = ai_quota_service._utcnow() + timedelta(hours=24, seconds=1)
+    monkeypatch.setattr(ai_quota_service, '_utcnow', lambda: future)
+    assert client.get(path + '/quota').json()['remaining'] == 3
+
+
+def test_compose_quota_is_private(client, valid_payload):
+    cv = create(client, valid_payload)
+    client.cookies.clear()
+    path = f"/api/cv/{cv['id']}/compose/quota"
+    assert client.get(path).status_code == 401
+    _register_and_login(client, SECOND_USER_PAYLOAD)
+    assert client.get(path).status_code == 404

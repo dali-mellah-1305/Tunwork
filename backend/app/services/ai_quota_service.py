@@ -115,7 +115,7 @@ def _max_or_none(a: Optional[datetime], b: Optional[datetime]) -> Optional[datet
     return max(a, b)
 
 
-def peek_quota(db: Database, user_id: int, device_hash: str) -> QuotaState:
+def peek_quota(db: Database, user_id: int, device_hash: str, endpoint: Optional[str] = None) -> QuotaState:
     """Consulte le quota sans le consommer (reponse 429, affichage eventuel).
 
     `remaining` est le minimum entre les deux quotas (§13) ; si l'un des deux
@@ -125,8 +125,9 @@ def peek_quota(db: Database, user_id: int, device_hash: str) -> QuotaState:
     """
     now = _utcnow()
     max_quota = _max_quota()
-    profile_attempts = _window_attempts(db, {"user_id": user_id}, now)
-    device_attempts = _window_attempts(db, {"device_hash": device_hash}, now)
+    scope = {"endpoint": endpoint} if endpoint else {}
+    profile_attempts = _window_attempts(db, {"user_id": user_id, **scope}, now)
+    device_attempts = _window_attempts(db, {"device_hash": device_hash, **scope}, now)
     return QuotaState(
         limit=max_quota,
         remaining=max(0, min(max_quota - len(profile_attempts), max_quota - len(device_attempts))),
@@ -152,6 +153,10 @@ def reserve_attempt(
     pour une seule action utilisateur.
     """
     now = _utcnow()
+    # The full CV generator has its own three attempts. Other actions must
+    # not spend these attempts; provider retries stay inside one reservation.
+    quota_endpoint = 'generate' if endpoint == 'generate' else None
+    scope = {"endpoint": quota_endpoint} if quota_endpoint else {}
     doc = {
         "user_id": user_id,
         "device_hash": device_hash,
@@ -168,12 +173,12 @@ def reserve_attempt(
         if existing is None:
             # Course perdue : un autre thread a deja rejete et supprime ce
             # generation_id entre notre echec d'insertion et cette relecture.
-            raise QuotaExceededError(peek_quota(db, user_id, device_hash))
+            raise QuotaExceededError(peek_quota(db, user_id, device_hash, quota_endpoint))
         attempt_id = existing["_id"]
         now = existing["created_at"]
 
-    profile_attempts = _window_attempts(db, {"user_id": user_id}, now)
-    device_attempts = _window_attempts(db, {"device_hash": device_hash}, now)
+    profile_attempts = _window_attempts(db, {"user_id": user_id, **scope}, now)
+    device_attempts = _window_attempts(db, {"device_hash": device_hash, **scope}, now)
     profile_rank = _rank_of(profile_attempts, attempt_id)
     device_rank = _rank_of(device_attempts, attempt_id)
 
@@ -183,7 +188,7 @@ def reserve_attempt(
         # aucun risque a le rappeler si une autre requete a deja nettoye ce
         # document (cas concurrent, cf. la branche DuplicateKeyError ci-dessus).
         db[COLLECTION].delete_one({"_id": attempt_id})
-        raise QuotaExceededError(peek_quota(db, user_id, device_hash))
+        raise QuotaExceededError(peek_quota(db, user_id, device_hash, quota_endpoint))
 
     return QuotaState(
         limit=max_quota,

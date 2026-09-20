@@ -628,3 +628,22 @@ Aucun de ces points n'est corrigé par ce plan.
 | Monitoring des tokens non cassé | `services/ai/*` **non modifié** (§C) |
 | Aucune donnée MAC inventée | §B — verdict NON assumé, identifiant appareil explicitement distinct |
 | Aucune modification hors périmètre | §C + étape 15 |
+# Actualisation — quota du créateur intégré Cavi
+
+Le bouton « Générer mon CV » dispose de trois essais sur 24 heures glissantes,
+par compte et par appareil, tous CV confondus. Son compteur ne prend en compte
+que les tentatives `endpoint=generate` : les opérations `improve_content` et
+`improve_form` ne réduisent plus les essais disponibles pour ce bouton.
+Les autres actions gardent leur contrôle de quota existant.
+
+Une génération réserve une seule tentative, même si elle déclenche plusieurs
+appels fournisseurs ou une correction automatique du résultat. Le quatrième
+clic est refusé avant tout appel IA. Une tentative ayant contacté le fournisseur
+reste comptée en cas d'échec, conformément à la règle existante ci-dessous.
+L'analyse déterministe, l'import JSON, l'aperçu et l'application du contenu
+ne réservent aucun essai de génération.
+
+`GET /api/cv/{id}/compose/quota` expose le quota sans le consommer ; le même
+bloc est renvoyé après génération. Le panneau affiche les essais restants et
+la date du prochain essai lorsqu'ils sont épuisés. L'historique reste intact :
+aucune suppression ou remise à zéro des anciennes tentatives.

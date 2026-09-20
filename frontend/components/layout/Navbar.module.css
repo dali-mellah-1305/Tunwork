@@ -16,22 +16,6 @@
   gap: 16px;
 }
 
-.links {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-
-.navLink {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.navLink:hover {
-  color: var(--color-ink);
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -55,9 +39,6 @@
   .actions button { padding: 8px 10px; font-size: 12px; }
   .desktopLabel { display: none; }
   .mobileLabel { display: inline; }
-  .links {
-    display: none;
-  }
 
   .userChip {
     display: none;

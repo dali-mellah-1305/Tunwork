@@ -22,12 +22,6 @@ export function Navbar() {
       <Container className={styles.inner}>
         <Logo />
 
-        <nav className={styles.links} aria-label="Navigation principale">
-          <Link href="/" className={styles.navLink}>
-            Accueil
-          </Link>
-        </nav>
-
         <div className={styles.actions}>
           {!isLoading && isAuthenticated ? (
             <>

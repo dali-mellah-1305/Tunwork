@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/hooks/useCvEditor", () => ({ useCvEditor: () => state }));
 vi.mock("@/hooks/useToast", () => ({ useToast: () => state }));
 vi.mock("@/services/cvWorkspace", () => ({ cvWorkspace: {
-  compose: vi.fn(), apply: vi.fn(), importJson: vi.fn(),
+  compose: vi.fn(), apply: vi.fn(), importJson: vi.fn(), quota: vi.fn(),
 } }));
 vi.mock("@/services/cv", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/services/cv")>(),
@@ -32,6 +32,7 @@ beforeEach(() => {
   state.reload.mockResolvedValue(undefined);
   vi.mocked(cvService.get).mockResolvedValue(state.cv as Awaited<ReturnType<typeof cvService.get>>);
   vi.mocked(cvWorkspace.compose).mockResolvedValue(proposal);
+  vi.mocked(cvWorkspace.quota).mockResolvedValue({ limit: 3, remaining: 3, next_available_at: null });
 });
 
 function generate() {
@@ -43,6 +44,22 @@ function generate() {
 }
 
 describe("Propositions du créateur", () => {
+  it("affiche les essais restants calculés par le serveur après une génération", async () => {
+    vi.mocked(cvWorkspace.quota)
+      .mockResolvedValueOnce({ limit: 3, remaining: 3, next_available_at: null })
+      .mockResolvedValue({ limit: 3, remaining: 2, next_available_at: null });
+    generate();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Générations restantes : 2 / 3"));
+    expect(cvWorkspace.compose).toHaveBeenCalledOnce();
+  });
+
+  it("ne lance qu'une génération pour deux clics rapprochés", async () => {
+    generate();
+    fireEvent.click(screen.getByRole("button", { name: "Traitement en cours…" }));
+    await screen.findByRole("dialog");
+    expect(cvWorkspace.compose).toHaveBeenCalledOnce();
+  });
+
   it("ne modifie le CV qu'après acceptation et recharge le contenu sauvegardé", async () => {
     generate();
     const dialog = await screen.findByRole("dialog");

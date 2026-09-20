@@ -35,16 +35,17 @@ const CARDS: { view: View; icon: string; label: string; hint: string }[] = [
 ];
 
 /**
- * Point d'entree unique des 4 boutons d'amelioration IA (+ Design en acces
- * secondaire) : une modale ouverte depuis l'`ActionBar`, reservee a l'etape
- * "Apercu final" une fois le CV complet plutot qu'a chaque etape de saisie.
+ * Analyse et actions d'amélioration dans une même modale.
+ * L'éditeur peut ouvrir directement le diagnostic via initialView.
  */
-export function AiImprovementHub({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const [view, setView] = useState<View>("hub");
+export function AiImprovementHub({ isOpen, onClose, initialView = "hub" }: {
+  isOpen: boolean; onClose: () => void; initialView?: "hub" | "analyze";
+}) {
+  const [view, setView] = useState<View>(initialView);
   const [improveScope, setImproveScope] = useState<ImproveScope | null>(null);
 
   function handleClose() {
-    setView("hub");
+    setView(initialView);
     setImproveScope(null);
     onClose();
   }
