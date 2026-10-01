@@ -16,13 +16,6 @@
   line-height: 1.45;
 }
 
-.jobRow {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-}
-
 .summary {
   display: flex;
   align-items: center;

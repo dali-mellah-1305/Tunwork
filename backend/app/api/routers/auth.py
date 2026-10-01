@@ -1,9 +1,10 @@
 """Routes d'authentification : inscription, connexion, session, deconnexion."""
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pymongo.database import Database
 
 from app.api.deps import get_current_user
+from app.api.device import get_device_hash
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.database import get_db
@@ -11,7 +12,8 @@ from app.models_mongo.user import User
 from app.schemas.admin import AdminProfileUpdate
 from app.schemas.auth import AuthResponse, ForgotPasswordRequest, LoginRequest, MessageResponse
 from app.schemas.user import UserCreate, UserRead
-from app.services import admin_service, auth_service
+from app.services import admin_service, auth_service, signup_guard, email_verification
+from pydantic import BaseModel, EmailStr
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -35,20 +37,40 @@ def _set_auth_cookie(response: Response, token: str) -> None:
     status_code=status.HTTP_201_CREATED,
     summary="Creer un compte",
 )
-def register(payload: UserCreate, db: Database = Depends(get_db)) -> User:
+def register(
+    payload: UserCreate,
+    request: Request,
+    db: Database = Depends(get_db),
+    device_hash: str = Depends(get_device_hash),
+) -> User:
     """Cree un compte utilisateur.
 
     Le mot de passe est hache avec bcrypt avant enregistrement. L'utilisateur
     n'est pas connecte automatiquement : il est redirige vers la page de
-    connexion par l'interface.
+    connexion par l'interface. Le nombre de comptes crees par appareil et par
+    IP est plafonne (voir `signup_guard`).
     """
+    try:
+        reservation = signup_guard.reserve(db, device_hash, request.client.host if request.client else None)
+    except signup_guard.SignupLimitReachedError:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "message": "Trop de comptes ont ete crees depuis cet appareil ou ce reseau. Reessayez plus tard.",
+                "reason": "SIGNUP_LIMIT_REACHED",
+            },
+        )
     try:
         user = auth_service.create_user(db, payload)
     except auth_service.EmailAlreadyRegisteredError:
+        signup_guard.release(db, reservation)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cette adresse email est deja utilisee.",
         )
+    except Exception:
+        signup_guard.release(db, reservation)
+        raise
     return user
 
 
@@ -78,12 +100,12 @@ def login(payload: LoginRequest, response: Response, db: Database = Depends(get_
     response_model=MessageResponse,
     summary="Reinitialiser son mot de passe",
 )
-def forgot_password(payload: ForgotPasswordRequest, db: Database = Depends(get_db)) -> MessageResponse:
-    """Reinitialise directement le mot de passe d'un compte via son email.
-
-    Pas d'envoi d'email ni de token de verification : ce projet n'a pas
-    encore d'infrastructure d'envoi d'email, voir `ForgotPasswordRequest`.
-    """
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Database = Depends(get_db),
+                    device_hash: str = Depends(get_device_hash)) -> MessageResponse:
+    """Vérifie le code email avant de modifier le mot de passe."""
+    from app.api.routers.oauth import same_origin
+    same_origin(request)
+    email_verification.consume(db, str(payload.email), "reset", device_hash, payload.verification_code)
     try:
         auth_service.reset_password(db, payload.email, payload.new_password)
     except auth_service.UserNotFoundError:
@@ -92,6 +114,20 @@ def forgot_password(payload: ForgotPasswordRequest, db: Database = Depends(get_d
             detail="Aucun compte n'est associe a cette adresse email.",
         )
     return MessageResponse(message="Mot de passe reinitialise avec succes.")
+
+
+class ResetEmailRequest(BaseModel):
+    email: EmailStr
+
+
+@router.post("/forgot-password/request", response_model=MessageResponse)
+def request_password_reset(payload: ResetEmailRequest, request: Request,
+                           db: Database = Depends(get_db), device_hash: str = Depends(get_device_hash)):
+    from app.api.routers.oauth import same_origin
+    same_origin(request)
+    user = auth_service.get_user_by_email(db, str(payload.email))
+    email_verification.issue(db, str(payload.email), "reset", device_hash, deliver=bool(user and user.is_active))
+    return MessageResponse(message="Si ce compte existe, un code de vérification a été envoyé par email.")
 
 
 @router.get("/me", response_model=UserRead, summary="Utilisateur connecte")

@@ -2,6 +2,7 @@ const API_URL = process.env.API_URL || "http://127.0.0.1:8000";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactStrictMode: true,
   experimental: {
     // Le proxy de rewrites de Next.js coupe toute requete au-dela de 30 s par

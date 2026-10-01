@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
 import { Spinner } from "@/components/ui/Spinner";
-import { Textarea } from "@/components/ui/Textarea";
 import { SegmentedControl } from "@/components/cv-editor/shared/SegmentedControl";
 import { ProposalList } from "@/components/cv-editor/shared/ProposalList";
 import { useCvEditor } from "@/hooks/useCvEditor";
@@ -71,22 +69,19 @@ interface AnalyzePanelProps {
   onClose: () => void;
   onOpenDesign: () => void;
   onImprove: (scope: ImproveScope) => void;
+  onEditSection?: (section: "personal" | "experiences") => void;
 }
 
 /**
- * Bouton 3 - Analyser mon CV. Fusionne l'ancien audit deterministe (score
- * /100, anomalies par gravite) et l'ancien score ATS (mots-cles d'une offre) :
- * un seul diagnostic, jamais une modification directe. Commence par un scan,
- * pas par un menu - le candidat choisit quoi corriger parmi ce qui a ete
- * trouve, jamais quoi chercher.
+ * Diagnostic du CV par pays. La correction groupée porte uniquement sur
+ * les blocages ; les données personnelles manquantes sont saisies dans l'éditeur.
  */
-export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelProps) {
-  const { cv, applyProposals } = useCvEditor();
+export function AnalyzePanel({ onClose, onOpenDesign, onImprove, onEditSection }: AnalyzePanelProps) {
+  const { cv, applyProposals, reload } = useCvEditor();
   const { showToast } = useToast();
 
   const [report, setReport] = useState<AuditReport | null>(null);
   const [country, setCountry] = useState<CountryProfile>((cv?.country_profile as CountryProfile) ?? "FR");
-  const [jobDescription, setJobDescription] = useState("");
   const [isScanning, setIsScanning] = useState(true);
   const [severityFilter, setSeverityFilter] = useState<Severity | "all">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -95,13 +90,13 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
   const [isApplying, setIsApplying] = useState(false);
 
   const scan = useCallback(
-    async (target: CountryProfile, jobDesc: string) => {
+    async (target: CountryProfile) => {
       setIsScanning(true);
       try {
-        const result = await cvImproveService.audit(cv!.id, target, jobDesc.trim() || undefined);
+        const result = await cvImproveService.audit(cv!.id, target);
         setReport(result);
         setSelected(
-          new Set(result.issues.filter((issue) => issue.fix_mode === "auto").map((issue) => issue.id))
+          new Set(result.issues.filter((issue) => issue.severity === "blocking" && issue.fix_mode === "auto").map((issue) => issue.id))
         );
       } catch (error) {
         showToast(error instanceof ApiError ? error.message : "L'analyse a échoué.", "error");
@@ -113,7 +108,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
   );
 
   useEffect(() => {
-    scan(country, jobDescription);
+    scan(country);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -125,7 +120,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
   }, [report, severityFilter]);
 
   const autoSelectedCount = useMemo(
-    () => (report ? report.issues.filter((i) => i.fix_mode === "auto" && selected.has(i.id)).length : 0),
+    () => (report ? report.issues.filter((i) => i.severity === "blocking" && i.fix_mode === "auto" && selected.has(i.id)).length : 0),
     [report, selected]
   );
 
@@ -139,11 +134,16 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
   }
 
   async function handleFix() {
-    if (!report) return;
+    if (!report || isScanning || isApplying) return;
     const ids = report.issues
-      .filter((issue) => issue.fix_mode === "auto" && selected.has(issue.id))
+      .filter((issue) => issue.severity === "blocking" && issue.fix_mode === "auto" && selected.has(issue.id))
       .map((issue) => issue.id);
-    if (ids.length === 0) return;
+    if (ids.length === 0) {
+      setSeverityFilter("blocking");
+      const manual = report.issues.find((issue) => issue.severity === "blocking" && (issue.fix_mode === "none" || issue.fix?.panel === "profile"));
+      if (manual) onEditSection?.(manual.id.startsWith("date-") ? "experiences" : "personal");
+      return;
+    }
 
     setIsApplying(true);
     try {
@@ -162,7 +162,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
       const result = await applyProposals(proposals, proposalIds, "fixes");
       showToast(`${result.applied.length} correction(s) appliquée(s).`, "success");
       setProposals(null);
-      await scan(country, jobDescription);
+      await scan(country);
     } catch (error) {
       showToast(error instanceof ApiError ? error.message : "L'application a échoué.", "error");
     } finally {
@@ -172,7 +172,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
 
   async function handleResolveChoice(issue: AuditIssue) {
     const value = choices[issue.id];
-    if (value === undefined || !cv) return;
+    if (value === undefined || value === "" || !cv) return;
 
     const keep = Number(value);
     setIsApplying(true);
@@ -182,8 +182,9 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
         cv.id,
         cv.experiences.map((experience, index) => ({ ...experience, is_current: index === keep }))
       );
+      await reload();
       showToast("Poste actuel mis à jour.", "success");
-      await scan(country, jobDescription);
+      await scan(country);
     } catch (error) {
       showToast(error instanceof ApiError ? error.message : "La correction a échoué.", "error");
     } finally {
@@ -217,7 +218,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
           value={country}
           onChange={(value) => {
             setCountry(value as CountryProfile);
-            scan(value as CountryProfile, jobDescription);
+            scan(value as CountryProfile);
           }}
           disabled={isScanning}
         />
@@ -225,25 +226,6 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
           Ce choix détermine les règles appliquées : photo, âge, nationalité, adresse.
         </span>
       </div>
-
-      <FormField
-        label="Offre d'emploi ciblée"
-        htmlFor="analyze-job-description"
-        hint="Optionnel — active les sous-scores Pertinence et Personnalisation"
-      >
-        <div className={styles.jobRow}>
-          <Textarea
-            id="analyze-job-description"
-            rows={3}
-            maxLength={5000}
-            value={jobDescription}
-            onChange={(event) => setJobDescription(event.target.value)}
-          />
-          <Button type="button" small variant="secondary" onClick={() => scan(country, jobDescription)} disabled={isScanning}>
-            Analyser avec cette offre
-          </Button>
-        </div>
-      </FormField>
 
       <div className={styles.summary}>
         <div className={[styles.scoreCircle, scoreClass(report.score)].join(" ")}>{report.score}</div>
@@ -319,7 +301,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
               const scope = issue.fix_mode === "none" ? scopeForTarget(issue.target) : null;
               return (
                 <div key={issue.id} className={[styles.issue, styles[issue.severity]].join(" ")}>
-                  {issue.fix_mode === "auto" ? (
+                  {issue.severity === "blocking" && issue.fix_mode === "auto" ? (
                     <input
                       type="checkbox"
                       className={styles.issueCheckbox}
@@ -338,6 +320,12 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
                     <span className={styles.issueTitle}>{issue.title}</span>
                     <span className={styles.issueDetail}>{issue.detail}</span>
                   </div>
+
+                  {issue.severity === "blocking" && (issue.fix_mode === "none" || issue.fix?.panel === "profile") && onEditSection ? (
+                    <Button type="button" small variant="secondary" onClick={() => onEditSection(issue.id.startsWith("date-") ? "experiences" : "personal")}>
+                      Corriger dans l’éditeur
+                    </Button>
+                  ) : null}
 
                   {issue.fix_mode === "redirect" && issue.fix?.panel === "design" ? (
                     <Button type="button" small variant="secondary" className={styles.issueAction} onClick={onOpenDesign}>
@@ -377,7 +365,7 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
                         type="button"
                         small
                         onClick={() => handleResolveChoice(issue)}
-                        disabled={choices[issue.id] === undefined || isApplying}
+                        disabled={!choices[issue.id] || isApplying || isScanning}
                       >
                         Corriger
                       </Button>
@@ -398,15 +386,15 @@ export function AnalyzePanel({ onClose, onOpenDesign, onImprove }: AnalyzePanelP
         <Button
           type="button"
           variant="secondary"
-          onClick={() => scan(country, jobDescription)}
+          onClick={() => scan(country)}
           isLoading={isScanning}
         >
           {isScanning ? "Analyse en cours…" : "Ré-analyser"}
         </Button>
-        <Button type="button" onClick={handleFix} isLoading={isApplying} disabled={autoSelectedCount === 0}>
-          {blockingCount > 0
-            ? `Corriger ${autoSelectedCount} anomalie${autoSelectedCount > 1 ? "s" : ""}`
-            : `Corriger la sélection (${autoSelectedCount})`}
+        <Button type="button" onClick={handleFix} isLoading={isApplying} disabled={blockingCount === 0 || isScanning}>
+          {autoSelectedCount > 0
+            ? `Corriger ${autoSelectedCount} anomalie${autoSelectedCount > 1 ? "s" : ""} bloquante${autoSelectedCount > 1 ? "s" : ""}`
+            : "Corriger les anomalies bloquantes"}
         </Button>
       </div>
     </div>

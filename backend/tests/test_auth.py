@@ -183,12 +183,19 @@ def test_login_inactive_user_returns_403(client, valid_payload, db_session):
 # --------------------------------------------------------------------------
 
 
-def test_forgot_password_resets_and_allows_relogin(client, valid_payload):
+def test_forgot_password_resets_and_allows_relogin(client, valid_payload, monkeypatch):
+    from app.services import email_verification
+    sent = []
+    monkeypatch.setattr(email_verification, "send_code", lambda email, code: sent.append(code))
     client.post("/api/auth/register", json=valid_payload)
+    headers = {"Origin": settings.OAUTH_APP_URL}
+    assert client.post("/api/auth/forgot-password/request", json={"email": valid_payload["email"]}, headers=headers).status_code == 200
 
     response = client.post(
         "/api/auth/forgot-password",
+        headers=headers,
         json={
+            "verification_code": sent[0],
             "email": valid_payload["email"],
             "new_password": "NouveauMdp123",
             "new_password_confirm": "NouveauMdp123",
@@ -209,7 +216,7 @@ def test_forgot_password_resets_and_allows_relogin(client, valid_payload):
     assert new_password_login.status_code == 200
 
 
-def test_forgot_password_unknown_email_returns_404(client):
+def test_forgot_password_without_proof_is_rejected(client):
     response = client.post(
         "/api/auth/forgot-password",
         json={
@@ -219,7 +226,7 @@ def test_forgot_password_unknown_email_returns_404(client):
         },
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 422
 
 
 def test_forgot_password_mismatch_returns_422(client, valid_payload):
@@ -228,6 +235,7 @@ def test_forgot_password_mismatch_returns_422(client, valid_payload):
     response = client.post(
         "/api/auth/forgot-password",
         json={
+            "verification_code": "000000",
             "email": valid_payload["email"],
             "new_password": "NouveauMdp123",
             "new_password_confirm": "AutreMdp123",

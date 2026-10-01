@@ -20,6 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-not-used-in-production")
 os.environ.setdefault("ENVIRONMENT", "test")
+# Les tests creent couramment plusieurs comptes avec un meme client (donc un
+# meme cookie appareil) : la limite d'inscriptions est testee a part
+# (test_signup_guard.py), qui la reactive explicitement.
+os.environ.setdefault("SIGNUP_MAX_PER_DEVICE", "0")
+os.environ.setdefault("SIGNUP_MAX_PER_IP", "0")
 
 from app.database import get_db  # noqa: E402
 from app.database.mongo import _ensure_indexes  # noqa: E402

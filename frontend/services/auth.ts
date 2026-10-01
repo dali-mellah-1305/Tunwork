@@ -16,4 +16,6 @@ export const authService = {
   updateProfile: (payload: ProfileUpdatePayload) => apiClient.patch<User>("/auth/me", payload),
   forgotPassword: (payload: ForgotPasswordPayload) =>
     apiClient.post<{ message: string }>("/auth/forgot-password", payload),
+  requestPasswordReset: (email: string) =>
+    apiClient.post<{ message: string }>("/auth/forgot-password/request", { email }),
 };

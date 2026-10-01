@@ -38,8 +38,9 @@ const CARDS: { view: View; icon: string; label: string; hint: string }[] = [
  * Analyse et actions d'amélioration dans une même modale.
  * L'éditeur peut ouvrir directement le diagnostic via initialView.
  */
-export function AiImprovementHub({ isOpen, onClose, initialView = "hub" }: {
+export function AiImprovementHub({ isOpen, onClose, onEditSection, initialView = "hub" }: {
   isOpen: boolean; onClose: () => void; initialView?: "hub" | "analyze";
+  onEditSection?: (section: "personal" | "experiences") => void;
 }) {
   const [view, setView] = useState<View>(initialView);
   const [improveScope, setImproveScope] = useState<ImproveScope | null>(null);
@@ -95,7 +96,8 @@ export function AiImprovementHub({ isOpen, onClose, initialView = "hub" }: {
       {view === "job-fit" ? <JobFitPanel onClose={handleBackToHub} /> : null}
 
       {view === "analyze" ? (
-        <AnalyzePanel onClose={handleBackToHub} onOpenDesign={() => setView("design")} onImprove={openScopedImprove} />
+        <AnalyzePanel onClose={handleClose} onOpenDesign={() => setView("design")} onImprove={openScopedImprove}
+          onEditSection={onEditSection ? (section) => { handleClose(); onEditSection(section); } : undefined} />
       ) : null}
 
       {view === "customize" ? <CustomizePanel onClose={handleBackToHub} /> : null}

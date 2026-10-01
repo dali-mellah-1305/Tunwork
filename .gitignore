@@ -40,3 +40,4 @@ Thumbs.db
 
 # Archive source locale de l'integration (contient des secrets historiques)
 .integration-reference/
+.next-oauth-check/

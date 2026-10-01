@@ -24,6 +24,7 @@ from app.api.routers import (
     admin_scraping_router,
     ai_router,
     auth_router,
+    oauth_router,
     cv_import_router,
     cv_improve_router,
     cv_router,
@@ -178,6 +179,7 @@ def health() -> Dict[str, str]:
 
 
 app.include_router(auth_router, prefix=settings.API_PREFIX)
+app.include_router(oauth_router, prefix=settings.API_PREFIX)
 app.include_router(cv_router, prefix=settings.API_PREFIX)
 app.include_router(cv_workspace_router, prefix=settings.API_PREFIX)
 app.include_router(cv_sections_router, prefix=settings.API_PREFIX)

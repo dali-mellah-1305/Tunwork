@@ -22,6 +22,10 @@ class User(BaseModel):
     full_name: str
     email: str
     password_hash: str
+    profile_type: str = "professional"
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     role: str = USER_ROLE
     is_active: bool = True
     created_at: datetime
@@ -38,6 +42,10 @@ class User(BaseModel):
             full_name=document["full_name"],
             email=document["email"],
             password_hash=document["password_hash"],
+            profile_type=document.get("profile_type", "professional"),
+            first_name=document.get("first_name"),
+            last_name=document.get("last_name"),
+            avatar_url=document.get("avatar_url"),
             # Absent sur tout compte cree avant l'introduction du role :
             # traite comme USER sans ecriture de backfill necessaire.
             role=document.get("role", USER_ROLE),
@@ -52,6 +60,10 @@ class User(BaseModel):
             "full_name": self.full_name,
             "email": self.email,
             "password_hash": self.password_hash,
+            "profile_type": self.profile_type,
+            "first_name": self.first_name,
+            "last_name": self.last_name,
+            "avatar_url": self.avatar_url,
             "role": self.role,
             "is_active": self.is_active,
             "created_at": self.created_at,

@@ -7,6 +7,10 @@ export interface User {
   role: UserRole;
   is_active: boolean;
   created_at: string;
+  profile_type?: "professional" | "student";
+  first_name?: string | null;
+  last_name?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface AuthResponse {
@@ -21,6 +25,7 @@ export interface LoginPayload {
 }
 
 export interface RegisterPayload {
+  profile_type?: "professional" | "student";
   full_name: string;
   email: string;
   password: string;
@@ -29,6 +34,7 @@ export interface RegisterPayload {
 }
 
 export interface ForgotPasswordPayload {
+  verification_code: string;
   email: string;
   new_password: string;
   new_password_confirm: string;

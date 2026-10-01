@@ -67,6 +67,8 @@ def _ensure_indexes(db: Database) -> None:
     """Cree les index utiles aux requetes reelles du projet (voir services concernes)."""
     from app.database.billing_migration import ensure_billing_indexes
     ensure_billing_indexes(db)
+    from app.database.oauth_migration import ensure_oauth_indexes
+    ensure_oauth_indexes(db)
     db.users.create_index("email", unique=True)
     db.users.create_index("role")
     db.cvs.create_index("user_id")
@@ -116,3 +118,9 @@ def _ensure_indexes(db: Database) -> None:
     db.ai_generation_attempts.create_index([("user_id", 1), ("created_at", -1)])
     db.ai_generation_attempts.create_index([("device_hash", 1), ("created_at", -1)])
     db.ai_generation_attempts.create_index("generation_id", unique=True)
+
+    # Inscriptions recentes par appareil / par IP (voir services/signup_guard.py) ;
+    # expires_at les purge seul une fois la fenetre ecoulee.
+    db.signup_attempts.create_index([("device_hash", 1), ("created_at", -1)])
+    db.signup_attempts.create_index([("ip_hash", 1), ("created_at", -1)])
+    db.signup_attempts.create_index("expires_at", expireAfterSeconds=0)

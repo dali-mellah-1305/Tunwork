@@ -62,6 +62,7 @@ def create_user(db: Database, payload: UserCreate) -> User:
     document = {
         "_id": next_id(db, "users"),
         "full_name": payload.full_name,
+        "profile_type": payload.profile_type,
         "email": normalized_email,
         "password_hash": hash_password(payload.password),
         "is_active": True,
@@ -103,10 +104,10 @@ def authenticate_user(db: Database, email: str, password: str) -> User:
 
 
 def reset_password(db: Database, email: str, new_password: str) -> User:
-    """Reinitialise directement le mot de passe d'un utilisateur.
+    """Modifie le mot de passe après vérification du code email par la route.
 
-    Leve `UserNotFoundError` si l'email est inconnu. Pas de verification par
-    token/email : voir `ForgotPasswordRequest` pour le contexte.
+    Ce service interne ne doit jamais être exposé sans preuve d'identité.
+    Leve `UserNotFoundError` si l'email est inconnu.
     """
     user = get_user_by_email(db, email)
     if user is None:

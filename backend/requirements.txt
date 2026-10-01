@@ -14,7 +14,7 @@ phonenumbers==9.0.35
 
 # --- Securite ---
 bcrypt==4.2.1
-PyJWT==2.10.1
+PyJWT[crypto]==2.10.1
 
 # --- IA (client compatible OpenAI, utilise contre Baseten, NVIDIA et Gemini) ---
 openai==2.48.0

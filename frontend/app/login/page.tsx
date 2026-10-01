@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/types";
 import { validateLoginForm } from "@/utils/validation";
 import { billingReturn } from "@/utils/billing";
+import { OAuthButtons, type ProfileType } from "@/components/auth/OAuthButtons";
 
 export default function LoginPage() {
   return (
@@ -32,6 +33,7 @@ function LoginForm() {
   const justResetPassword = searchParams.get("reset") === "1";
 
   const [values, setValues] = useState({ email: "", password: "" });
+  const [profileType, setProfileType] = useState<ProfileType>("professional");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -80,6 +82,7 @@ function LoginForm() {
           </>
         }
       >
+        <OAuthButtons profileType={profileType} onProfileChange={setProfileType} next={resume} error={searchParams.get("oauth_error")} />
         <form onSubmit={handleSubmit} noValidate>
           {justRegistered && !formError ? (
             <div style={{ marginBottom: 18 }}>

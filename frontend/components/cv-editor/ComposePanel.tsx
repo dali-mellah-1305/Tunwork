@@ -118,7 +118,7 @@ export function ComposePanel() {
       </Select></label>
       <label>Langue<Select value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value)}><option value="fr">Français</option><option value="en">English</option></Select></label>
       <label><input type="checkbox" checked={onePageFit} disabled={busy} onChange={(e) => setOnePageFit(e.target.checked)} /> Contenu concis pour une page</label>
-      <Button disabled={busy || prompt.trim().length < 10} onClick={() => void run(() => prepare())}>{busy ? "Traitement en cours…" : "Générer mon CV"}</Button>
+      <Button disabled={busy || prompt.trim().length < 10 || quota?.remaining === 0} onClick={() => void run(() => prepare())}>{busy ? "Traitement en cours…" : "Générer mon CV"}</Button>
     </div>
     <div className={styles.controls}>
       <Button small variant="secondary" disabled={busy} onClick={() => inputRef.current?.click()}>Importer une sauvegarde JSON</Button>

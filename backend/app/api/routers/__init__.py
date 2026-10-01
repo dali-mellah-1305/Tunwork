@@ -6,6 +6,7 @@ from app.api.routers.admin_jobs import router as admin_jobs_router
 from app.api.routers.admin_scraping import router as admin_scraping_router
 from app.api.routers.ai import router as ai_router
 from app.api.routers.auth import router as auth_router
+from app.api.routers.oauth import router as oauth_router
 from app.api.routers.cv import router as cv_router
 from app.api.routers.cv_import import router as cv_import_router
 from app.api.routers.cv_improve import router as cv_improve_router
@@ -16,6 +17,7 @@ from app.api.routers.jobs import router as jobs_router
 
 __all__ = [
     "auth_router",
+    "oauth_router",
     "cv_router",
     "cv_sections_router",
     "cv_templates_router",

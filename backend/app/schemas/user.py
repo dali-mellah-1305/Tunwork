@@ -5,6 +5,7 @@ l'experience utilisateur, mais le backend ne fait jamais confiance au client.
 """
 
 from datetime import datetime
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -39,6 +40,7 @@ class UserCreate(BaseModel):
     password: str = Field(..., description="Mot de passe en clair (jamais stocke tel quel)")
     password_confirm: str = Field(..., description="Confirmation du mot de passe")
     accept_terms: bool = Field(..., description="Acceptation des conditions d'utilisation")
+    profile_type: Literal["professional", "student"] = "professional"
 
     @field_validator("full_name")
     @classmethod
@@ -90,5 +92,9 @@ class UserRead(BaseModel):
     full_name: str
     email: EmailStr
     role: str
+    profile_type: Literal["professional", "student"] = "professional"
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    avatar_url: Optional[str] = None
     is_active: bool
     created_at: datetime

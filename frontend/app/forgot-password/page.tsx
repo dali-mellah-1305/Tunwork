@@ -28,6 +28,8 @@ export default function ForgotPasswordPage() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
 
   const errors = validateForgotPasswordForm(values);
 
@@ -55,7 +57,7 @@ export default function ForgotPasswordPage() {
 
     setIsSubmitting(true);
     try {
-      await authService.forgotPassword(values);
+      await authService.forgotPassword({ ...values, verification_code: code });
       router.push("/login?reset=1");
     } catch (error) {
       if (error instanceof ApiError) {
@@ -72,7 +74,7 @@ export default function ForgotPasswordPage() {
     <AuthLayout>
       <AuthCard
         title="Mot de passe oublié"
-        subtitle="Saisissez votre email et votre nouveau mot de passe."
+        subtitle="Confirmez votre adresse email avec le code reçu, puis choisissez votre nouveau mot de passe."
         footer={
           <>
             <Link href="/login">Retour à la connexion</Link>
@@ -80,6 +82,7 @@ export default function ForgotPasswordPage() {
         }
       >
         <form onSubmit={handleSubmit} noValidate>
+          {message ? <Alert variant="success">{message}</Alert> : null}
           {formError ? (
             <div style={{ marginBottom: 18 }}>
               <Alert variant="error">{formError}</Alert>
@@ -101,6 +104,16 @@ export default function ForgotPasswordPage() {
             />
           </FormField>
 
+          <Button type="button" variant="secondary" disabled={isSubmitting || !values.email} onClick={async () => {
+            setIsSubmitting(true); setFormError(null);
+            try { setMessage((await authService.requestPasswordReset(values.email)).message); }
+            catch (error) { setFormError(error instanceof Error ? error.message : "L’envoi a échoué."); }
+            finally { setIsSubmitting(false); }
+          }}>Envoyer le code de vérification</Button>
+          <FormField label="Code reçu par email" htmlFor="reset-code">
+            <Input id="reset-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+              onChange={(event) => setCode(event.target.value)} disabled={isSubmitting} />
+          </FormField>
           <FormField
             label="Nouveau mot de passe"
             htmlFor="new_password"

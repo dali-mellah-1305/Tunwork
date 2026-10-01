@@ -7,6 +7,7 @@ import { billingReturn } from "@/utils/billing";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
+import { OAuthButtons, type ProfileType } from "@/components/auth/OAuthButtons";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -36,6 +37,7 @@ function RegisterForm() {
   const resume = billingReturn(searchParams.get("next"));
 
   const [values, setValues] = useState<RegisterFormValues>(INITIAL_VALUES);
+  const [profileType, setProfileType] = useState<ProfileType>("professional");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ function RegisterForm() {
 
     setIsSubmitting(true);
     try {
-      await register(values);
+      await register({ ...values, profile_type: profileType });
       router.push(`/login?registered=1${resume ? `&next=${encodeURIComponent(resume)}` : ""}`);
     } catch (error) {
       if (error instanceof ApiError) {
@@ -90,6 +92,7 @@ function RegisterForm() {
           </>
         }
       >
+        <OAuthButtons profileType={profileType} onProfileChange={setProfileType} next={resume} />
         <form onSubmit={handleSubmit} noValidate>
           {formError ? (
             <div style={{ marginBottom: 18 }}>

@@ -81,7 +81,8 @@ export function CvEditorShell() {
 
   return <div className={styles.shell}>
     <ActionBar onAnalyze={() => setIsImprovementHubOpen(true)} />
-    <AiImprovementHub initialView="analyze" isOpen={isImprovementHubOpen} onClose={() => setIsImprovementHubOpen(false)} />
+    <AiImprovementHub initialView="analyze" isOpen={isImprovementHubOpen} onClose={() => setIsImprovementHubOpen(false)}
+      onEditSection={(section) => { select(section); setView("split"); }} />
     <main className={styles.workspace}>
       <ComposePanel />
       <div className={styles.toolbar}>

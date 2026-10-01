@@ -48,6 +48,21 @@ class Settings(BaseSettings):
     AUTH_COOKIE_SECURE: bool = False  # True obligatoire en production (HTTPS)
     AUTH_COOKIE_SAMESITE: str = "lax"
 
+    # OAuth callbacks passent par le proxy Next.js, sur le même hôte que le navigateur.
+    OAUTH_APP_URL: str = "http://localhost:3000"
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_CALLBACK_URL: str = "http://localhost:3000/api/auth/oauth/google/callback"
+    GITHUB_CLIENT_ID: str = ""
+    GITHUB_CLIENT_SECRET: str = ""
+    GITHUB_CALLBACK_URL: str = "http://localhost:3000/api/auth/oauth/github/callback"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    SMTP_STARTTLS: bool = True
+
     # --- Quota de generations IA (3_Essaies.md) ---
     # 3 generations / 24h glissantes, controlees par profil ET par appareil.
     AI_GENERATION_QUOTA_MAX: int = 3
@@ -62,6 +77,18 @@ class Settings(BaseSettings):
     # l'UUID en clair en base). Vide par defaut : repli sur JWT_SECRET_KEY,
     # deja un secret stable et deja obligatoire en production.
     DEVICE_ID_HMAC_SECRET: str = ""
+
+    # --- Creation de comptes (le quota IA se contournerait en changeant d'email) ---
+    # Nombre max d'inscriptions par appareil (cookie) et par IP sur la fenetre.
+    # 0 desactive la limite concernee. La limite par IP est DESACTIVEE par
+    # defaut : derriere le proxy Next.js, l'IP vue par le backend est celle
+    # d'un en-tete X-Forwarded-For que le client peut forger (verifie : une IP
+    # forgee est crue de bout en bout). Ne l'activer que si un reverse proxy de
+    # confiance ECRASE cet en-tete et que uvicorn est regle en consequence
+    # (--forwarded-allow-ips). Les IP loopback ne sont jamais comptees.
+    SIGNUP_MAX_PER_DEVICE: int = 3
+    SIGNUP_MAX_PER_IP: int = 0
+    SIGNUP_WINDOW_HOURS: int = 24
 
     # --- CORS ---
     CORS_ORIGINS: str = "http://localhost:3000"

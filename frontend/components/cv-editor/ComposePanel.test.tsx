@@ -53,6 +53,20 @@ describe("Propositions du créateur", () => {
     expect(cvWorkspace.compose).toHaveBeenCalledOnce();
   });
 
+  it("désactive la génération quand le quota est épuisé au lieu d'envoyer une requête vouée au 429", async () => {
+    vi.mocked(cvWorkspace.quota).mockResolvedValue({ limit: 3, remaining: 0, next_available_at: "2026-09-21T08:52:54Z" });
+    render(<ComposePanel />);
+    fireEvent.change(screen.getByLabelText("Votre parcours et le poste recherché"), {
+      target: { value: "Développeuse Python depuis 2020." },
+    });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Générations restantes : 0 / 3"));
+    expect(screen.getByRole("status")).toHaveTextContent("Prochain essai disponible le");
+    const button = screen.getByRole("button", { name: "Générer mon CV" });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(cvWorkspace.compose).not.toHaveBeenCalled();
+  });
+
   it("ne lance qu'une génération pour deux clics rapprochés", async () => {
     generate();
     fireEvent.click(screen.getByRole("button", { name: "Traitement en cours…" }));

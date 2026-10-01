@@ -36,14 +36,10 @@ class MessageResponse(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    """Charge utile de reinitialisation directe du mot de passe.
-
-    Pas de verification par email : l'utilisateur fournit son adresse et son
-    nouveau mot de passe en un seul formulaire (aucune infrastructure d'envoi
-    d'email n'existe encore dans ce projet).
-    """
+    """Nouveau mot de passe et code email à usage unique, lié au navigateur."""
 
     email: EmailStr
+    verification_code: str = Field(..., pattern=r"^\d{6}$")
     new_password: str = Field(..., description="Nouveau mot de passe en clair")
     new_password_confirm: str = Field(..., description="Confirmation du nouveau mot de passe")
 
