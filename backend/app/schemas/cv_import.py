@@ -6,6 +6,7 @@ Tous les ajouts sont optionnels afin de rester compatibles avec les anciens
 clients et avec le mode degrade qui ne renvoie que ``raw_text``.
 """
 
+from datetime import datetime
 from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
@@ -65,6 +66,7 @@ class CvImportExperience(BaseModel):
     end_date: Optional[str] = None
     end_date_precision: Optional[DatePrecision] = None
     is_current: bool = False
+    duration_months: Optional[int] = Field(None, ge=0, le=1440)
     description: Optional[str] = Field(None, max_length=3000)
     missions: List[str] = Field(default_factory=list, max_length=30)
     achievements: List[str] = Field(default_factory=list, max_length=30)
@@ -152,14 +154,10 @@ class CvImportFieldEvidence(BaseModel):
     bbox: Optional[List[float]] = Field(None, min_length=4, max_length=4)
     block_id: Optional[str] = None
     coordinate_space: Optional[str] = None
-    # PaddleOCR (PP-OCRv5 Mobile) ne fait aucune detection de mise en page
-    # dediee : `bloc` ici est un paragraphe reconstruit par le backend (voir
-    # ocr_layout.py), donc ce score reste toujours null (pas d'equivalent a un
-    # detecteur de layout).
+    # Confidence is absent when the model does not supply a calibrated score.
     layout_confidence: Optional[float] = Field(None, ge=0, le=1)
     interpretation_confidence: Optional[float] = Field(None, ge=0, le=1)
-    # Moyenne des confiances de reconnaissance PaddleOCR des lignes qui
-    # composent le bloc.
+    # VL generation does not expose recognition confidence.
     ocr_confidence: Optional[float] = Field(None, ge=0, le=1)
 
 
@@ -191,6 +189,37 @@ class CvImportDraft(BaseModel):
     ai_structured: bool
     warnings: List[str] = Field(default_factory=list)
     quota: Optional[QuotaRead] = None
+    # Photo d'identite trouvee dans le document (data URL JPEG, 512 px au plus).
+    # Proposee au candidat : enregistree via POST /cv/{id}/photo s'il la garde.
+    photo_data_url: Optional[str] = None
+
+
+class CvImportJobError(BaseModel):
+    """Erreur d'un job : meme statut et meme message que la route synchrone."""
+
+    status_code: int
+    message: str
+    reason: Optional[str] = None
+    quota: Optional[QuotaRead] = None
+
+
+class CvImportJobRead(BaseModel):
+    """Etat d'un job d'import (POST /cv/import/jobs puis GET /cv/import/jobs/{job_id})."""
+
+    job_id: str
+    status: Literal["queued", "running", "done", "error"]
+    created_at: datetime
+    deadline_at: datetime
+    finished_at: Optional[datetime] = None
+    result: Optional[CvImportDraft] = None
+    error: Optional[CvImportJobError] = None
+    # Durees par etape en ms (router, native_text, pdf_render, preprocess, ocr,
+    # normalize, llm, mongo, total) : diagnostic, jamais de contenu.
+    timings: Optional[Dict[str, int]] = None
+
+    @classmethod
+    def from_document(cls, job: Dict[str, Any]) -> "CvImportJobRead":
+        return cls(job_id=job["_id"], **{key: value for key, value in job.items() if key in cls.model_fields})
 
 
 # Type explicite pratique pour les consommateurs qui enrichissent les preuves

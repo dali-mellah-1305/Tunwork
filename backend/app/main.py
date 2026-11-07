@@ -17,8 +17,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api.body_limit import ImportBodyLimitMiddleware
 from app.api.routers import (
     admin_ai_usage_router,
+    admin_ocr_router,
     admin_jobs_router,
     admin_router,
     admin_scraping_router,
@@ -36,9 +38,11 @@ from app.api.routers import (
 from app.core.config import settings
 from app.core.billing_logging import BillingLogFilter
 from app.database import mongo
-from app.services import ocr_service
+from app.services import cv_import_jobs, cv_photo_extraction, ocr_service
+from app.services.ai import client as ai_client
 from app.services.scraping import repository as scraping_repository
 from app.api.routers.cv_workspace import router as cv_workspace_router
+from app.api.routers.cavi_api import router as cavi_api_router
 from app.api.routers.billing import router as billing_router
 from app.api.routers.admin_billing import router as admin_billing_router
 
@@ -99,9 +103,12 @@ async def _lifespan(_app: FastAPI):
         orphaned = scraping_repository.reset_orphaned_running_runs(mongo.get_database())
         if orphaned:
             logger.warning("scraping.orphaned_runs_reset count=%d", orphaned)
+        ai_client.warm_up()
+        cv_photo_extraction.warm_up()
     try:
         yield
     finally:
+        cv_import_jobs.shutdown()
         ocr_service.close_client()
         if not settings.is_test:
             mongo.close()
@@ -118,6 +125,9 @@ app = FastAPI(
 
 # Le frontend Next.js appelle l'API via son proxy (meme origine). CORS reste
 # configure pour les appels directs (outils, tests, environnements separes).
+# Ajoute AVANT CORS (donc a l'interieur) : la 413 d'un import trop gros garde
+# ses en-tetes CORS. Voir api/body_limit.py.
+app.add_middleware(ImportBodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -182,6 +192,7 @@ app.include_router(auth_router, prefix=settings.API_PREFIX)
 app.include_router(oauth_router, prefix=settings.API_PREFIX)
 app.include_router(cv_router, prefix=settings.API_PREFIX)
 app.include_router(cv_workspace_router, prefix=settings.API_PREFIX)
+app.include_router(cavi_api_router, prefix=settings.API_PREFIX)
 app.include_router(cv_sections_router, prefix=settings.API_PREFIX)
 app.include_router(cv_templates_router, prefix=settings.API_PREFIX)
 app.include_router(cv_versions_router, prefix=settings.API_PREFIX)
@@ -190,6 +201,7 @@ app.include_router(ai_router, prefix=settings.API_PREFIX)
 app.include_router(cv_import_router, prefix=settings.API_PREFIX)
 app.include_router(admin_router, prefix=settings.API_PREFIX)
 app.include_router(admin_ai_usage_router, prefix=settings.API_PREFIX)
+app.include_router(admin_ocr_router, prefix=settings.API_PREFIX)
 app.include_router(admin_scraping_router, prefix=settings.API_PREFIX)
 app.include_router(admin_jobs_router, prefix=settings.API_PREFIX)
 app.include_router(jobs_router, prefix=settings.API_PREFIX)

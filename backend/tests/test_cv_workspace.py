@@ -103,6 +103,55 @@ def test_unavailable_ai_never_fabricates_cv(client, valid_payload, monkeypatch):
     assert client.get(f"/api/cv/{cv['id']}").json() == cv
 
 
+def test_compose_repairs_invalid_schema_before_returning_proposal(client, valid_payload, monkeypatch):
+    cv = create(client, valid_payload)
+    monkeypatch.setattr(ai, 'is_configured', lambda: True)
+    responses = iter([{'skills': None, 'headline': 'Dev'},
+                      {'headline': 'Dev', 'skills': [{'name': 'Python', 'category': 'langage'}]}])
+    calls = []
+    def complete(system, source, **kwargs):
+        calls.append(system)
+        return json.dumps(next(responses))
+    monkeypatch.setattr(ai, '_complete', complete)
+    response = client.post(f"/api/cv/{cv['id']}/compose", json={'prompt': 'Compétences : Python.'})
+    assert response.status_code == 200, response.text
+    assert len(calls) == 2
+    assert 'skills' in calls[1]
+    assert response.json()['content']['skills'][0]['name'] == 'Python'
+    assert client.get(f"/api/cv/{cv['id']}").json() == cv
+
+
+def test_compose_stops_after_one_schema_repair(client, valid_payload, monkeypatch):
+    cv = create(client, valid_payload)
+    monkeypatch.setattr(ai, 'is_configured', lambda: True)
+    calls = []
+    def complete(*args, **kwargs):
+        calls.append(1)
+        return json.dumps({'skills': None})
+    monkeypatch.setattr(ai, '_complete', complete)
+    response = client.post(f"/api/cv/{cv['id']}/compose", json={'prompt': 'Compétences : Python.'})
+    assert response.status_code == 503
+    assert len(calls) == 2
+    assert client.get(f"/api/cv/{cv['id']}").json() == cv
+
+
+def test_compose_accepts_dates_in_generated_sections(client, valid_payload, monkeypatch):
+    cv = create(client, valid_payload)
+    monkeypatch.setattr(ai, 'is_configured', lambda: True)
+    monkeypatch.setattr(ai, '_complete', lambda *args, **kwargs: json.dumps({
+        'experiences': [{'job_title': 'Dev', 'company': 'Test',
+                         'start_date': '2022-01-01', 'start_date_precision': 'year',
+                         'is_current': True, 'technologies': ['Laravel']}],
+        'education_entries': [{'degree': 'Master', 'institution': 'Université Test',
+                               'end_date': '2022-06-01', 'end_date_precision': 'month'}],
+        'skills': [{'name': 'Python', 'category': 'langage'}]}))
+    response = client.post(f"/api/cv/{cv['id']}/compose", json={
+        'prompt': 'Expérience : Dev Laravel chez Test depuis 2022. Compétences : Python.'})
+    assert response.status_code == 200, response.text
+    assert response.json()['content']['experiences'][0]['start_date'] == '2022-01-01'
+    assert client.get(f"/api/cv/{cv['id']}").json() == cv
+
+
 def test_embedded_photo_roundtrip_and_undo(client, valid_payload, monkeypatch, tmp_path):
     import io
     import base64

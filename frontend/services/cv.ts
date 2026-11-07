@@ -1,4 +1,5 @@
 import { AI_TIMEOUT_MS, CV_EXPORT_TIMEOUT_MS, CV_IMPORT_TIMEOUT_MS, apiClient } from "@/services/apiClient";
+import { ApiError } from "@/types";
 import { newClientId, toWritePayload, withClientIds } from "@/utils/cvClientId";
 import type {
   Cv,
@@ -13,7 +14,7 @@ import type {
   CvSkill,
   CvUpdatePayload,
 } from "@/types/cv";
-import type { CvImportDraft } from "@/types/cvImport";
+import type { CvImportDraft, CvImportJob } from "@/types/cvImport";
 import type { AtsAnalysisResponse } from "@/types/ats";
 
 /**
@@ -42,8 +43,31 @@ export function hydrateCv(raw: any): Cv {
   };
 }
 
+const IMPORT_POLL_INTERVAL_MS = 1500;
+
+/**
+ * Import en tache de fond : le POST rend un job_id immediatement, puis le
+ * statut est interroge jusqu'a `done` (brouillon) ou `error` (meme statut HTTP
+ * et meme message que l'ancienne route synchrone). Le backend borne le job a
+ * deux minutes ; CV_IMPORT_TIMEOUT_MS n'est qu'un filet si le serveur ne
+ * repond plus du tout.
+ */
 async function importCv(file: File): Promise<CvImportDraft> {
-  return apiClient.uploadFile<CvImportDraft>("/cv/import", file, "file", CV_IMPORT_TIMEOUT_MS);
+  const startedAt = Date.now();
+  let job = await apiClient.uploadFile<CvImportJob>("/cv/import/jobs", file, "file");
+  while (job.status === "queued" || job.status === "running") {
+    if (Date.now() - startedAt > CV_IMPORT_TIMEOUT_MS) {
+      throw new ApiError(504, { message: "L'analyse du CV a dépassé le délai maximal. Réessayez." });
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, IMPORT_POLL_INTERVAL_MS));
+    job = await apiClient.get<CvImportJob>(`/cv/import/jobs/${job.job_id}`);
+  }
+  if (job.status === "error" || !job.result) {
+    throw new ApiError(job.error?.status_code ?? 500, {
+      message: job.error?.message || "Échec de l'analyse du fichier.",
+    });
+  }
+  return job.result;
 }
 
 async function analyzeAts(cvId: number, jobDescription?: string): Promise<AtsAnalysisResponse> {

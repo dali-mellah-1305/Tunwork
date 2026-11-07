@@ -30,14 +30,14 @@ Application web full-stack de génération de CV assistée par IA, composée de
                     │
                     ▼  HTTP (OCR_SERVICE_URL)
               OCR-RUNTIME — service Python séparé
-              PaddleOCR (PP-OCRv5 Mobile) · server.py
+              PaddleOCR-VL-1.5 (CPU) · server.py
 ```
 
 | Composant | Technologie | Port / accès | Rôle |
 |---|---|---|---|
 | Frontend | Next.js 14.2, React 18.3, TS 5.6 strict, Vitest | 3000 | UI, éditeur CV, prévisualisation, proxy `/api/*` |
 | Backend | FastAPI, Pydantic, pymongo | 8000 | API REST, auth JWT, orchestration métier, persistance |
-| OCR runtime | PaddleOCR, FastAPI/HTTP (`server.py`) | configuré via `runtime_config.yaml` | OCR PDF/images → lignes + bbox ; le backend reconstruit colonnes/blocs |
+| OCR runtime | PaddleOCR, FastAPI/HTTP (`server.py`) | configuré via `runtime_config.yaml` | OCR PDF/images → blocs typés (label, bbox, ordre de lecture natifs du moteur VL-1.5) ; authentification optionnelle par `X-OCR-Token` |
 | MongoDB | 6+ (docker-compose : **uniquement** Mongo) | 27017 | Persistance users, CVs, versions |
 
 Le backend ne contient ni PaddlePaddle ni PaddleOCR : il dialogue avec l'OCR en HTTP.
@@ -144,7 +144,7 @@ schemas/                      ← validation Pydantic des payloads
 | `cv_version_service.py` | 189 | versioning, undo/redo (ordre d'écriture sans transaction) |
 | `cv_proposal_service.py` | 242 | application des propositions IA (garde-fou anti-hallucination) |
 | `ocr_service.py` | 261 | client HTTP vers ocr-runtime (timeouts, 503/504) |
-| `ocr_layout.py` | 192 | reconstruction colonnes/blocs depuis bbox |
+| `ocr_layout.py` | 192 | LEGACY : reconstruction colonnes/blocs depuis des « lignes » (contrat PP-OCRv5, non émis par le runtime VL-1.5) |
 | `ai/service.py` | 520 | orchestration LLM : parsing CV, revue, amélioration |
 | `ai/client.py` | 24 | client HTTP LLM (singleton interne) |
 | `ai/prompts.py` | 257 | prompts versionnés dans le code |
@@ -184,7 +184,7 @@ app/ (pages fines, composition pure)
 ### 4.2 Points clés
 
 - **`services/apiClient.ts`** : tout `fetch` passe par là — timeout central
-  (30 s / 100 s IA / 420 s import), détection hors-ligne, classe `ApiError`
+  (30 s / 100 s IA / 870 s import), détection hors-ligne, classe `ApiError`
   (status + errors), messages contextualisés 502/503/504/413,
   `credentials: "include"` (cookie httpOnly, aucun token en JS).
 - **Contexts** : `AuthContext`, `CvEditorContext` (orchestration édition :

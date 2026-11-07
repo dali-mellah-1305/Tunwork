@@ -1,6 +1,11 @@
-"""Reconstruction de l'ordre de lecture pour des detections OCR ligne par ligne.
+"""Reconstruction de l'ordre de lecture a partir de lignes positionnees.
 
-PaddleOCR (pipeline PP-OCRv5 Mobile : detection + reconnaissance) ne fait
+Utilise pour les deux sources de lignes sans mise en page : le moteur OCR par
+defaut (PP-OCRv5, contrat `lines` de `ocr_service._normalise_response`) et la
+couche texte des PDF natifs (`cv_import_service._native_page`). Le moteur
+optionnel VL-1.5 renvoie deja des blocs ordonnes et n'y passe pas.
+
+PaddleOCR (pipeline PP-OCRv5 : detection + reconnaissance) ne fait
 aucune analyse de mise en page : il renvoie un sac de lignes positionnees,
 sans regroupement en paragraphes ni ordre de lecture au-dela de l'ordre de
 detection. Ce module recree cette structure a partir des

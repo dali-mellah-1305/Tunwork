@@ -30,6 +30,7 @@ vi.mock("@/services/cv", () => ({
     replaceCertifications: vi.fn(),
     replaceProjects: vi.fn(),
     replaceCustomSections: vi.fn(),
+    uploadPhoto: vi.fn(),
   },
 }));
 
@@ -70,6 +71,56 @@ beforeEach(() => {
   vi.mocked(cvService.replaceCertifications).mockImplementation(async (_id, items) => items);
   vi.mocked(cvService.replaceProjects).mockImplementation(async (_id, items) => items);
   vi.mocked(cvService.replaceCustomSections).mockImplementation(async (_id, items) => items);
+});
+
+describe("ImportSummary - photo détectée dans le CV", () => {
+  const PHOTO = "data:image/jpeg;base64,/9j/4AAQ";
+
+  async function continueToCv() {
+    fireEvent.click(await screen.findByRole("button", { name: "Continuer vers mon CV" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/99?section=review"));
+  }
+
+  it("montre la photo et l'enregistre avec le CV, en JPEG, via le même endpoint que l'éditeur", async () => {
+    vi.mocked(cvService.uploadPhoto).mockResolvedValue("/api/uploads/cv_photos/x.jpg");
+    renderSummary(draft({ photo_data_url: PHOTO }));
+
+    expect(screen.getByRole("img", { name: /photo détectée/i })).toHaveAttribute("src", PHOTO);
+    await continueToCv();
+
+    expect(cvService.uploadPhoto).toHaveBeenCalledTimes(1);
+    const [cvId, file] = vi.mocked(cvService.uploadPhoto).mock.calls[0];
+    expect(cvId).toBe(99);
+    expect(file.type).toBe("image/jpeg");
+    expect(file.size).toBe(6); // 8 caracteres base64
+  });
+
+  it("n'envoie rien si le candidat décoche la photo", async () => {
+    renderSummary(draft({ photo_data_url: PHOTO }));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /utiliser cette photo/i }));
+    await continueToCv();
+
+    expect(cvService.uploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it("n'affiche rien et n'envoie rien pour un CV sans photo", async () => {
+    renderSummary(draft());
+
+    expect(screen.queryByRole("img", { name: /photo détectée/i })).not.toBeInTheDocument();
+    await continueToCv();
+
+    expect(cvService.uploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it("un échec d'envoi de la photo n'empêche pas d'aller au CV déjà créé", async () => {
+    vi.mocked(cvService.uploadPhoto).mockRejectedValue(new Error("échec"));
+    renderSummary(draft({ photo_data_url: PHOTO }));
+
+    await continueToCv();
+
+    expect(await screen.findByText(/photo n'a pas pu être enregistrée/i)).toBeInTheDocument();
+  });
 });
 
 describe("ImportSummary - passage vers l'editeur (meme pipeline que la creation manuelle)", () => {

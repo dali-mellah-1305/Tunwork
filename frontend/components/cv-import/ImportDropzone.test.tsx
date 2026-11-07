@@ -40,10 +40,10 @@ describe("ImportDropzone - formats acceptés", () => {
 
     expect(onFileSelected).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/non supporté/i);
-    expect(screen.getByRole("alert")).toHaveTextContent(/pdf, png, jpg, jpeg et docx/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/pdf, doc, docx, png, jpg et jpeg/i);
   });
 
-  it("rejette un .doc (Word legacy) avec un message actionnable dédié", () => {
+  it("accepte un .doc (Word 97-2003, lu nativement par le backend)", () => {
     const onFileSelected = vi.fn();
     const { container } = render(
       <ImportDropzone onFileSelected={onFileSelected} isUploading={false} error={null} />
@@ -51,9 +51,8 @@ describe("ImportDropzone - formats acceptés", () => {
 
     selectFile(container, makeFile("cv.doc", "application/msword"));
 
-    expect(onFileSelected).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/\.doc/i);
-    expect(screen.getByRole("alert")).toHaveTextContent(/docx ou pdf/i);
+    expect(onFileSelected).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("accepte un PDF", () => {

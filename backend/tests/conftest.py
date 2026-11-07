@@ -25,6 +25,9 @@ os.environ.setdefault("ENVIRONMENT", "test")
 # (test_signup_guard.py), qui la reactive explicitement.
 os.environ.setdefault("SIGNUP_MAX_PER_DEVICE", "0")
 os.environ.setdefault("SIGNUP_MAX_PER_IP", "0")
+# L'OCR par vision est active explicitement par ses propres tests : ailleurs, le
+# LLM simule d'un test ne doit pas recevoir aussi la transcription des pages.
+os.environ.setdefault("OCR_VISION_ENABLED", "false")
 
 from app.database import get_db  # noqa: E402
 from app.database.mongo import _ensure_indexes  # noqa: E402
@@ -54,10 +57,7 @@ def _disable_real_external_llm_calls(monkeypatch) -> Generator[None, None, None]
     """
     from app.services.ai import service as ai_service
 
-    monkeypatch.setattr(ai_service, "get_baseten_client", lambda: None)
-    monkeypatch.setattr(ai_service, "get_client", lambda: None)
-    monkeypatch.setattr(ai_service, "get_gemini_client", lambda: None)
-    monkeypatch.setattr(ai_service, "get_openrouter_client", lambda: None)
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: ())
     yield
 
 

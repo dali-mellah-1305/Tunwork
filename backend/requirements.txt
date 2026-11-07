@@ -16,13 +16,23 @@ phonenumbers==9.0.35
 bcrypt==4.2.1
 PyJWT[crypto]==2.10.1
 
-# --- IA (client compatible OpenAI, utilise contre Baseten, NVIDIA et Gemini) ---
+# --- IA (client compatible OpenAI, utilise contre Gemini) ---
 openai==2.48.0
 
-# --- Import de CV (extraction de texte PDF / DOCX) ---
+# --- Import de CV (extraction de texte PDF / DOC / DOCX) ---
+# PyMuPDF : couche texte + positions par page (routage natif/OCR, colonnes) ;
+# meme version que ocr-runtime/requirements.txt. pypdf reste utilise par l'export.
+pymupdf==1.26.4
 pypdf==6.15.0
 python-docx==1.2.0
+# olefile : conteneur OLE des .doc Word 97-2003 (voir services/legacy_doc.py).
+olefile==0.47
 Pillow==11.3.0
+# OpenCV (detection de visage locale) : reperer la photo d'identite parmi les images
+# d'un CV sans l'envoyer au fournisseur d'IA (voir services/cv_photo_extraction.py).
+# Memes versions que ocr-runtime/requirements.txt.
+opencv-python-headless==4.10.0.84
+numpy==2.3.5
 
 # --- Export de CV (PDF/PNG/JPEG via navigateur headless, DOCX via python-docx
 # ci-dessus) - voir services/cv_export_service.py. Apres installation,

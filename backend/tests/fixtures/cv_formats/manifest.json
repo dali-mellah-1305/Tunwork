@@ -1,0 +1,53 @@
+{
+  "generated": true,
+  "contains_personal_data": false,
+  "anchors_page1": [
+    "Yasmine",
+    "Société Exemple Tech",
+    "FastAPI",
+    "COMPÉTENCES"
+  ],
+  "anchors_page2": [
+    "génie logiciel",
+    "AWS Certified Developer",
+    "covoiturage"
+  ],
+  "fixtures": {
+    "cv_natif_2col.pdf": {
+      "pages": 2,
+      "kind": "pdf_native"
+    },
+    "cv_scanne.pdf": {
+      "pages": 2,
+      "kind": "pdf_scanned"
+    },
+    "cv_mixte.pdf": {
+      "pages": 2,
+      "kind": "pdf_mixed"
+    },
+    "cv_word.docx": {
+      "pages": 2,
+      "kind": "docx"
+    },
+    "cv_word.doc": {
+      "pages": 2,
+      "kind": "doc"
+    },
+    "cv_photo.jpg": {
+      "pages": 1,
+      "kind": "image"
+    },
+    "cv_scan.jpeg": {
+      "pages": 1,
+      "kind": "image"
+    },
+    "cv_capture.png": {
+      "pages": 1,
+      "kind": "image"
+    },
+    "cv_dense.png": {
+      "pages": 1,
+      "kind": "image"
+    }
+  }
+}

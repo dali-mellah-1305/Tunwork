@@ -58,6 +58,28 @@ Aucun nouveau paquet npm/Python, aucune nouvelle clé et aucune infrastructure s
 
 Supprimés : ancien `AiAssistantModal`, `CvWizardStepper`, `StepNavigation`, `wizardSteps`, `cvStepValidation` et styles/tests propres au parcours retiré ; ancien endpoint `/api/ai/generate`, son orchestration `generate_suggestions`, ses schémas et son appel frontend. Les endpoints d’amélioration ciblée restent utilisés par l’éditeur.
 
+## Routes du backend Cavi servies par TunWork
+
+Les trois routes de `cavi/backend` existent dans le backend TunWork avec les mêmes chemins et le même contrat JSON (camelCase, `ResumeData`) : `POST /api/resume/generate`, `POST /api/resume/improve-text`, `POST /api/ats/evaluate` (`/api/health` existait déjà). Code : `schemas/cavi_api.py`, `services/cavi_api_service.py`, `api/routers/cavi_api.py`, tests `tests/test_cavi_api.py`.
+
+Différences volontaires avec Cavi :
+
+- session TunWork obligatoire (401 sinon) ; `/resume/generate` consomme le même quota de générations que `/cv/{id}/compose` ;
+- appels IA via la chaîne Gemini commune : pool `GEMINI_API_KEYS` (repris de Cavi), modèles de repli, budget de 170 s, suivi des tokens ; plus aucune clé dans le code ;
+- un échec IA renvoie 503 : le moteur heuristique de Cavi, qui inventait un CV, n'est pas repris ; les valeurs par défaut fabriquées (« Avancé », « Courant / C1 », « Organisme Agréé », « 2023 ») sont remplacées par des chaînes vides ;
+- le prompt de génération interdit d'inventer coordonnées, employeurs ou chiffres ;
+- aucune route n'écrit dans un CV ; l'ATS reste déterministe et partage la liste de verbes d'action de l'audit natif.
+
+Pour appeler ces routes depuis l'application Vite de Cavi, celle-ci doit passer par le proxy Next.js ou envoyer le cookie de session (`credentials: "include"`, origine ajoutée à `CORS_ORIGINS`).
+
+## Mise à jour du 2026-10-03 (gouvernance IA des routes Cavi)
+
+- `/api/resume/generate`, `/api/resume/improve-text` et `/api/ats/evaluate` sont marquées `deprecated` dans OpenAPI : elles n'ont aucun client dans ce dépôt. Leur suppression reste soumise à décision.
+- `/api/resume/improve-text` est limitée en débit par utilisateur (`AI_TEXT_RATE_LIMIT_PER_MINUTE`, 20/min par défaut, 0 = désactivé) sans consommer d'essai de génération, et renvoie un champ optionnel `warnings` (chiffres, dates ou éléments absents du texte d'origine).
+- Les services issus de Cavi passent par l'API publique du cœur IA (`complete_text`, `complete_json`) ; leurs prompts sont dans `services/ai/prompts.py`.
+- Le test `tests/test_no_direct_provider_calls.py` interdit tout appel fournisseur ou secret IA dans `frontend/` et `backend/app/`.
+- **À faire par un humain** : révoquer les clés Gemini présentes dans l'ancienne copie Cavi (identiques à celles du pool serveur), puis retirer le dossier `cavi/` du workspace. Le dossier `.integration-reference/` cité plus haut n'est pas présent dans le dépôt.
+
 ## Vérification reproductible
 
 Depuis `backend/` :

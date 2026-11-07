@@ -32,4 +32,13 @@ if __name__ == '__main__':
         print('PASS: real provider returned schema-valid content. Fields:', ', '.join(content.keys()))
     except Exception as exc:
         print('FAILED:', type(exc).__name__)
+        # Local application errors only, never provider response bodies/prompts.
+        if type(exc) is ai.AIServiceUnavailableError and exc.__cause__ is None:
+            print('Application reason:', str(exc))
+        cause = exc.__cause__
+        if isinstance(cause, (TypeError, ValueError)):
+            print('Validation cause:', type(cause).__name__)
+            if hasattr(cause, 'errors'):
+                print('Invalid fields:', [(e['loc'], e['type']) for e in cause.errors(
+                    include_input=False, include_context=False)])
         raise SystemExit(1)

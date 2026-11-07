@@ -162,16 +162,10 @@ def by_model(db: Database, now: datetime = None) -> List[Dict]:
 
     configured = set()
     declared = set()
-    for provider, model, enabled in [
-        ('baseten', settings.BASETEN_MODEL, settings.baseten_is_configured),
-        ('nvidia', settings.AI_MODEL, settings.ai_is_configured),
-        ('gemini', settings.GEMINI_MODEL, settings.gemini_is_configured),
-        ('openrouter', settings.OPENROUTER_MODEL, bool(settings.OPENROUTER_API_KEY.strip())),
-    ]:
-        if model.strip():
-            declared.add((provider, model))
-            if enabled:
-                configured.add((provider, model))
+    for model in settings.gemini_models:
+        declared.add(('gemini', model))
+        if settings.gemini_is_configured:
+            configured.add(('gemini', model))
     cavi = {('gemini', model) for model in CAVI_MODELS}
     keys = set(today.keys()) | set(month.keys()) | declared | cavi
     items = [

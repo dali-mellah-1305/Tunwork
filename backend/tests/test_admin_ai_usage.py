@@ -322,6 +322,7 @@ def test_cavi_model_actual_usage_merges_with_catalog_once(db_session, monkeypatc
     from app.core.config import settings
     monkeypatch.setattr(settings, 'GEMINI_API_KEY', 'fake-test-key')
     monkeypatch.setattr(settings, 'GEMINI_MODEL', 'gemini-3.6-flash')
+    monkeypatch.setattr(settings, 'GEMINI_FALLBACK_MODELS', '')
     now = datetime(2026, 9, 20, 12, tzinfo=timezone.utc)
     _insert_usage(db_session, user_id=1, provider='gemini', model='gemini-3.6-flash',
                   total_tokens=120, created_at=now)

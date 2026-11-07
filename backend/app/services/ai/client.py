@@ -1,71 +1,43 @@
-"""Clients HTTP des fournisseurs IA compatibles OpenAI."""
+"""Clients HTTP du fournisseur IA : Gemini, via son API compatible OpenAI."""
 
 from functools import lru_cache
-from typing import Optional
+from typing import Tuple
 
-from openai import OpenAI
+from openai import DefaultHttpxClient, OpenAI
 
 from app.core.config import settings
 
 
 @lru_cache
-def get_baseten_client() -> Optional[OpenAI]:
-    """Retourne le client GLM-5.3-Flash prioritaire, ou None sans secret.
+def get_gemini_clients() -> Tuple[OpenAI, ...]:
+    """Un client par cle du pool Gemini (ordre de `settings.gemini_api_keys`).
 
-    Baseten est compatible avec le SDK OpenAI deja utilise par le projet. Le
-    SDK effectue un unique retry sur les erreurs transitoires avant que la
-    couche de service ne decide, de facon centralisee, d'utiliser GLM-5.2.
+    Vide sans secret. Mis en cache (un client reutilise par cle) ; `settings` est
+    lui-meme un singleton, donc ce cache reste coherent pour la duree du
+    processus. Le client HTTP sous-jacent est partage : la cle part par requete,
+    et chaque client HTTP coute un contexte TLS (7 cles : 1,5 s contre 0,2 s).
     """
-    if not settings.baseten_is_configured:
-        return None
-    return OpenAI(
-        base_url=settings.BASETEN_BASE_URL,
-        api_key=settings.BASETEN_API_KEY,
-        timeout=settings.AI_TIMEOUT_SECONDS,
-        max_retries=settings.BASETEN_MAX_RETRIES,
+    api_keys = settings.gemini_api_keys if settings.GEMINI_MODEL.strip() else []
+    if not api_keys:
+        return ()
+    http_client = DefaultHttpxClient()
+    return tuple(
+        OpenAI(
+            base_url=settings.GEMINI_BASE_URL,
+            api_key=api_key,
+            timeout=settings.GEMINI_TIMEOUT_SECONDS,
+            max_retries=settings.GEMINI_MAX_RETRIES,
+            http_client=http_client,
+        )
+        for api_key in api_keys
     )
 
 
-@lru_cache
-def get_client() -> Optional[OpenAI]:
-    """Retourne un client configure vers NVIDIA Build, ou None si aucune cle IA n'est definie.
+def warm_up() -> None:
+    """Cree les clients et charge le SDK au demarrage plutot que dans la premiere requete.
 
-    Mis en cache (un seul client HTTP reutilise) ; `settings` est lui-meme un
-    singleton, donc ce cache reste coherent pour la duree du processus.
+    `chat.completions` declenche les imports paresseux du SDK (~0,9 s mesurees) ;
+    fait dans la route async, ce travail bloquerait la boucle d'evenements.
     """
-    if not settings.ai_is_configured:
-        return None
-    return OpenAI(
-        base_url=settings.AI_BASE_URL,
-        api_key=settings.AI_API_KEY,
-        timeout=settings.AI_TIMEOUT_SECONDS,
-        # Baseten a deja effectue le retry raisonnable du palier primaire. Le
-        # secours GLM-5.2 ne recommence donc pas une seconde boucle de retries.
-        max_retries=0,
-    )
-
-
-@lru_cache
-def get_gemini_client() -> Optional[OpenAI]:
-    """Retourne le client Gemini de dernier recours, ou None sans secret."""
-    if not settings.gemini_is_configured:
-        return None
-    return OpenAI(
-        base_url=settings.GEMINI_BASE_URL,
-        api_key=settings.GEMINI_API_KEY,
-        timeout=settings.GEMINI_TIMEOUT_SECONDS,
-        max_retries=settings.GEMINI_MAX_RETRIES,
-    )
-
-
-@lru_cache
-def get_openrouter_client() -> Optional[OpenAI]:
-    """Retourne le client OpenRouter, dernier palier de la chaine, ou None sans secret/modele."""
-    if not (settings.OPENROUTER_API_KEY.strip() and settings.OPENROUTER_MODEL.strip()):
-        return None
-    return OpenAI(
-        base_url=settings.OPENROUTER_BASE_URL,
-        api_key=settings.OPENROUTER_API_KEY,
-        timeout=settings.AI_OPENROUTER_TIMEOUT_SECONDS,
-        max_retries=0,  # voir get_client() ci-dessus : pas de double boucle de retry sur un palier de secours
-    )
+    for client in get_gemini_clients():
+        _ = client.chat.completions

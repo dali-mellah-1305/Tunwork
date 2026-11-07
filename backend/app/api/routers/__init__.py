@@ -3,6 +3,7 @@
 from app.api.routers.admin import router as admin_router
 from app.api.routers.admin_ai_usage import router as admin_ai_usage_router
 from app.api.routers.admin_jobs import router as admin_jobs_router
+from app.api.routers.admin_ocr import router as admin_ocr_router
 from app.api.routers.admin_scraping import router as admin_scraping_router
 from app.api.routers.ai import router as ai_router
 from app.api.routers.auth import router as auth_router
@@ -27,6 +28,7 @@ __all__ = [
     "cv_import_router",
     "admin_router",
     "admin_ai_usage_router",
+    "admin_ocr_router",
     "admin_scraping_router",
     "admin_jobs_router",
     "jobs_router",

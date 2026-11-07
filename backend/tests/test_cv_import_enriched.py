@@ -1,5 +1,7 @@
 """Regressions du contrat enrichi de l'import PaddleOCR."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from app.services import cv_import_service, ocr_service
@@ -159,7 +161,7 @@ def test_build_draft_resolves_evidence_from_real_ocr_blocks(monkeypatch):
 
 
 def test_parse_cv_text_refuses_oversized_input_without_calling_provider(monkeypatch):
-    monkeypatch.setattr(ai_service, "get_client", lambda: (_ for _ in ()).throw(AssertionError("appel interdit")))
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: ((_ for _ in ()).throw(AssertionError("appel interdit")),))
     oversized = "x" * (ai_service.PARSE_CV_MAX_INPUT_CHARS + 1)
 
     try:
@@ -190,12 +192,13 @@ def test_parse_cv_text_uses_full_input_and_deterministic_temperature(monkeypatch
         (),
         {"chat": type("Chat", (), {"completions": Completions()})()},
     )()
-    monkeypatch.setattr(ai_service, "get_client", lambda: client)
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (client,))
     source = "x" * 13000
 
     ai_service.parse_cv_text(source)
 
-    assert calls[0]["messages"][1]["content"] == source
+    # Texte integral (jamais tronque), delimite comme une donnee (OCR-13).
+    assert calls[0]["messages"][1]["content"] == "<document_ocr>\n" + source + "\n</document_ocr>"
     assert calls[0]["temperature"] == 0
 
 
@@ -262,6 +265,107 @@ def test_evidence_conflict_out_of_range_and_missing_source_null_values(monkeypat
     assert draft.field_evidence == {}
     assert any("preuve invalide" in warning for warning in draft.warnings)
     assert any("sans bloc source" in warning for warning in draft.warnings)
+
+
+def _document_of(*block_texts):
+    blocks = tuple(
+        ocr_service.OcrBlock(block_id=f"p1:b{index:02d}", order=index, label="text", text=text)
+        for index, text in enumerate(block_texts, start=1)
+    )
+    page = ocr_service.OcrPage(page_number=1, blocks=blocks)
+    return ocr_service.OcrDocument(
+        engine="test", version="1", raw_text=ocr_service.document_markdown((page,)), pages=(page,)
+    )
+
+
+def test_values_found_in_the_source_survive_a_forgotten_field_evidence(monkeypatch):
+    """Le modele oublie parfois ses preuves : une valeur presente dans le document n'est pas perdue."""
+    document = _document_of(
+        "COMPÉTENCES\nPython, FastAPI",
+        "Lead développeuse - Société Exemple Tech, Tunis\nMars 2022 - Aujourd'hui",
+        "linkedin.com/in/camille-exemple | +216 20 123 456",
+    )
+    structured = {
+        "personal_info": {"linkedin_url": "https://www.linkedin.com/in/camille-exemple", "phone": "+21620123456"},
+        "skills": ["Python", "FastAPI"],
+        "experiences": [{
+            "job_title": "Lead développeuse",
+            "company": "Société Exemple Tech",
+            "start_date": "2022-03",
+            "is_current": True,
+        }],
+        "field_evidence": {},
+    }
+    monkeypatch.setattr(ai_service, "is_configured", lambda: True)
+    monkeypatch.setattr(ai_service, "parse_cv_text", lambda _raw: structured)
+
+    draft = cv_import_service.build_draft(document.raw_text, document)
+
+    assert draft.ai_structured is True
+    assert draft.skills == ["Python", "FastAPI"]
+    experience = draft.experiences[0]
+    assert (experience.job_title, experience.company) == ("Lead développeuse", "Société Exemple Tech")
+    assert experience.start_date == "2022-03-01" and experience.start_date_precision == "month"
+    assert experience.is_current is True
+    assert draft.personal_info.phone == "+21620123456"
+    assert draft.personal_info.linkedin_url
+    evidence = draft.field_evidence["$.experiences[0].company"]
+    assert evidence.block_id == "p1:b02" and evidence.page == 1
+    # Preuve etablie par le serveur : pas de score invente.
+    assert evidence.interpretation_confidence is None
+    assert not any("sans bloc source" in warning for warning in draft.warnings)
+
+
+def test_values_absent_from_the_source_are_still_erased(monkeypatch):
+    """Le filet anti-hallucination reste entier : une valeur introuvable n'est jamais conservee."""
+    document = _document_of("Développeuse Python chez Acme\nMars 2022", "Tunis")
+    structured = {
+        "personal_info": {"email": "invente@example.com", "city": "Paris", "phone": "+33612345678"},
+        "skills": ["Python", "Kubernetes"],
+        "experiences": [{"job_title": "Directrice Générale Adjointe", "company": "Acme", "start_date": "2019-03"}],
+        "field_evidence": {},
+    }
+    monkeypatch.setattr(ai_service, "is_configured", lambda: True)
+    monkeypatch.setattr(ai_service, "parse_cv_text", lambda _raw: structured)
+
+    draft = cv_import_service.build_draft(document.raw_text, document)
+
+    assert draft.skills == ["Python"]
+    assert draft.personal_info.email is None
+    assert draft.personal_info.city is None
+    assert draft.personal_info.phone is None
+    assert draft.experiences == []  # poste invente : la ligne incomplete est ecartee
+    assert any("sans bloc source" in warning for warning in draft.warnings)
+
+
+def test_a_date_with_the_wrong_month_is_not_supported_by_the_source():
+    blocks = [("page", SimpleNamespace(text="Mars 2022"), cv_import_service._source_tokens("Mars 2022"))]
+
+    assert cv_import_service._supporting_block("2022-03", blocks) is not None
+    assert cv_import_service._supporting_block("2022-11", blocks) is None
+    assert cv_import_service._supporting_block("2022", blocks) is not None
+
+
+def test_arabic_values_are_matched_in_their_own_script():
+    text = "مهندسة برمجيات في تونس"
+    blocks = [("page", SimpleNamespace(text=text), cv_import_service._source_tokens(text))]
+
+    assert cv_import_service._supporting_block("مهندسة برمجيات", blocks) is not None
+    assert cv_import_service._supporting_block("طبيبة", blocks) is None
+
+
+def test_explicitly_rejected_evidence_is_not_recovered_from_the_source(monkeypatch):
+    document = _document_of("Camille Moreau")
+    structured = {
+        "personal_info": {"first_name": "Camille"},
+        "field_evidence": {
+            "$.personal_info.first_name": {"block_id": "p1:b01", "interpretation_confidence": 0.3},
+        },
+    }
+    monkeypatch.setattr(ai_service, "is_configured", lambda: True)
+    monkeypatch.setattr(ai_service, "parse_cv_text", lambda _raw: structured)
+
+    assert cv_import_service.build_draft(document.raw_text, document).personal_info.first_name is None
 
 
 def test_evidence_is_remapped_after_incomplete_rows_and_pruned_after_validation(monkeypatch):
@@ -380,9 +484,11 @@ def test_truncated_provider_response_is_never_retried_as_partial_json(monkeypatc
             calls.append(kwargs)
             return type("Response", (), {"choices": [Choice()]})()
 
-    client = type("Client", (), {"chat": type("Chat", (), {"completions": Completions()})()})()
-    monkeypatch.setattr(ai_service, "get_client", lambda: client)
+    from app.core.config import settings
 
+    client = type("Client", (), {"chat": type("Chat", (), {"completions": Completions()})()})()
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODELS", "")
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (client,))
     with pytest.raises(ai_service.AIResponseTruncatedError):
         ai_service.parse_cv_text("CV")
     assert len(calls) == 1

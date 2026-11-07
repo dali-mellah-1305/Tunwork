@@ -49,6 +49,7 @@ export interface CvImportExperience {
   end_date?: string | null;
   end_date_precision?: DatePrecision | null;
   is_current: boolean;
+  duration_months?: number | null;
   description?: string | null;
   missions?: string[] | null;
   achievements?: string[] | null;
@@ -163,4 +164,18 @@ export interface CvImportDraft {
   ai_structured: boolean;
   warnings: string[];
   quota?: AiQuota | null;
+  /** Photo d'identite trouvee dans le document (data URL JPEG) ; enregistree seulement si gardee. */
+  photo_data_url?: string | null;
+}
+
+/** Job d'import (POST /cv/import/jobs puis GET /cv/import/jobs/{job_id}). */
+export interface CvImportJob {
+  job_id: string;
+  status: "queued" | "running" | "done" | "error";
+  created_at: string;
+  deadline_at: string;
+  finished_at?: string | null;
+  result?: CvImportDraft | null;
+  error?: { status_code: number; message: string; reason?: string | null } | null;
+  timings?: Record<string, number> | null;
 }

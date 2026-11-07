@@ -27,6 +27,11 @@ interface ImportSummaryProps {
   onStartOver: () => void;
 }
 
+function photoFileFromDataUrl(dataUrl: string): File {
+  const bytes = Uint8Array.from(atob(dataUrl.split(",", 2)[1]), (char) => char.charCodeAt(0));
+  return new File([bytes], "photo-importee.jpg", { type: "image/jpeg" });
+}
+
 /**
  * Recap leger post-extraction : ne reimplemente pas un second editeur.
  * "Continuer vers mon CV" cree le CV reel et y applique les donnees
@@ -38,6 +43,7 @@ export function ImportSummary({ draft, onStartOver }: ImportSummaryProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const [isCreating, setIsCreating] = useState(false);
+  const [keepPhoto, setKeepPhoto] = useState(true);
 
   const fullName =
     [draft.personal_info.first_name, draft.personal_info.last_name].filter(Boolean).join(" ") ||
@@ -96,6 +102,15 @@ export function ImportSummary({ draft, onStartOver }: ImportSummaryProps) {
         buildImportFieldWarnings(draft, { experiences, education, projects, certifications, languages })
       );
 
+      if (draft.photo_data_url && keepPhoto) {
+        try {
+          await cvService.uploadPhoto(cv.id, photoFileFromDataUrl(draft.photo_data_url));
+        } catch {
+          // Le CV est deja cree : la photo manquante n'empeche pas de continuer.
+          showToast("La photo n'a pas pu être enregistrée : ajoutez-la depuis l'éditeur.", "error");
+        }
+      }
+
       showToast("CV importé avec succès.", "success");
       router.push(`/dashboard/${cv.id}?section=review`);
     } catch (error) {
@@ -111,6 +126,17 @@ export function ImportSummary({ draft, onStartOver }: ImportSummaryProps) {
           ? "Rien n'est encore enregistré. Vous pourrez tout corriger dans l'éditeur, puis vérifier une dernière fois avant de finaliser."
           : draft.warnings?.[0] ?? "Le texte a été extrait, mais la structuration automatique n'a pas abouti."}
       </Alert>
+
+      {draft.photo_data_url ? (
+        <div className={styles.photoBlock}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={draft.photo_data_url} alt="Photo détectée dans votre CV" className={styles.photo} />
+          <label className={styles.photoChoice}>
+            <input type="checkbox" checked={keepPhoto} onChange={(event) => setKeepPhoto(event.target.checked)} />
+            Utiliser cette photo dans mon CV
+          </label>
+        </div>
+      ) : null}
 
       {!draft.ai_structured ? (
         <div className={styles.rawTextBlock}>

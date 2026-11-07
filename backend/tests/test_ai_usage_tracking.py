@@ -26,7 +26,7 @@ def _status_error(cls, status_code):
 
 
 # --------------------------------------------------------------------------
-# Faux clients OpenAI-compatibles (paliers non-streames : nvidia/gemini/openrouter)
+# Faux clients OpenAI-compatibles (Gemini, non-streame)
 # --------------------------------------------------------------------------
 
 
@@ -99,36 +99,23 @@ class _RaisingClient:
         self.chat = type("Chat", (), {"completions": _Completions()})()
 
 
-# --------------------------------------------------------------------------
-# Faux client en flux (palier baseten, stream=True) - repris de test_ai.py
-# --------------------------------------------------------------------------
+class _SequenceClient:
+    """Rejoue une issue par appel : exception levee ou reponse renvoyee."""
 
-
-class _StreamClient:
-    def __init__(self, fragments=("Reponse ", "du modele principal."), finish_reason="stop", usage=None):
-        self.calls = []
-        self._fragments = fragments
-        self._finish_reason = finish_reason
-        self._usage = usage
+    def __init__(self, outcomes):
+        self._outcomes = list(outcomes)
 
         class _Completions:
             def create(inner_self, **kwargs):
-                self.calls.append(kwargs)
-
-                def _chunks():
-                    for fragment in self._fragments:
-                        delta = type("Delta", (), {"content": fragment})()
-                        choice = type("Choice", (), {"delta": delta, "finish_reason": None})()
-                        yield type("Chunk", (), {"choices": [choice], "usage": None})()
-                    delta = type("Delta", (), {"content": None})()
-                    choice = type(
-                        "Choice", (), {"delta": delta, "finish_reason": self._finish_reason}
-                    )()
-                    yield type("Chunk", (), {"choices": [choice], "usage": self._usage})()
-
-                return _chunks()
+                outcome = self._outcomes.pop(0)
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
 
         self.chat = type("Chat", (), {"completions": _Completions()})()
+
+
+_FALLBACK_MODEL = "gemini-3.5-flash"
 
 
 def _register_and_login(client, payload):
@@ -144,8 +131,7 @@ def _register_and_login(client, payload):
 
 def test_summary_generation_records_one_usage_document(client, db_session, valid_payload, monkeypatch):
     fake_client = _FakeClient(usage=_FakeUsage(prompt_tokens=120, completion_tokens=340, total_tokens=460))
-    monkeypatch.setattr(ai_service, "get_client", lambda: fake_client)
-
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (fake_client,))
     user_id = _register_and_login(client, valid_payload)
     cv_id = client.post("/api/cv", json={}).json()["id"]
 
@@ -158,8 +144,8 @@ def test_summary_generation_records_one_usage_document(client, db_session, valid
     assert doc["user_id"] == user_id
     assert doc["cv_id"] == cv_id
     assert doc["feature"] == "summary"
-    assert doc["provider"] == "nvidia"
-    assert doc["model"] == settings.AI_MODEL
+    assert doc["provider"] == "gemini"
+    assert doc["model"] == settings.GEMINI_MODEL
     assert doc["input_tokens"] == 120
     assert doc["output_tokens"] == 340
     assert doc["total_tokens"] == 460
@@ -174,8 +160,7 @@ def test_summary_generation_records_one_usage_document(client, db_session, valid
 
 def test_failed_generation_records_nothing(client, db_session, valid_payload, monkeypatch):
     exc = _status_error(openai.AuthenticationError, 401)  # non eligible au repli
-    monkeypatch.setattr(ai_service, "get_client", lambda: _RaisingClient(exc))
-
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (_RaisingClient(exc),))
     _register_and_login(client, valid_payload)
     cv_id = client.post("/api/cv", json={}).json()["id"]
 
@@ -192,8 +177,7 @@ def test_failed_generation_records_nothing(client, db_session, valid_payload, mo
 
 def test_two_separate_calls_record_two_documents(client, db_session, valid_payload, monkeypatch):
     fake_client = _FakeClient(usage=_FakeUsage(prompt_tokens=10, completion_tokens=5))
-    monkeypatch.setattr(ai_service, "get_client", lambda: fake_client)
-
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (fake_client,))
     _register_and_login(client, valid_payload)
     cv_id = client.post("/api/cv", json={}).json()["id"]
 
@@ -205,60 +189,52 @@ def test_two_separate_calls_record_two_documents(client, db_session, valid_paylo
 
 
 def test_fallback_records_one_document_per_tier_that_returned_usage(db_session, monkeypatch):
-    """Le palier baseten est abandonne (limite de tokens) mais AVAIT deja
+    """Le modele principal est abandonne (limite de tokens) mais AVAIT deja
     consomme des tokens reels : il compte pour lui-meme (outcome=truncated),
-    puis nvidia repond et compte a son tour (outcome=success). Jamais deux
+    puis le repli repond et compte a son tour (outcome=success). Jamais deux
     enregistrements pour le meme palier, jamais de fusion des deux."""
-    primary = _StreamClient(
-        fragments=("reponse tronquee",),
-        finish_reason="length",
-        usage=_FakeUsage(prompt_tokens=900, completion_tokens=100),
+    fake_client = _SequenceClient(
+        [
+            _FakeResponse("reponse tronquee", _FakeUsage(prompt_tokens=900, completion_tokens=100), "length"),
+            _FakeResponse("Reponse complete du modele de secours.", _FakeUsage(prompt_tokens=900, completion_tokens=50)),
+        ]
     )
-    fallback = _FakeClient(
-        content="Reponse complete du modele de secours.",
-        usage=_FakeUsage(prompt_tokens=900, completion_tokens=50),
-    )
-    monkeypatch.setattr(ai_service, "get_baseten_client", lambda: primary)
-    monkeypatch.setattr(ai_service, "get_client", lambda: fallback)
-
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODELS", _FALLBACK_MODEL)
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (fake_client,))
     with usage_context.track(db_session, user_id=1, feature="summary"):
         content, model = ai_service._complete_with_model("system", "user")
 
     assert content == "Reponse complete du modele de secours."
-    assert model == settings.AI_MODEL
+    assert model == _FALLBACK_MODEL
 
-    docs = list(db_session.ai_usage.find({}).sort("provider", 1))
+    docs = list(db_session.ai_usage.find({}))
     assert len(docs) == 2
 
-    baseten_doc = next(d for d in docs if d["provider"] == "baseten")
-    assert baseten_doc["outcome"] == "truncated"
-    assert baseten_doc["total_tokens"] == 1000
-    assert baseten_doc["model"] == settings.BASETEN_MODEL
+    primary_doc = next(d for d in docs if d["model"] == settings.GEMINI_MODEL)
+    assert primary_doc["provider"] == "gemini"
+    assert primary_doc["outcome"] == "truncated"
+    assert primary_doc["total_tokens"] == 1000
 
-    nvidia_doc = next(d for d in docs if d["provider"] == "nvidia")
-    assert nvidia_doc["outcome"] == "success"
-    assert nvidia_doc["total_tokens"] == 950
-    assert nvidia_doc["model"] == settings.AI_MODEL
+    fallback_doc = next(d for d in docs if d["model"] == _FALLBACK_MODEL)
+    assert fallback_doc["provider"] == "gemini"
+    assert fallback_doc["outcome"] == "success"
+    assert fallback_doc["total_tokens"] == 950
 
 
 def test_model_recorded_is_the_tier_that_actually_answered(db_session, monkeypatch):
     """Le modele enregistre doit etre celui qui a reellement repondu, jamais
-    settings.AI_MODEL par convention si un autre palier a fourni la reponse."""
+    settings.GEMINI_MODEL par convention si un repli a fourni la reponse."""
     exc = _status_error(openai.APIStatusError, 410)
-    monkeypatch.setattr(ai_service, "get_baseten_client", lambda: _RaisingClient(exc))
-    monkeypatch.setattr(
-        ai_service,
-        "get_client",
-        lambda: _FakeClient(content="OK", usage=_FakeUsage(prompt_tokens=1, completion_tokens=1)),
-    )
-
+    fake_client = _SequenceClient([exc, _FakeResponse("OK", _FakeUsage(prompt_tokens=1, completion_tokens=1))])
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODELS", _FALLBACK_MODEL)
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (fake_client,))
     with usage_context.track(db_session, user_id=7, feature="rewrite"):
         ai_service._complete_with_model("system", "user")
 
     docs = list(db_session.ai_usage.find({}))
-    assert len(docs) == 1  # le palier baseten a leve avant tout usage : rien a enregistrer pour lui
-    assert docs[0]["provider"] == "nvidia"
-    assert docs[0]["model"] == settings.AI_MODEL
+    assert len(docs) == 1  # le modele principal a leve avant tout usage : rien a enregistrer pour lui
+    assert docs[0]["provider"] == "gemini"
+    assert docs[0]["model"] == _FALLBACK_MODEL
 
 
 # --------------------------------------------------------------------------

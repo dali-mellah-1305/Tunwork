@@ -1,28 +1,28 @@
-# Configuration du runtime PaddleOCR (PP-OCRv5 Mobile). Remplace l'ancien
-# runtime_config.yaml EasyOCR : PaddleOCR fait detection + reconnaissance de
-# texte ligne par ligne, comme EasyOCR (voir app/services/ocr_layout.py cote
-# backend pour la reconstruction de l'ordre de lecture) - le contrat HTTP
-# /ocr et son format de reponse (lignes + bbox + confiance) sont inchanges.
-
-# Couverture francais/anglais (et plus largement latine) confirmee par une
-# inference reelle sur ce poste, accents compris (voir README.md).
-det_model_name: PP-OCRv5_mobile_det
-rec_model_name: latin_PP-OCRv5_mobile_rec
-
-# Etapes annexes du pipeline PaddleOCR desactivees : la classification
-# d'orientation de document et le deroulement de perspective (UVDoc) ne
-# faisaient pas partie du pipeline precedent, et le redressement (deskew) est
-# deja assure par preprocessing.py. use_textline_orientation corrige la
-# rotation individuelle de chaque ligne detectee (utile pour du texte pivote
-# a 90/180 degres) ; laisse desactive par defaut pour rester au plus proche
-# du comportement precedent, activable si des CV pivotes posent probleme.
-use_textline_orientation: false
-
-# GPU non retenu sur ce poste : la GeForce MX330 locale n'a pas ete validee
-# pour ce pipeline.
-gpu: false
-
-# Nombre maximal de pages traitees par le runtime pour un meme document. Le
-# backend applique deja sa propre limite (OCR_MAX_PAGES) avant meme d'appeler
-# ce service ; cette valeur est une seconde ligne de defense independante.
+# Moteur des pages scannees et des images (voir pipeline.py) :
+# - pp-ocr : PP-OCRv5 det + rec, CPU (defaut) ; lignes positionnees, ordre de
+#   lecture et colonnes reconstruits par le backend.
+# - vl-1.5 : PaddleOCR-VL-1.5, mise en page native ; GPU recommande (~56 s/page
+#   sur RTX 5060, ~644 s/page sur CPU). Exige device gpu:0 et .venv-gpu.
+engine: pp-ocr
+device: cpu
+ppocr_det_model: PP-OCRv5_mobile_det
+ppocr_rec_model: latin_PP-OCRv5_mobile_rec
+# Classifieur d'orientation de page (0/90/180/270) : photos de telephone sans
+# EXIF. Cout mesure negligeable devant la reconnaissance ; desactivable ici.
+use_doc_orientation_classify: true
+use_doc_unwarping: false
+# Pages d'un meme document traitees en parallele (une instance de moteur par
+# worker, chargees au demarrage) et threads CPU par instance. Mesure, 3 pages
+# sur i7-13620H (16 threads logiques) : 1x10 = 46 s, 1x16 = 36 s, 3x10 = 36 s
+# (sursouscription), 3x4 = 30 s.
+page_workers: 3
+cpu_threads: 4
+# Valeur effective = min(max_pages, maxPages envoye par le backend / OCR_MAX_PAGES).
 max_pages: 5
+# Plafonds par page, appliques avant toute allocation de pixels (PDF : le DPI
+# est reduit pour tenir dedans ; image : rejet). Aligner sur le backend
+# (OCR_MAX_PAGE_PIXELS / OCR_MAX_PAGE_DIMENSION_PX).
+# Taille max du document (octets, avant base64) ; aligner sur MAX_IMPORT_FILE_SIZE_MB.
+max_input_bytes: 10485760
+max_page_pixels: 25000000
+max_page_dimension_px: 8000

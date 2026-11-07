@@ -10,12 +10,13 @@ qualite.
 from __future__ import annotations
 
 import io
+import math
 from typing import List
 
 import cv2
 import fitz  # PyMuPDF
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Resolution de rasterisation des PDF. 200 DPI est un compromis courant pour
 # du texte de CV (net pour l'OCR sans generer des images demesurees).
@@ -27,9 +28,16 @@ RASTER_DPI = 200
 # portee a 2000 px. Au-dela (2600 px) la confiance redescend, l'interpolation
 # n'ajoutant plus d'information mais amplifiant le bruit.
 _MIN_DIMENSION_PX = 2000
+# Plafond du grand cote (~A4 a 255 DPI) : une photo de telephone (4000 px et
+# plus) est reduite avant deskew et OCR, sans perte utile pour du texte de CV.
+_MAX_DIMENSION_PX = 3000
 _LOW_CONTRAST_STD_THRESHOLD = 40.0
 _MIN_DESKEW_ANGLE = 0.5
 _MAX_DESKEW_ANGLE = 20.0
+
+
+class PageTooLargeError(Exception):
+    """Une page depasse le plafond de pixels/dimensions du runtime."""
 
 
 class TooManyPagesError(Exception):
@@ -40,30 +48,73 @@ class TooManyPagesError(Exception):
         super().__init__(f"PDF de {page_count} pages, au-dela de la limite du runtime.")
 
 
-def rasterize_pdf(content: bytes, max_pages: int) -> List[np.ndarray]:
+def _page_zoom(width_pt: float, height_pt: float, max_pixels: int, max_dimension: int) -> float:
+    """Zoom de rasterisation : 200 DPI, reduit pour respecter les plafonds.
+
+    Leve `PageTooLargeError` si meme a 72 DPI (zoom 1.0) la page depasserait
+    le plafond de pixels ou de dimension : on refuse avant toute allocation.
+    """
+    if not (math.isfinite(width_pt) and math.isfinite(height_pt)) or width_pt <= 0 or height_pt <= 0:
+        raise PageTooLargeError("dimensions de page invalides")
+    # 0.999 : PyMuPDF arrondit la taille du pixmap vers le haut, on garde une
+    # marge pour que le plafond ne soit jamais depasse de quelques pixels.
+    zoom = min(
+        RASTER_DPI / 72.0,
+        0.999 * math.sqrt(max_pixels / (width_pt * height_pt)),
+        0.999 * max_dimension / max(width_pt, height_pt),
+    )
+    if zoom < 1.0:
+        raise PageTooLargeError("page trop grande")
+    return zoom
+
+
+def rasterize_pdf(
+    content: bytes,
+    max_pages: int,
+    max_pixels: int = 25_000_000,
+    max_dimension: int = 8000,
+) -> List[np.ndarray]:
     """Convertit chaque page d'un PDF en image RGB via PyMuPDF.
 
     Rejette explicitement un document trop long plutot que de le tronquer en
     silence : le nombre de pages est verifie avant toute rasterisation, pour
     ne pas depenser de calcul sur des pages qui seront de toute facon
-    rejetees.
+    rejetees. La taille de chaque page est elle aussi verifiee AVANT
+    `get_pixmap` (un PDF de quelques Ko peut declarer une page geante) : le
+    DPI est reduit pour tenir dans `max_pixels`, sinon `PageTooLargeError`.
     """
     pages: List[np.ndarray] = []
     with fitz.open(stream=content, filetype="pdf") as document:
         if document.page_count > max_pages:
             raise TooManyPagesError(document.page_count)
-        zoom = RASTER_DPI / 72.0
-        matrix = fitz.Matrix(zoom, zoom)
-        for page in document:
+        # Controle de TOUTES les pages avant de rasteriser la premiere.
+        zooms = [
+            _page_zoom(page.rect.width, page.rect.height, max_pixels, max_dimension) for page in document
+        ]
+        for page, zoom in zip(document, zooms):
+            matrix = fitz.Matrix(zoom, zoom)
             pixmap = page.get_pixmap(matrix=matrix, colorspace=fitz.csRGB, alpha=False)
             array = np.frombuffer(pixmap.samples, dtype=np.uint8).reshape(pixmap.height, pixmap.width, 3)
             pages.append(array.copy())
     return pages
 
 
-def decode_image(content: bytes) -> np.ndarray:
-    """Decode une image brute (PNG/JPEG) en tableau RGB."""
+def decode_image(content: bytes, max_pixels: int = 25_000_000, max_dimension: int = 8000) -> np.ndarray:
+    """Decode une image brute (PNG/JPEG) en tableau RGB.
+
+    Taille controlee avant tout decodage des pixels ; l'orientation EXIF est
+    appliquee (une rotation EXIF inverse largeur et hauteur : on recontrole).
+    """
+
+    def _check(size) -> None:
+        width, height = size
+        if width <= 0 or height <= 0 or width * height > max_pixels or max(width, height) > max_dimension:
+            raise PageTooLargeError("image trop grande")
+
     with Image.open(io.BytesIO(content)) as image:
+        _check(image.size)
+        image = ImageOps.exif_transpose(image)
+        _check(image.size)
         return np.array(image.convert("RGB"))
 
 
@@ -74,10 +125,14 @@ def _deskew_angle(gray: np.ndarray) -> float:
     if coords is None or len(coords) < 50:
         return 0.0
     angle = cv2.minAreaRect(coords)[-1]
-    # cv2.minAreaRect renvoie un angle dans [-90, 0) : on le ramene a une
-    # rotation de faible amplitude autour de l'horizontale.
-    if angle < -45:
-        angle = 90 + angle
+    # La convention de cv2.minAreaRect depend de la version d'OpenCV : (0, 90]
+    # depuis 4.5.1 (4.10 ici), [-90, 0) avant. Dans les deux cas on ramene
+    # l'angle a une rotation de faible amplitude dans [-45, 45] autour de
+    # l'horizontale (un rectangle a 90 degres est un rectangle droit).
+    if angle > 45:
+        angle -= 90
+    elif angle < -45:
+        angle += 90
     return angle
 
 
@@ -95,13 +150,18 @@ def _rotate(image: np.ndarray, angle: float) -> np.ndarray:
     )
 
 
-def _upscale_if_small(image: np.ndarray) -> np.ndarray:
+def _fit_dimensions(image: np.ndarray) -> np.ndarray:
+    """Agrandit une image trop petite, reduit une image trop grande (grand cote)."""
     height, width = image.shape[:2]
-    if max(height, width) >= _MIN_DIMENSION_PX:
+    longest = max(height, width)
+    if longest < _MIN_DIMENSION_PX:
+        scale, interpolation = _MIN_DIMENSION_PX / longest, cv2.INTER_LANCZOS4
+    elif longest > _MAX_DIMENSION_PX:
+        scale, interpolation = _MAX_DIMENSION_PX / longest, cv2.INTER_AREA
+    else:
         return image
-    scale = _MIN_DIMENSION_PX / max(height, width)
     new_size = (int(width * scale), int(height * scale))
-    return cv2.resize(image, new_size, interpolation=cv2.INTER_LANCZOS4)
+    return cv2.resize(image, new_size, interpolation=interpolation)
 
 
 def _enhance_contrast_if_low(image: np.ndarray, gray: np.ndarray) -> np.ndarray:
@@ -117,7 +177,7 @@ def _enhance_contrast_if_low(image: np.ndarray, gray: np.ndarray) -> np.ndarray:
 
 def preprocess(image_rgb: np.ndarray, *, correct_orientation: bool) -> np.ndarray:
     """Applique mise a l'echelle, deskew et contraste, uniquement si necessaire."""
-    image_rgb = _upscale_if_small(image_rgb)
+    image_rgb = _fit_dimensions(image_rgb)
     gray = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2GRAY)
 
     if correct_orientation:

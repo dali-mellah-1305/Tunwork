@@ -191,6 +191,24 @@ def validate(
     return reasons
 
 
+def invented_facts(before: str, after: str) -> List[str]:
+    """Motifs de blocage d'une reecriture de texte libre, sans document CV.
+
+    Reutilise les memes controles que `validate` (chiffres, dates, entites
+    nommees), avec pour seule reference le texte d'origine.
+    """
+    reasons: List[str] = []
+    numbers = sorted(_numbers(after) - _numbers(before))
+    if numbers:
+        reasons.append("Chiffre(s) absent(s) du texte : {0}.".format(", ".join(numbers)))
+    if _dates(before) != _dates(after):
+        reasons.append("Date(s) modifiée(s) ou ajoutée(s).")
+    entities = _new_entities(before, after, set())
+    if entities:
+        reasons.append("Élément(s) absent(s) du texte : {0}.".format(", ".join(entities)))
+    return reasons
+
+
 class CheckedProposal:
     """Une proposition accompagnee du verdict du validateur."""
 

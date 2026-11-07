@@ -39,15 +39,18 @@ def test_real_service_extracts_synthetic_corpus(filename: str) -> None:
         path.read_bytes(), "pdf" if path.suffix.lower() == ".pdf" else "image"
     )
 
-    assert document.engine == "PaddleOCR"
+    assert document.engine.startswith("PaddleOCR")
     assert document.pages
     assert all(block.block_id.startswith(f"p{page.page_number}:b") for page in document.pages for block in page.blocks)
-    # PaddleOCR documente une confiance de reconnaissance reelle par ligne :
-    # elle doit etre presente et bornee.
+    # PP-OCRv5 (defaut) fournit une confiance de reconnaissance reelle par
+    # ligne : presente et bornee. VL-1.5 n'en fournit aucune.
     all_confidences = [
         block.ocr_confidence for page in document.pages for block in page.blocks if block.ocr_confidence is not None
     ]
-    assert all_confidences, "Aucun bloc n'a de confiance OCR : le contrat de reconnaissance a change ?"
+    if document.engine == "PaddleOCR-VL-1.5":
+        assert not all_confidences
+    else:
+        assert all_confidences
     assert all(0.0 <= confidence <= 1.0 for confidence in all_confidences)
 
     folded_text = _fold(document.raw_text)

@@ -3,6 +3,7 @@ fournisseur configure, et degrade proprement (jamais de fonctionnalite
 simulee) si le service n'est pas configure ou ne repond pas.
 """
 
+import base64
 import json
 import logging
 import re
@@ -13,8 +14,9 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError
 
 from app.core.config import settings
 from app.models_mongo.cv import Cv
+from app.services import pipeline_timing
 from app.services.ai import prompts, usage_context
-from app.services.ai.client import get_baseten_client, get_client, get_gemini_client, get_openrouter_client
+from app.services.ai.client import get_gemini_clients
 
 logger = logging.getLogger("tunwork.ai")
 
@@ -23,7 +25,9 @@ logger = logging.getLogger("tunwork.ai")
 # le budget par defaut (1024) tronquerait la reponse JSON d'un CV consequent
 # et la rendrait imparsable (`_extract_json` echouerait). Les autres actions
 # (resume, reformulation, amelioration) restent sur le defaut, plus rapide.
-PARSE_CV_MAX_TOKENS = 8192
+# Relevee de 8192 : un CV de 2-3 pages avec une preuve par valeur depasse
+# couramment 6 000 tokens de sortie (reponse tronquee observee).
+PARSE_CV_MAX_TOKENS = 16384
 PARSE_CV_MAX_INPUT_CHARS = 60000
 
 
@@ -43,6 +47,15 @@ class AIResponseTruncatedError(AIServiceUnavailableError):
     """Le fournisseur a coupe la reponse JSON avant sa fin."""
 
 
+class AIInvalidJSONError(AIServiceUnavailableError):
+    """La reponse n'est pas un objet JSON : eligible a l'unique relance du parsing de CV."""
+
+
+# Marge gardee sous l'echeance globale d'un import pour la validation et
+# l'ecriture MongoDB qui suivent l'appel LLM.
+_PIPELINE_MARGIN_SECONDS = 2.0
+
+
 def is_configured() -> bool:
     return bool(_build_attempt_chain())
 
@@ -50,41 +63,32 @@ def is_configured() -> bool:
 class _Tier:
     """Un maillon de la chaine de fallback : un modele appelable via un client donne."""
 
-    __slots__ = ("role", "provider", "model", "client", "stream")
+    __slots__ = ("role", "provider", "model", "client", "stream", "key_index")
 
-    def __init__(self, role: str, provider: str, model: str, client: Any, stream: bool):
+    def __init__(self, role: str, provider: str, model: str, client: Any, stream: bool, key_index: int = 0):
         self.role = role
         self.provider = provider
         self.model = model
         self.client = client
         self.stream = stream
+        # Position de la cle dans le pool : seule information journalisee sur la cle.
+        self.key_index = key_index
 
 
 def _build_attempt_chain() -> List[_Tier]:
-    """Construit la chaine ordonnee : GLM-5.3, GLM-5.2, Gemini, puis OpenRouter.
+    """Construit la chaine ordonnee a la maniere de Cavi : modeles x cles.
 
-    Un palier non configure est omis. Chaque palier a son propre timeout
-    (voir client.py) ; des qu'un appel echoue ou depasse ce delai, le palier
-    suivant prend le relais sans jamais introduire de round-robin.
+    Chaque modele (GEMINI_MODEL puis GEMINI_FALLBACK_MODELS) est essaye avec
+    chaque cle du pool avant de passer au modele suivant. Sans cle, la chaine
+    est vide. La bascule reste classifiee (`_fallback_reason`), jamais un
+    round-robin.
     """
+    clients = get_gemini_clients()
     chain: List[_Tier] = []
-
-    baseten_client = get_baseten_client()
-    if baseten_client is not None:
-        chain.append(_Tier("primary", "baseten", settings.BASETEN_MODEL, baseten_client, stream=True))
-
-    nvidia_client = get_client()
-    if nvidia_client is not None and settings.AI_MODEL.strip():
-        chain.append(_Tier("fallback", "nvidia", settings.AI_MODEL, nvidia_client, stream=False))
-
-    gemini_client = get_gemini_client()
-    if gemini_client is not None:
-        chain.append(_Tier("fallback", "gemini", settings.GEMINI_MODEL, gemini_client, stream=False))
-
-    openrouter_client = get_openrouter_client()
-    if openrouter_client is not None:
-        chain.append(_Tier("fallback", "openrouter", settings.OPENROUTER_MODEL, openrouter_client, stream=False))
-
+    for model in settings.gemini_models:
+        for key_index, client in enumerate(clients):
+            role = "primary" if not chain else "fallback"
+            chain.append(_Tier(role, "gemini", model, client, stream=False, key_index=key_index))
     return chain
 
 
@@ -116,7 +120,7 @@ def _provider_error_code(exc: Exception) -> Optional[str]:
 
 
 def _fallback_reason(exc: Exception) -> Optional[str]:
-    """Classifie explicitement les seules erreurs autorisant GLM-5.2.
+    """Classifie explicitement les seules erreurs autorisant un modele de repli.
 
     Les erreurs d'authentification, de validation, metier ou de programmation
     locale restent non eligibles. Un HTTP 400/422 ne bascule que si le code
@@ -144,6 +148,11 @@ def _fallback_reason(exc: Exception) -> Optional[str]:
     if exc.status_code >= 500:
         return "provider_server_error"
     return None
+
+
+_MODEL_LEVEL_REASONS = (
+    {"provider_server_error", "model_unavailable"} | _TOKEN_LIMIT_ERROR_CODES | _MODEL_UNAVAILABLE_ERROR_CODES
+)
 
 
 def _is_fallback_worthy(exc: Exception) -> bool:
@@ -182,7 +191,7 @@ def _usage_outcome(finish_reason: Optional[str], content: Optional[str]) -> str:
 
 
 def _consume_stream(stream: Any) -> Tuple[str, Optional[str], Any]:
-    """Agrege le flux Baseten sans exposer de contenu partiel aux routes JSON."""
+    """Agrege un flux sans exposer de contenu partiel aux routes JSON."""
     fragments: List[str] = []
     finish_reason: Optional[str] = None
     usage: Any = None
@@ -220,36 +229,62 @@ def _read_response(tier: _Tier, response: Any) -> Tuple[Optional[str], Optional[
 
 def _complete_with_model(
     system_prompt: str,
-    user_content: str,
+    user_content: Any,
     max_tokens: int = 1024,
     temperature: float = 0.7,
+    *,
+    call_timeout: Optional[float] = None,
+    chain_budget: Optional[float] = None,
+    **extra_create_kwargs: Any,
 ) -> Tuple[str, str]:
     """Comme `_complete`, mais renvoie aussi le modele qui a effectivement repondu.
 
-    Baseten/GLM-5.3-Flash est toujours prioritaire lorsqu'il est configure.
-    GLM-5.2 puis Gemini ne sont appeles qu'apres une panne classifiee comme
+    GEMINI_MODEL est toujours essaye en premier, avec chaque cle du pool. Les
+    paliers suivants ne sont appeles qu'apres une panne classifiee comme
     eligible, une limite de tokens bloquante, ou une reponse vide (deja
-    consideree comme inexploitable par l'architecture existante). Le SDK de
-    chaque provider effectue ses retries configures avant la bascule.
+    consideree comme inexploitable par l'architecture existante). Une cle
+    rejetee (401/403) bascule sur la cle suivante. L'ensemble reste borne par
+    GEMINI_CHAIN_BUDGET_SECONDS (ou `chain_budget`), chaque appel par
+    GEMINI_TIMEOUT_SECONDS (ou `call_timeout`). `user_content` est un texte, ou
+    une liste de parties OpenAI (texte + image).
     """
     chain = _build_attempt_chain()
     if not chain:
         raise AIServiceUnavailableError("Le service IA n'est pas configure.")
+    budget_seconds = settings.GEMINI_CHAIN_BUDGET_SECONDS if chain_budget is None else chain_budget
+    per_call_seconds = float(settings.GEMINI_TIMEOUT_SECONDS if call_timeout is None else call_timeout)
 
-    if chain[0].role == "fallback":
-        logger.warning(
-            "llm primary_unavailable primary_provider=baseten primary_model=%s "
-            "fallback_used=true fallback_provider=%s fallback_model=%s "
-            "fallback_reason=primary_not_configured",
-            settings.BASETEN_MODEL,
-            chain[0].provider,
-            chain[0].model,
-        )
-
+    chain_started_at = time.monotonic()
     last_exc: Optional[Exception] = None
+    # Modeles ecartes apres une panne du MODELE (surcharge 5xx, indisponible,
+    # limite de tokens, reponse vide) : une autre cle du meme modele
+    # echouerait pareil et consommerait le budget (observe : 503 "high demand"
+    # repetes sur chaque cle). Seules les pannes de CLE (429, 401/403) passent
+    # a la cle suivante du meme modele. Un timeout ou une erreur reseau
+    # essaie aussi la cle suivante, dans la limite du budget total.
+    skipped_models: set = set()
+
+    def _following(attempt_index: int) -> Tuple[Optional[_Tier], Optional[str]]:
+        following = next((t for t in chain[attempt_index + 1:] if t.model not in skipped_models), None)
+        label = "{0}/{1}#key{2}".format(following.provider, following.model, following.key_index) if following else None
+        return following, label
+
     for attempt, tier in enumerate(chain):
-        is_last_attempt = attempt == len(chain) - 1
-        next_label = "{0}/{1}".format(chain[attempt + 1].provider, chain[attempt + 1].model) if not is_last_attempt else None
+        if tier.model in skipped_models:
+            continue
+        next_tier, next_label = _following(attempt)
+        is_last_attempt = next_tier is None
+        remaining = budget_seconds - (time.monotonic() - chain_started_at)
+        # Dans un import de CV borne (pipeline_timing), l'echeance globale prime.
+        pipeline_remaining = pipeline_timing.remaining_seconds()
+        if pipeline_remaining is not None:
+            remaining = min(remaining, pipeline_remaining - _PIPELINE_MARGIN_SECONDS)
+        if remaining <= 0:
+            logger.error(
+                "llm chain_budget_exhausted provider=%s next_model=%s key_index=%d budget_s=%d",
+                tier.provider, tier.model, tier.key_index, budget_seconds,
+            )
+            raise AIServiceUnavailableError("Le service IA est momentanement indisponible.") from last_exc
         started_at = time.monotonic()
         try:
             create_kwargs: Dict[str, Any] = dict(
@@ -261,29 +296,30 @@ def _complete_with_model(
                 temperature=temperature,
                 max_tokens=max_tokens,
                 stream=tier.stream,
+                timeout=min(per_call_seconds, remaining),
+                **extra_create_kwargs,
             )
-            if tier.provider == "baseten":
-                create_kwargs.update(
-                    top_p=1,
-                    presence_penalty=0,
-                    frequency_penalty=0,
-                    stream_options={
-                        "include_usage": True,
-                        "continuous_usage_stats": True,
-                    },
-                )
             response = tier.client.chat.completions.create(**create_kwargs)
             content, finish_reason, usage = _read_response(tier, response)
         except Exception as exc:  # pragma: no cover - depend du reseau / fournisseur
             latency_ms = round((time.monotonic() - started_at) * 1000)
             fallback_reason = _fallback_reason(exc)
+            if (fallback_reason is None and next_tier is not None and next_tier.key_index != tier.key_index
+                    and isinstance(exc, APIStatusError) and exc.status_code in (401, 403)):
+                # Cle du pool revoquee ou invalide : une autre cle peut repondre.
+                fallback_reason = "key_rejected"
+            if fallback_reason in _MODEL_LEVEL_REASONS:
+                skipped_models.add(tier.model)
+                next_tier, next_label = _following(attempt)
+                is_last_attempt = next_tier is None
             if not is_last_attempt and fallback_reason is not None:
                 logger.warning(
-                    "llm tier_failed provider=%s model=%s "
+                    "llm tier_failed provider=%s model=%s key_index=%d "
                     "fallback_used=true fallback_target=%s fallback_reason=%s "
                     "error_type=%s status_code=%s latency_ms=%d",
                     tier.provider,
                     tier.model,
+                    tier.key_index,
                     next_label,
                     fallback_reason,
                     type(exc).__name__,
@@ -317,6 +353,11 @@ def _complete_with_model(
             outcome=_usage_outcome(finish_reason, content),
             latency_ms=latency_ms,
         )
+        if finish_reason == "length" or not content or not content.strip():
+            # Limite de tokens ou reponse vide : propre au modele, pas a la cle.
+            skipped_models.add(tier.model)
+            next_tier, next_label = _following(attempt)
+            is_last_attempt = next_tier is None
         if finish_reason == "length":
             if not is_last_attempt:
                 logger.warning(
@@ -371,8 +412,10 @@ def _complete_with_model(
     raise AIServiceUnavailableError("Le service IA est momentanement indisponible.") from last_exc
 
 
-def _complete(system_prompt: str, user_content: str, max_tokens: int = 1024) -> str:
-    content, _model = _complete_with_model(system_prompt, user_content, max_tokens=max_tokens)
+def _complete(system_prompt: str, user_content: str, max_tokens: int = 1024, temperature: float = 0.7) -> str:
+    content, _model = _complete_with_model(
+        system_prompt, user_content, max_tokens=max_tokens, temperature=temperature
+    )
     return content
 
 
@@ -417,28 +460,106 @@ def _extract_json(raw: str) -> Dict[str, Any]:
                 return parsed
         except json.JSONDecodeError:
             pass
-    raise AIServiceUnavailableError("La reponse du service IA n'a pas pu etre interpretee.")
+    raise AIInvalidJSONError("La reponse du service IA n'a pas pu etre interpretee.")
 
 
-def parse_cv_text(raw_text: str) -> Dict[str, Any]:
+def complete_text(system_prompt: str, user_content: str, *, max_tokens: int = 1024, temperature: float = 0.7) -> str:
+    """API publique : reponse texte via la chaine canonique (repli, budget, suivi des tokens)."""
+    return _complete(system_prompt, user_content, max_tokens=max_tokens, temperature=temperature)
+
+
+def complete_json(
+    system_prompt: str, user_content: str, *, max_tokens: int, temperature: float = 0.7
+) -> Dict[str, Any]:
+    """API publique : reponse JSON (objet) via la chaine canonique.
+
+    Leve `AIServiceUnavailableError` si la reponse n'est pas un objet JSON.
+    """
+    return _extract_json(_complete(system_prompt, user_content, max_tokens=max_tokens, temperature=temperature))
+
+
+def _parse_cv_request_options() -> Dict[str, Any]:
+    """Schema JSON impose au fournisseur, et effort de raisonnement si configure."""
+    options: Dict[str, Any] = {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "cv_import", "schema": prompts.PARSE_CV_RESPONSE_SCHEMA},
+        }
+    }
+    if settings.GEMINI_PARSE_REASONING_EFFORT.strip():
+        options["reasoning_effort"] = settings.GEMINI_PARSE_REASONING_EFFORT.strip()
+    return options
+
+
+def parse_cv_text(raw_text: str, correction: Optional[str] = None) -> Dict[str, Any]:
+    """Un appel LLM structurant le CV ; `correction` = retour de validation pour l'unique relance."""
     if len(raw_text) > PARSE_CV_MAX_INPUT_CHARS:
         raise CVTextTooLongError(
             "Le texte extrait depasse {0} caracteres.".format(PARSE_CV_MAX_INPUT_CHARS)
         )
+    system_prompt = prompts.parse_cv_system_prompt()
+    if correction:
+        # Hors des balises du document : c'est une consigne, pas une donnee.
+        system_prompt += (
+            "\n\nCORRECTION OBLIGATOIRE : ta reponse precedente a ete rejetee par la validation "
+            "du schema ({0}). Renvoie l'objet JSON complet en respectant ces contraintes.".format(correction)
+        )
+    # Le texte du CV est une DONNEE : delimite pour que le prompt systeme puisse
+    # demander au modele de ne jamais y obeir. Une balise fermante forgee dans
+    # le document est neutralisee (le contenu reste lisible).
+    safe_text = raw_text.replace("</document_ocr>", "[/document_ocr]")
     content, model = _complete_with_model(
-        prompts.parse_cv_system_prompt(),
-        raw_text,
+        system_prompt,
+        "<document_ocr>\n{0}\n</document_ocr>".format(safe_text),
         max_tokens=PARSE_CV_MAX_TOKENS,
         temperature=0,
+        call_timeout=settings.GEMINI_PARSE_TIMEOUT_SECONDS,
+        **_parse_cv_request_options(),
     )
     result = _extract_json(content)
-    if model != settings.BASETEN_MODEL:
+    if model != settings.GEMINI_MODEL:
         # Signale au flux d'import qu'un modele different du primaire nominal a
         # structure ce CV, pour que l'utilisateur en soit discretement
         # informe (cf. cv_import_service.build_draft) plutot que de laisser
         # croire que le modele nominal a repondu.
         result["_ai_fallback_model"] = model
     return result
+
+
+def transcribe_page_image(image_jpeg: bytes) -> Tuple[List[Dict[str, str]], Any, str]:
+    """OCR par vision d'une page : blocs `{label, text}` dans l'ordre de lecture, boite brute
+    de la photo d'identite (`photo_box`, a valider par l'appelant) et modele utilise.
+
+    Passe par la chaine canonique (repli modeles/cles, budget, suivi des tokens).
+    Ne journalise jamais l'image ni le texte reconnu.
+    """
+    options: Dict[str, Any] = {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "cv_ocr", "schema": prompts.OCR_VISION_RESPONSE_SCHEMA},
+        }
+    }
+    if settings.GEMINI_PARSE_REASONING_EFFORT.strip():
+        options["reasoning_effort"] = settings.GEMINI_PARSE_REASONING_EFFORT.strip()
+    data_url = "data:image/jpeg;base64," + base64.b64encode(image_jpeg).decode("ascii")
+    content, model = _complete_with_model(
+        prompts.ocr_vision_system_prompt(),
+        [
+            {"type": "text", "text": "Transcris cette page de CV."},
+            {"type": "image_url", "image_url": {"url": data_url}},
+        ],
+        max_tokens=PARSE_CV_MAX_TOKENS,
+        temperature=0,
+        call_timeout=settings.OCR_VISION_TIMEOUT_SECONDS,
+        chain_budget=settings.OCR_VISION_BUDGET_SECONDS,
+        **options,
+    )
+    result = _extract_json(content)
+    blocks = result.get("blocks")
+    if not isinstance(blocks, list):
+        raise AIInvalidJSONError("La transcription ne contient pas de blocs.")
+    valid_blocks = [block for block in blocks if isinstance(block, dict) and isinstance(block.get("text"), str)]
+    return valid_blocks, result.get("photo_box"), model
 
 
 def build_profile_text(

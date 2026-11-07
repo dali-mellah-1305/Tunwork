@@ -43,13 +43,15 @@ export default function ImportCvPage() {
       <div className={styles.header}>
         <h1 className={styles.title}>Importer mon ancien CV</h1>
         <p className={styles.description}>
-          Déposez un CV existant (PDF, DOCX, PNG, JPG ou JPEG) : nous en extrayons les informations pour préremplir
-          votre profil, y compris pour un CV scanné ou photographié grâce à la reconnaissance de texte. Rien n&rsquo;est
-          jamais considéré comme définitif — vous pourrez corriger chaque information avant de continuer.
+          Déposez un CV existant (PDF, DOC, DOCX, PNG, JPG ou JPEG) : nous en extrayons les informations pour
+          préremplir votre profil, y compris pour un CV scanné ou photographié grâce à la reconnaissance de texte. Rien
+          n&rsquo;est jamais considéré comme définitif — vous pourrez corriger chaque information avant de continuer.
         </p>
         <p className={styles.privacy}>
-          🔒 Le fichier n&rsquo;est jamais stocké : le texte est extrait (au besoin par reconnaissance de texte) puis le
-          fichier est immédiatement jeté.
+          🔒 Le fichier n&rsquo;est jamais conservé : il est analysé puis supprimé à la fin du traitement. Le texte
+          extrait, ainsi que l&rsquo;image des pages scannées ou photographiées, est transmis à notre fournisseur
+          d&rsquo;IA pour lire et structurer votre CV. Le résultat de l&rsquo;analyse est effacé automatiquement après
+          24 heures, sauf ce que vous enregistrez dans votre CV.
         </p>
       </div>
 

@@ -1,31 +1,14 @@
-# Runtime CPU isole du backend FastAPI.
-#
-# paddlepaddle==3.0.0 est INCOMPATIBLE avec paddleocr==3.7.0 sur ce poste :
-# l'instanciation du pipeline echoue (`ValueError: (InvalidArgument) Type of
-# attribute: strides is not right`, format PIR trop ancien). 3.3.1 est la
-# derniere version encore publiee en roue Windows cp39 (Python 3.9) au moment
-# de l'ecriture et resout ce probleme ; verifiee par une inference reelle sur
-# ce poste (voir ocr-runtime/README.md).
-#
-# Meme apres cette montee de version, l'execution reelle (pas seulement le
-# chargement du modele) echoue encore sur ce poste avec l'acceleration oneDNN
-# par defaut (`NotImplementedError: ConvertPirAttribute2RuntimeAttribute not
-# support [...]`, quel que soit le modele de detection teste, mobile compris)
-# : `server.py` desactive donc oneDNN via la variable d'environnement
-# `PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=False`, AVANT tout import de paddle -
-# ne jamais retirer ce reglage sans revalider une inference reelle sur ce
-# materiel.
+# Separate runtime, Python >= 3.10. CPU installation; use a dedicated
+# environment and a compatible paddlepaddle-gpu wheel for GPU deployments.
 paddlepaddle==3.3.1
-paddleocr==3.7.0
-
-# Rasterisation PDF -> image. Choisi plutot que pdf2image pour ne pas ajouter
-# de dependance binaire externe (poppler) sur ce poste Windows. 1.26.4 est la
-# derniere version encore publiee en roue win_amd64 cp39 ; les versions
-# suivantes exigent Python >= 3.10.
+paddleocr[doc-parser]==3.7.0
 pymupdf==1.26.4
-
-# Serveur HTTP du runtime : memes versions que le backend, deja validees sur
-# ce poste.
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
 PyYAML==6.0.2
+# Dependances directement importees par server.py / preprocessing.py, jusque-la
+# seulement transitives (via paddleocr/paddlex). Versions validees avec les
+# tests ocr-runtime/tests (deskew dependant de la convention d'angle d'OpenCV).
+opencv-contrib-python==4.10.0.84
+numpy==2.3.5
+pillow==12.3.0

@@ -7,23 +7,23 @@ import styles from "./ImportDropzone.module.css";
 
 const ACCEPTED_TYPES = [
   "application/pdf",
+  "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "image/png",
   "image/jpeg",
   "image/jpg",
 ];
-const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".png", ".jpg", ".jpeg"];
-const LEGACY_DOC_TYPES = ["application/msword"];
-const LEGACY_DOC_EXTENSIONS = [".doc"];
+const ACCEPTED_EXTENSIONS = [".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg"];
+// Doit rester egal a MAX_IMPORT_FILE_SIZE_MB (backend/app/core/config.py) : le
+// backend reste l'autorite (413) ; cette valeur n'est qu'un controle de confort.
 const MAX_SIZE_MB = 10;
 
-const UNSUPPORTED_FORMAT_MESSAGE = "Format de fichier non supporté. Formats acceptés : PDF, PNG, JPG, JPEG et DOCX.";
-const LEGACY_DOC_MESSAGE =
-  "Le format .doc (Word 97-2003) n'est pas pris en charge. Enregistrez votre document au format .docx ou PDF dans Word (Fichier > Enregistrer sous), puis réimportez-le.";
+const UNSUPPORTED_FORMAT_MESSAGE =
+  "Format de fichier non supporté. Formats acceptés : PDF, DOC, DOCX, PNG, JPG et JPEG.";
 
-// Sequence simulee cote client : l'import est un seul appel HTTP synchrone
-// (pas de flux de progression reel depuis le backend), mais l'attente peut
-// depasser la minute en cas d'OCR + structuration IA. Des etapes qui avancent
+// Sequence simulee cote client : le job d'import ne remonte que son statut
+// (queued/running/done), pas d'etape detaillee, et l'attente peut atteindre
+// deux minutes en cas d'OCR + structuration IA. Des etapes qui avancent
 // donnent un retour honnete sans necessiter un canal SSE/WebSocket dedie.
 // Le dernier libelle reste affiche indefiniment si l'appel prend plus longtemps
 // que prevu, plutot que de boucler ou de sembler bloque.
@@ -39,12 +39,6 @@ interface ImportDropzoneProps {
   onFileSelected: (file: File) => void;
   isUploading: boolean;
   error: string | null;
-}
-
-function isLegacyDocFile(file: File): boolean {
-  if (LEGACY_DOC_TYPES.includes(file.type)) return true;
-  const lower = file.name.toLowerCase();
-  return LEGACY_DOC_EXTENSIONS.some((extension) => lower.endsWith(extension));
 }
 
 function isAcceptedFile(file: File): boolean {
@@ -83,10 +77,6 @@ export function ImportDropzone({ onFileSelected, isUploading, error }: ImportDro
     // Le backend applique la meme tolerance (Content-Type puis extension),
     // donc le frontend ne doit pas etre plus strict (cf. `validateFile`
     // qui ne testait que le MIME et rejetait a tort ces fichiers valides).
-    if (isLegacyDocFile(file)) {
-      setLocalError(LEGACY_DOC_MESSAGE);
-      return;
-    }
     if (!isAcceptedFile(file)) {
       setLocalError(UNSUPPORTED_FORMAT_MESSAGE);
       return;
@@ -150,7 +140,8 @@ export function ImportDropzone({ onFileSelected, isUploading, error }: ImportDro
               {progressLabel}
             </p>
             <p className={styles.hint}>
-              Cette opération peut prendre jusqu&rsquo;à une minute pour un CV scanné ou photographié.
+              L&rsquo;analyse d&rsquo;un CV prend jusqu&rsquo;à deux minutes (quelques secondes pour un PDF
+              texte ou un document Word). Ne fermez pas cette page.
             </p>
           </>
         ) : (
@@ -173,7 +164,7 @@ export function ImportDropzone({ onFileSelected, isUploading, error }: ImportDro
         )}
       </div>
 
-      <p className={styles.hint}>Formats acceptés : PDF, PNG, JPG, JPEG, DOCX — {MAX_SIZE_MB} Mo maximum.</p>
+      <p className={styles.hint}>Formats acceptés : PDF, DOC, DOCX, PNG, JPG, JPEG — {MAX_SIZE_MB} Mo maximum.</p>
       {displayError ? (
         <div className={styles.error} role="alert">
           <span className={styles.errorIcon} aria-hidden="true">

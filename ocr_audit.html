@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCR Architecture &amp; Engineering Audit</title>
+<style>
+:root{
+  --bg:#0F172A; --card:#111827; --card2:#172033; --border:#334155;
+  --be:#3B82F6; --ocr:#F59E0B; --ai:#8B5CF6; --db:#10B981; --risk:#EF4444; --ext:#64748B;
+  --be-bg:rgba(59,130,246,.15); --ocr-bg:rgba(245,158,11,.15); --ai-bg:rgba(139,92,246,.17);
+  --db-bg:rgba(16,185,129,.15); --risk-bg:rgba(239,68,68,.14); --ext-bg:rgba(100,116,139,.18);
+  --text:#E2E8F0; --muted:#94A3B8; --code-bg:#0B1220; --link:#7DB3FF; --shadow:0 1px 2px rgba(0,0,0,.35);
+  --k:#C4B5FD; --s:#86EFAC; --c:#64748B; --n:#FCD34D;
+}
+:root[data-theme="light"]{
+  --bg:#F1F5F9; --card:#FFFFFF; --card2:#F8FAFC; --border:#CBD5E1;
+  --be:#2563EB; --ocr:#D97706; --ai:#7C3AED; --db:#059669; --risk:#DC2626; --ext:#64748B;
+  --be-bg:rgba(37,99,235,.10); --ocr-bg:rgba(217,119,6,.12); --ai-bg:rgba(124,58,237,.10);
+  --db-bg:rgba(5,150,105,.10); --risk-bg:rgba(220,38,38,.09); --ext-bg:rgba(100,116,139,.12);
+  --text:#0F172A; --muted:#475569; --code-bg:#F1F5F9; --link:#1D4ED8; --shadow:0 1px 2px rgba(15,23,42,.08);
+  --k:#6D28D9; --s:#047857; --c:#64748B; --n:#B45309;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--link)}
+code,pre,.ref{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+code{font-size:.88em;background:var(--code-bg);border:1px solid var(--border);border-radius:4px;padding:1px 5px}
+.ref{font-size:.82em;background:var(--code-bg);border:1px dashed var(--border);border-radius:4px;padding:1px 6px;color:var(--muted);white-space:normal;word-break:break-all}
+
+/* layout */
+.side{position:fixed;inset:0 auto 0 0;width:292px;background:var(--card);border-right:1px solid var(--border);overflow-y:auto;padding:18px 14px 28px;z-index:20}
+.side h1{font-size:14px;margin:0 0 2px;letter-spacing:.2px}
+.side .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+.side ol{list-style:none;margin:0;padding:0}
+.side li a{display:flex;gap:8px;padding:5px 8px;border-radius:6px;text-decoration:none;color:var(--muted);font-size:13px;line-height:1.35}
+.side li a b{min-width:22px;color:var(--muted);font-weight:600;text-align:right}
+.side li a:hover{background:var(--card2);color:var(--text)}
+.side li a.on{background:var(--be-bg);color:var(--text);box-shadow:inset 3px 0 0 var(--be)}
+.tools{display:flex;gap:6px;margin-bottom:12px}
+.btn{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+.btn:hover{border-color:var(--be)}
+.btn.on{background:var(--be-bg);border-color:var(--be)}
+main{margin-left:292px;padding:28px 36px 80px;max-width:1280px}
+.burger{display:none;position:fixed;top:10px;left:10px;z-index:30}
+header.hero{background:linear-gradient(135deg,var(--card) 0%,var(--card2) 100%);border:1px solid var(--border);border-radius:14px;padding:26px 28px;margin-bottom:26px;box-shadow:var(--shadow)}
+header.hero h1{margin:0;font-size:30px;letter-spacing:-.3px}
+header.hero p.sub{margin:4px 0 14px;color:var(--muted);font-size:16px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:13px}
+.meta b{color:var(--text)}
+section{margin:0 0 44px}
+section>h2{font-size:22px;margin:0 0 4px;padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:baseline}
+section>h2 .num{color:var(--be);font-weight:700}
+h3{font-size:16px;margin:24px 0 8px}
+h4{font-size:14px;margin:16px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+p{margin:8px 0}
+ul,ol.l{margin:6px 0 10px;padding-left:22px}
+li{margin:3px 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:12px 0;box-shadow:var(--shadow)}
+.card h3,.card h4{margin-top:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:12px 0}
+.grid>.card{margin:0}
+.kpi{border-left:4px solid var(--be)}
+.kpi.ocr{border-left-color:var(--ocr)}.kpi.ai{border-left-color:var(--ai)}.kpi.db{border-left-color:var(--db)}.kpi.risk{border-left-color:var(--risk)}
+.kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:18px;font-weight:650;margin:2px 0}
+.kpi .d{color:var(--muted);font-size:13px}
+.note{border-left:4px solid var(--be);background:var(--be-bg);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.note.warn{border-color:var(--ocr);background:var(--ocr-bg)}
+.note.risk{border-color:var(--risk);background:var(--risk-bg)}
+.note.ok{border-color:var(--db);background:var(--db-bg)}
+.note.ai{border-color:var(--ai);background:var(--ai-bg)}
+
+/* tables */
+.tw{overflow-x:auto;margin:10px 0;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+th{background:var(--card2);font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td code,td .ref{white-space:normal}
+
+/* badges */
+.bd{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;padding:1px 8px;border-radius:999px;border:1px solid;vertical-align:middle;white-space:nowrap}
+.ev::before{content:"["}.ev::after{content:"]"}
+.ev.c{color:var(--db);border-color:var(--db);background:var(--db-bg)}
+.ev.i{color:var(--ocr);border-color:var(--ocr);background:var(--ocr-bg)}
+.ev.u{color:var(--muted);border-color:var(--ext);background:var(--ext-bg)}
+.sv.crit{color:#fff;background:#991B1B;border-color:#991B1B}
+.sv.high{color:#fff;background:var(--risk);border-color:var(--risk)}
+.sv.med{color:#1a1203;background:var(--ocr);border-color:var(--ocr)}
+.sv.low{color:#fff;background:var(--be);border-color:var(--be)}
+.sv.imp{color:#fff;background:#0D9488;border-color:#0D9488}
+.cls{color:var(--text);border-color:var(--border);background:var(--card2)}
+.cls.can{color:var(--db);border-color:var(--db)}.cls.leg{color:var(--ocr);border-color:var(--ocr)}.cls.unu{color:var(--risk);border-color:var(--risk)}.cls.dup{color:var(--ai);border-color:var(--ai)}
+
+/* code */
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:12.5px;line-height:1.5;margin:10px 0}
+pre .k{color:var(--k)}pre .s{color:var(--s)}pre .c{color:var(--c);font-style:italic}pre .n{color:var(--n)}
+pre.ascii{line-height:1.25;font-size:12px}
+
+/* steps */
+.step{display:grid;grid-template-columns:44px 1fr;gap:12px;margin:10px 0}
+.step .no{width:36px;height:36px;border-radius:50%;background:var(--be-bg);border:2px solid var(--be);display:flex;align-items:center;justify-content:center;font-weight:700}
+.step.ocr .no{background:var(--ocr-bg);border-color:var(--ocr)}
+.step.ai .no{background:var(--ai-bg);border-color:var(--ai)}
+.step.db .no{background:var(--db-bg);border-color:var(--db)}
+.step .body{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+.step h4{margin:0 0 4px;color:var(--text);text-transform:none;letter-spacing:0;font-size:15px}
+
+/* svg */
+.diagram{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;margin:12px 0;overflow-x:auto}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto;min-width:640px}
+svg text{fill:var(--text);font:12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
+svg .m{fill:var(--muted);font-size:11px}
+svg .h{font-weight:650;font-size:13px}
+svg .ctr{text-anchor:middle}
+svg .t2{fill:var(--text);font-size:11.5px}
+svg .rko{fill:none;stroke:var(--risk);stroke-width:1.6;stroke-dasharray:6 4}
+svg .bg{paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
+svg .n-be{fill:var(--be-bg);stroke:var(--be);stroke-width:1.6}
+svg .n-ocr{fill:var(--ocr-bg);stroke:var(--ocr);stroke-width:1.6}
+svg .n-ai{fill:var(--ai-bg);stroke:var(--ai);stroke-width:1.6}
+svg .n-db{fill:var(--db-bg);stroke:var(--db);stroke-width:1.6}
+svg .n-ext{fill:var(--ext-bg);stroke:var(--ext);stroke-width:1.6}
+svg .n-risk{fill:var(--risk-bg);stroke:var(--risk);stroke-width:1.6;stroke-dasharray:6 4}
+svg .grp{fill:none;stroke:var(--border);stroke-width:1.4;stroke-dasharray:3 3}
+svg .e{fill:none;stroke:var(--muted);stroke-width:1.6;marker-end:url(#a-m)}
+svg .e.be{stroke:var(--be);marker-end:url(#a-be)}svg .e.ocr{stroke:var(--ocr);marker-end:url(#a-ocr)}
+svg .e.ai{stroke:var(--ai);marker-end:url(#a-ai)}svg .e.db{stroke:var(--db);marker-end:url(#a-db)}
+svg .e.risk{stroke:var(--risk);marker-end:url(#a-risk);stroke-dasharray:6 4}
+svg .e.ret{stroke-dasharray:5 4}
+svg .life{stroke:var(--border);stroke-width:1.3;stroke-dasharray:4 5}
+svg .rk{fill:var(--risk);font-weight:700;font-size:11px}
+svg .new{fill:var(--db);font-weight:700;font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin:6px 2px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1.6px solid}
+.lg-be{background:var(--be-bg);border-color:var(--be)}.lg-ocr{background:var(--ocr-bg);border-color:var(--ocr)}.lg-ai{background:var(--ai-bg);border-color:var(--ai)}
+.lg-db{background:var(--db-bg);border-color:var(--db)}.lg-risk{background:var(--risk-bg);border-color:var(--risk);border-style:dashed}.lg-ext{background:var(--ext-bg);border-color:var(--ext)}
+
+/* findings */
+.fnd{border-left:5px solid var(--be);padding:0}
+.fnd.s-high{border-left-color:var(--risk)}.fnd.s-med{border-left-color:var(--ocr)}.fnd.s-low{border-left-color:var(--be)}.fnd.s-imp{border-left-color:#0D9488}.fnd.s-crit{border-left-color:#991B1B}
+.fnd summary{cursor:pointer;padding:12px 16px;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fnd summary::-webkit-details-marker{display:none}
+.fnd summary::before{content:"▸";color:var(--muted)}
+.fnd[open] summary::before{content:"▾"}
+.fnd .fid{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+.fnd .ft{font-weight:600;flex:1 1 320px}
+.fnd .fb{padding:0 16px 14px}
+.fnd dl{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;margin:0}
+.fnd dt{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding-top:2px}
+.fnd dd{margin:0}
+.bar{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--border);margin:8px 0}
+.bar span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.tl{margin:10px 0}.tl .row{display:grid;grid-template-columns:210px 1fr 70px;gap:10px;align-items:center;margin:5px 0;font-size:13px}
+.tl .trk{background:var(--card2);border:1px solid var(--border);border-radius:6px;height:18px;position:relative}
+.tl .fill{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--be-bg);border-right:3px solid var(--be)}
+.tl .fill.ocr{background:var(--ocr-bg);border-color:var(--ocr)}.tl .fill.ai{background:var(--ai-bg);border-color:var(--ai)}.tl .fill.risk{background:var(--risk-bg);border-color:var(--risk)}
+.hidden{display:none!important}
+@media (max-width:980px){
+  .side{transform:translateX(-100%);transition:transform .2s}
+  body.nav-open .side{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+  main{margin-left:0;padding:60px 16px 60px}
+  .burger{display:block}
+  .fnd dl{grid-template-columns:1fr}
+  .tl .row{grid-template-columns:1fr 70px}.tl .row>div:first-child{grid-column:1/-1}
+}
+@media print{.side,.burger,.tools{display:none}main{margin:0}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="a-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94A3B8"/></marker>
+  <marker id="a-be" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3B82F6"/></marker>
+  <marker id="a-ocr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#F59E0B"/></marker>
+  <marker id="a-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8B5CF6"/></marker>
+  <marker id="a-db" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#10B981"/></marker>
+  <marker id="a-risk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#EF4444"/></marker>
+</defs></svg>
+
+<button class="btn burger" id="burger" aria-label="Menu">☰ Sommaire</button>
+
+<nav class="side" id="side" aria-label="Table des matières">
+  <h1>OCR Architecture &amp; Engineering Audit</h1>
+  <div class="sub">End-to-End Document Processing Analysis</div>
+  <div class="tools">
+    <button class="btn" id="theme">☀/☾ Thème</button>
+    <button class="btn" id="expand">Tout déplier</button>
+  </div>
+  <ol id="toc">
+    <li><a href="#s1"><b>1</b>Executive Summary</a></li>
+    <li><a href="#s2"><b>2</b>OCR System Overview</a></li>
+    <li><a href="#s3"><b>3</b>Repository OCR Map</a></li>
+    <li><a href="#s4"><b>4</b>OCR Entry Points</a></li>
+    <li><a href="#s5"><b>5</b>Current Architecture</a></li>
+    <li><a href="#s6"><b>6</b>End-to-End Document Flow</a></li>
+    <li><a href="#s7"><b>7</b>OCR Runtime Architecture</a></li>
+    <li><a href="#s8"><b>8</b>PDF &amp; Image Processing</a></li>
+    <li><a href="#s9"><b>9</b>OCR Request Lifecycle</a></li>
+    <li><a href="#s10"><b>10</b>OCR → AI/LLM Integration</a></li>
+    <li><a href="#s11"><b>11</b>Data Flow Diagram</a></li>
+    <li><a href="#s12"><b>12</b>Sequence Diagram</a></li>
+    <li><a href="#s13"><b>13</b>Component Diagram</a></li>
+    <li><a href="#s14"><b>14</b>Configuration &amp; Environment</a></li>
+    <li><a href="#s15"><b>15</b>Security Audit</a></li>
+    <li><a href="#s16"><b>16</b>Reliability &amp; Error Handling</a></li>
+    <li><a href="#s17"><b>17</b>Performance &amp; Concurrency</a></li>
+    <li><a href="#s18"><b>18</b>Deployment Architecture</a></li>
+    <li><a href="#s19"><b>19</b>Observability</a></li>
+    <li><a href="#s20"><b>20</b>Duplicate / Legacy OCR Paths</a></li>
+    <li><a href="#s21"><b>21</b>Findings &amp; Recommendations</a></li>
+    <li><a href="#s22"><b>22</b>Current vs Target Architecture</a></li>
+    <li><a href="#s23"><b>23</b>Recommended Architecture</a></li>
+    <li><a href="#s24"><b>24</b>Implementation Priorities</a></li>
+    <li><a href="#s25"><b>25</b>Technical Conclusion</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>OCR Architecture &amp; Engineering Audit</h1>
+  <p class="sub">End-to-End Document Processing Analysis</p>
+  <div class="meta">
+    <span><b>Projet</b> Build_and_Match_CV (TunWork / AI CV Generator)</span>
+    <span><b>Date de l’audit</b> 2026-10-03</span>
+    <span><b>Nature</b> lecture seule — aucun fichier applicatif modifié</span>
+    <span><b>Méthode</b> lecture du code réel, suivi des appels de l’UI jusqu’au moteur</span>
+  </div>
+  <div class="legend" style="margin-top:12px">
+    <span><span class="bd ev c">CONFIRMED</span> directement visible dans le code</span>
+    <span><span class="bd ev i">INFERRED</span> déduit (raisonnement ou comportement de bibliothèque)</span>
+    <span><span class="bd ev u">NOT DETERMINED</span> impossible à confirmer depuis le dépôt</span>
+  </div>
+</header>
+
+<!-- ============================ 1 ============================ -->
+<section id="s1">
+<h2><span class="num">1</span>Executive Summary</h2>
+
+<div class="note ok"><b>Verdict.</b> Le pipeline OCR est réel, centralisé et nettement plus défensif que la moyenne : un seul client HTTP côté backend, un runtime isolé, des erreurs typées, des garde-fous de type de fichier, de taille et de pages, des logs sans contenu. Les faiblesses se concentrent sur la <b>protection des ressources</b> (pas de limite par utilisateur avant l’OCR, pas de plafond de pixels pour les PDF, alignement des délais) et sur l’absence d’<b>observabilité</b>. Aucun constat critique n’a été retenu.</div>
+
+<div class="grid">
+  <div class="card kpi ocr"><div class="l">Moteur OCR</div><div class="v">PaddleOCR-VL-1.5</div><div class="d"><code>PaddleOCRVL(pipeline_version="v1.5")</code>, CPU, <code>paddleocr 3.7.0[doc-parser]</code> + <code>paddlepaddle 3.3.1</code> <span class="bd ev c">CONFIRMED</span></div></div>
+  <div class="card kpi"><div class="l">Points d’entrée OCR</div><div class="v">1 route, 2 familles de fichiers</div><div class="d"><code>POST /api/cv/import</code> : tous les PDF et les images PNG/JPG/JPEG passent par l’OCR ; le DOCX non <span class="bd ev c">CONFIRMED</span></div></div>
+  <div class="card kpi"><div class="l">Chemin principal</div><div class="v">Browser → Next.js → FastAPI → runtime :8080</div><div class="d">puis <code>raw_text</code> balisé → Gemini → <code>CvImportDraft</code> → relecture → MongoDB</div></div>
+  <div class="card kpi risk"><div class="l">Constats</div><div class="v">0 Critical · 3 High · 4 Medium · 6 Low · 2 Improvement</div><div class="d">Détail en section 21 (15 constats, tous avec preuve de code)</div></div>
+</div>
+
+<div class="bar" aria-label="Répartition des constats">
+  <span style="flex:0 0 0%;background:#991B1B"></span>
+  <span style="flex:3;background:var(--risk)">High 3</span>
+  <span style="flex:4;background:var(--ocr);color:#1a1203">Medium 4</span>
+  <span style="flex:6;background:var(--be)">Low 6</span>
+  <span style="flex:2;background:#0D9488">Impr. 2</span>
+</div>
+
+<h3>Vérification de l’hypothèse initiale</h3>
+<p>L’architecture suggérée au départ (« FastAPI → <code>/ocr</code> → runtime local PaddleOCR-VL-1.5 → <code>127.0.0.1:8080</code> → CPU ») a été traitée comme une hypothèse. Elle est <b>confirmée</b>, avec deux écarts de détail par rapport à l’exemple du brief :</p>
+<div class="tw"><table>
+<tr><th>Élément de l’hypothèse</th><th>Verdict</th><th>Preuve</th></tr>
+<tr><td><code>ocr-runtime/server.py</code> existe</td><td><span class="bd ev c">CONFIRMED</span></td><td><span class="ref">ocr-runtime/server.py</span> (160 lignes)</td></tr>
+<tr><td>Moteur / version</td><td><span class="bd ev c">CONFIRMED</span></td><td><span class="ref">ocr-runtime/pipeline.py:5-12</span> ; <span class="ref">ocr-runtime/requirements.txt:3-4</span> ; <span class="ref">ocr-runtime/server.py:68-71</span></td></tr>
+<tr><td>CPU</td><td><span class="bd ev c">CONFIRMED</span></td><td><span class="ref">ocr-runtime/runtime_config.yaml:2</span> <code>device: cpu</code> (le passage GPU est documenté mais non validé)</td></tr>
+<tr><td>Hôte / port</td><td><span class="bd ev c">CONFIRMED</span></td><td><span class="ref">ocr-runtime/start.ps1:2-3</span> (127.0.0.1:8080) ; <span class="ref">backend/app/core/config.py:146</span></td></tr>
+<tr><td>Endpoint <code>/ocr</code></td><td><span class="bd ev c">CONFIRMED</span></td><td><span class="ref">ocr-runtime/server.py:115</span> (<code>POST /ocr</code>) ; <span class="ref">ocr-runtime/server.py:74</span> (<code>GET /health</code>)</td></tr>
+<tr><td>Appelant</td><td><span class="bd ev c">CONFIRMED</span></td><td>Uniquement <span class="ref">backend/app/services/ocr_service.py:302-305</span> (httpx). Aucun appel direct du frontend vers le runtime.</td></tr>
+<tr><td><b>Écart 1</b> — format du payload</td><td><span class="bd ev c">CONFIRMED</span></td><td>Le runtime reçoit du <b>JSON base64</b> (<code>{file, fileType, correctOrientation}</code>), pas du multipart <code>files=...</code> : <span class="ref">ocr-runtime/server.py:54-57</span>, <span class="ref">ocr_service.py:135-143</span></td></tr>
+<tr><td><b>Écart 2</b> — stratégie PDF</td><td><span class="bd ev c">CONFIRMED</span></td><td>Ni extraction native directe ni architecture hybride : <b>tous les PDF, même natifs, passent par l’OCR/VL</b> ; la couche texte n’est qu’un repli : <span class="ref">cv_import_service.py:245-287</span></td></tr>
+</table></div>
+
+<h3>Ce qu’il faut retenir</h3>
+<ul>
+  <li><b>OCR = extraction + mise en page</b> (blocs, labels, bbox, ordre de lecture natifs) ; <b>LLM = structuration</b> et justification de provenance (<code>field_evidence</code> liée à des <code>block_id</code>). Le backend valide, normalise et déduplique ensuite. <span class="bd ev c">CONFIRMED</span></li>
+  <li>Un seul document est traité à la fois, à deux niveaux (<code>BoundedSemaphore(1)</code> côté backend et côté runtime) ; les autres reçoivent un 503 immédiat, sans file d’attente. <span class="bd ev c">CONFIRMED</span></li>
+  <li>Les plus gros risques : un compte authentifié peut monopoliser l’unique slot OCR sans limite de débit et avant tout contrôle de quota (OCR-02), un PDF de petit poids peut déclarer des pages gigantesques rasterisées à 200 DPI sans plafond (OCR-01), et le délai de lecture de 300 s est probablement trop court pour 5 pages sur CPU (OCR-03).</li>
+  <li><b>Aucune latence mesurée n’existe dans le dépôt</b> (<code>No measured latency found in repository.</code>), hormis une mesure unique et ponctuelle citée dans un README (~104 s pour une page de test synthétique, section 17).</li>
+</ul>
+
+<div class="note warn"><b>Limites de l’audit.</b> Le runtime n’a pas été lancé et les tests n’ont pas été exécutés ; l’audit porte sur le code, la configuration et les dépendances installées. Aucune valeur de secret n’a été lue ni reproduite (<code>backend/.env</code> n’a été interrogé que pour la clé <code>OCR_SERVICE_URL</code>). Aucun artefact de déploiement de production n’existe dans le dépôt : la topologie de production est <span class="bd ev u">NOT DETERMINED</span>.</div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section id="s2">
+<h2><span class="num">2</span>OCR System Overview</h2>
+<p>L’application importe un ancien CV (PDF, DOCX, PNG, JPG, JPEG), en extrait le texte, le structure par un LLM, puis présente un brouillon éditable avant toute persistance. L’OCR n’est pas un module autonome : c’est une étape synchrone de la requête d’import.</p>
+
+<div class="card">
+<h3>Répartition des rôles</h3>
+<table>
+<tr><th>Étape</th><th>Rôle</th><th>Composant</th></tr>
+<tr><td>Contrôle d’entrée</td><td>Type, signature binaire, taille, pages, pixels (images)</td><td><code>cv_import_service.py</code></td></tr>
+<tr><td><b>Extraction</b></td><td>PDF/image → pages → blocs de texte typés avec bbox (VLM + layout)</td><td><code>ocr-runtime/</code> (PaddleOCR-VL-1.5)</td></tr>
+<tr><td>Normalisation OCR</td><td>JSON runtime → <code>OcrDocument</code> + <code>raw_text</code> balisé <code>[pN:bNN|label=…]</code></td><td><code>ocr_service.py</code></td></tr>
+<tr><td><b>Compréhension</b></td><td>Texte balisé → JSON structuré + preuve par champ</td><td><code>ai/service.py</code> → Gemini</td></tr>
+<tr><td>Validation métier</td><td>Preuves, dates partielles, énumérations, dédoublonnage, Pydantic</td><td><code>cv_import_service.py</code></td></tr>
+<tr><td>Relecture + persistance</td><td>L’utilisateur corrige puis crée le CV</td><td><code>ImportSummary.tsx</code> → API CV → MongoDB</td></tr>
+</table>
+</div>
+
+<h3>Pile technique observée</h3>
+<div class="tw"><table>
+<tr><th>Couche</th><th>Technologie</th><th>Version</th><th>Preuve</th></tr>
+<tr><td>Frontend</td><td>Next.js / React / TypeScript</td><td>Next.js 14 (selon README)</td><td><span class="ref">ocr-runtime/README.md:5-6</span> <span class="bd ev u">NOT DETERMINED</span> (<code>package.json</code> non relu)</td></tr>
+<tr><td>Backend</td><td>FastAPI, uvicorn, python-multipart</td><td>0.115.6 / 0.32.1 / 0.20.0</td><td><span class="ref">backend/requirements.txt</span></td></tr>
+<tr><td>Client OCR</td><td>httpx (synchrone, <code>httpx.Client</code> partagé)</td><td>0.28.1</td><td><span class="ref">backend/requirements.txt</span> ; <span class="ref">ocr_service.py:108-122</span></td></tr>
+<tr><td>Contrôles PDF/image (backend)</td><td>pypdf, Pillow, python-docx</td><td>6.15.0 / 11.3.0 / 1.2.0</td><td><span class="ref">backend/requirements.txt</span></td></tr>
+<tr><td>Runtime OCR</td><td>FastAPI + uvicorn (1 worker), PaddleOCRVL</td><td>0.115.6 / 0.32.1 / paddleocr 3.7.0</td><td><span class="ref">ocr-runtime/requirements.txt</span> ; <span class="ref">ocr-runtime/start.ps1:35</span></td></tr>
+<tr><td>Rasterisation PDF (runtime)</td><td>PyMuPDF</td><td>1.26.4</td><td><span class="ref">ocr-runtime/requirements.txt:5</span></td></tr>
+<tr><td>Prétraitement (runtime)</td><td>OpenCV, NumPy, Pillow — <b>dépendances transitives non épinglées</b></td><td>installés : opencv-contrib 4.10.0.84, numpy 2.3.5, Pillow 12.3.0</td><td><code>ocr-runtime/.venv/…/*.dist-info</code> ; <span class="ref">ocr-runtime/requirements.txt</span> (ne les liste pas)</td></tr>
+<tr><td>LLM</td><td>Client <code>openai</code> contre l’endpoint compatible OpenAI de Gemini</td><td>openai 2.48.0</td><td><span class="ref">backend/requirements.txt</span> ; <span class="ref">backend/app/core/config.py:123</span></td></tr>
+<tr><td>Base de données</td><td>MongoDB (pymongo)</td><td>mongo:7 (compose) / 7.0.43 local</td><td><span class="ref">docker-compose.yml</span> ; <span class="ref">backend/requirements.txt</span></td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section id="s3">
+<h2><span class="num">3</span>Repository OCR Map</h2>
+<h3>Where OCR Lives</h3>
+<pre class="ascii" data-lang="text">frontend/
+├── app/cv/import/page.tsx                  ← page « Importer mon ancien CV »
+├── components/cv-import/
+│   ├── ImportDropzone.tsx                  ← sélection / drag &amp; drop, validation client
+│   └── ImportSummary.tsx                   ← relecture du brouillon + création du CV
+├── services/cv.ts  (importCv, l.45-47)     ← appelle apiClient.uploadFile
+├── services/apiClient.ts (uploadFile)      ← FormData, timeout 420 s
+└── next.config.mjs                         ← rewrite /api/* → FastAPI, proxyTimeout 450 s
+
+backend/
+├── app/main.py                             ← monte le routeur, ferme le client OCR à l’arrêt
+├── app/api/routers/cv_import.py            ← POST /api/cv/import
+├── app/api/deps.py                         ← get_current_user (cookie JWT / Bearer)
+├── app/services/
+│   ├── cv_import_service.py                ← validation, stratégie PDF/image/DOCX, build_draft
+│   ├── ocr_service.py                      ← client HTTP unique du runtime + normalisation
+│   ├── ocr_layout.py                       ← LEGACY : reconstruction de blocs depuis des « lignes »
+│   └── ai/service.py + prompts.py          ← parse_cv_text → Gemini
+├── app/core/config.py                      ← variables OCR_* et MAX_IMPORT_FILE_SIZE_MB
+└── tests/test_ocr_*.py, test_cv_import*.py, test_paddleocr_integration.py
+
+ocr-runtime/                                ← processus séparé, venv séparé (Python ≥ 3.10)
+├── server.py                               ← FastAPI : POST /ocr, GET /health
+├── pipeline.py                             ← factory unique PaddleOCRVL v1.5
+├── preprocessing.py                        ← rasterisation PDF, décodage image, prétraitement
+├── runtime_config.yaml                     ← device, max_pages, options doc
+├── requirements.txt, setup.ps1, download_models.py/.ps1
+└── start.ps1, warmup.ps1, smoke_test.py/.ps1, README.md
+
+start-dev.bat                               ← lance OCR + backend + frontend (3 fenêtres)
+docker-compose.yml                          ← MongoDB uniquement</pre>
+
+<h3>Fichiers, rôle et dépendances</h3>
+<div class="tw"><table>
+<tr><th>FILE</th><th>ROLE</th><th>CALLS</th><th>CALLED BY</th></tr>
+<tr><td><span class="ref">frontend/components/cv-import/ImportDropzone.tsx</span></td><td>Sélection du fichier, validation type/taille, progression <i>simulée</i></td><td><code>onFileSelected</code></td><td><code>page.tsx</code></td></tr>
+<tr><td><span class="ref">frontend/app/cv/import/page.tsx:20-39</span></td><td>Orchestre l’upload et l’affichage d’erreur</td><td><code>cvService.importCv</code></td><td>route Next <code>/cv/import</code></td></tr>
+<tr><td><span class="ref">frontend/services/apiClient.ts:104-148</span></td><td>Client HTTP unique ; <code>uploadFile</code> : FormData, AbortController</td><td><code>fetch('/api/cv/import')</code></td><td><code>services/cv.ts:45-47</code></td></tr>
+<tr><td><span class="ref">frontend/next.config.mjs:21-30</span></td><td>Proxy same-origin <code>/api/:path*</code> → <code>API_URL</code></td><td>FastAPI :8000</td><td>navigateur</td></tr>
+<tr><td><span class="ref">backend/app/api/routers/cv_import.py:68-195</span></td><td>Route, lecture bornée, mapping d’erreurs, quota</td><td><code>cv_import_service.*</code>, <code>ai_quota_service.*</code></td><td>FastAPI (<code>main.py:192</code>)</td></tr>
+<tr><td><span class="ref">backend/app/services/cv_import_service.py</span></td><td>Détection de type, signatures, stratégie, <code>build_draft</code></td><td><code>ocr_service.extract_document</code>, <code>ai_service.parse_cv_text</code></td><td>routeur</td></tr>
+<tr><td><span class="ref">backend/app/services/ocr_service.py</span></td><td>Client HTTP centralisé, sémaphore, taxonomie d’erreurs, <code>OcrDocument</code></td><td>runtime <code>POST /ocr</code>, <code>ocr_layout</code> (legacy)</td><td><code>cv_import_service</code> ; <code>main.py:106</code> (<code>close_client</code>)</td></tr>
+<tr><td><span class="ref">backend/app/services/ocr_layout.py</span></td><td>Colonnes/blocs depuis des lignes + bbox (contrat PP-OCRv5)</td><td>—</td><td><code>ocr_service._normalise_response</code> (branche <code>lines</code> uniquement), tests</td></tr>
+<tr><td><span class="ref">ocr-runtime/server.py</span></td><td>API HTTP du moteur, sérialisation de l’inférence</td><td><code>preprocessing.*</code>, <code>pipeline.create_pipeline</code>, <code>PaddleOCRVL.predict</code></td><td><code>ocr_service</code>, <code>smoke_test.py</code></td></tr>
+<tr><td><span class="ref">ocr-runtime/preprocessing.py</span></td><td>PyMuPDF 200 DPI, décodage image, upscale/deskew/CLAHE</td><td>fitz, cv2, PIL</td><td><code>server.py</code></td></tr>
+<tr><td><span class="ref">ocr-runtime/pipeline.py:5-12</span></td><td>Factory unique (version jamais laissée au défaut de la lib)</td><td><code>PaddleOCRVL</code></td><td><code>server.py:46</code>, <code>download_models.py</code></td></tr>
+<tr><td><span class="ref">backend/app/services/ai/service.py:427-445</span></td><td><code>parse_cv_text</code> : limite 60 000 car., temp 0, 8192 tokens</td><td><code>_complete_with_model</code> → Gemini</td><td><code>cv_import_service.build_draft</code></td></tr>
+<tr><td><span class="ref">start-dev.bat</span></td><td>Lance runtime, backend, frontend en dev (Windows)</td><td><code>start.ps1</code>, uvicorn, npm</td><td>développeur</td></tr>
+</table></div>
+
+<div class="note"><b>Faux amis vérifiés (aucun OCR) :</b> <code>backend/uploads/</code> et <code>/api/uploads</code> servent les photos de profil (<span class="ref">main.py:203-205</span>) ; <code>cv_export_service.py</code> rend des CV via Playwright (génération, pas lecture) ; <code>cavi/</code> ne contient aucune référence OCR ; <code>donutocr.md</code> est une spécification historique PP-OCRv5 — aucun code « Donut » n’existe. <span class="bd ev c">CONFIRMED</span> par recherche dans le code.</div>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section id="s4">
+<h2><span class="num">4</span>OCR Entry Points</h2>
+<p>Une seule fonctionnalité déclenche l’OCR. La liste ci-dessous ne contient que les chemins réellement présents.</p>
+<div class="tw"><table>
+<tr><th>Fonctionnalité</th><th>Route frontend</th><th>Route backend</th><th>Service</th><th>OCR utilisé ?</th><th>Résultat</th></tr>
+<tr><td>Import d’un ancien CV — <b>PDF</b></td><td><code>/cv/import</code> (<span class="ref">frontend/app/cv/import/page.tsx</span>)</td><td><code>POST /api/cv/import</code> (<span class="ref">cv_import.py:68-78</span>)</td><td><code>cv_import_service._extract_pdf_document</code> → <code>ocr_service.extract_document(…, "pdf")</code></td><td><b>Oui, toujours</b> (même PDF natif ; page max 5) <span class="bd ev c">CONFIRMED</span></td><td><code>CvImportDraft</code> (+ <code>raw_text</code>, <code>field_evidence</code>)</td></tr>
+<tr><td>Import d’un ancien CV — <b>PNG / JPG / JPEG</b></td><td>idem</td><td>idem</td><td><code>_extract_image_document</code> → <code>ocr_service.extract_document(…, "image")</code></td><td><b>Oui</b> <span class="bd ev c">CONFIRMED</span></td><td>idem</td></tr>
+<tr><td>Import d’un ancien CV — <b>DOCX</b></td><td>idem</td><td>idem</td><td><code>_extract_docx_text</code> (python-docx)</td><td><b>Non</b> <span class="bd ev c">CONFIRMED</span></td><td>idem (sans <code>ocr_document</code> : pas de <code>field_evidence</code>)</td></tr>
+<tr><td>Import <b>.doc</b> (Word 97-2003)</td><td>idem</td><td>idem</td><td><code>detect_document_type</code> lève <code>LegacyDocFormatError</code></td><td>Non — refusé 422</td><td>Message actionnable</td></tr>
+</table></div>
+
+<h4>Chemins vérifiés comme <u>non</u> OCR</h4>
+<ul>
+  <li>Aucun autre routeur n’importe <code>ocr_service</code> ni <code>cv_import_service</code> (recherche dans <code>backend/app</code>) ; <code>ocr_service.extract_text_from_images</code> n’a aucun appelant applicatif. <span class="bd ev c">CONFIRMED</span></li>
+  <li>Aucun appel direct du navigateur vers le runtime : le frontend n’appelle que <code>/api/*</code> (<span class="ref">apiClient.ts:71,124</span>) ; le port 8080 n’apparaît dans aucun code frontend. <span class="bd ev c">CONFIRMED</span></li>
+  <li>Aucune « vision LLM » : Gemini ne reçoit que du texte (<span class="ref">ai/service.py:432-437</span>), jamais d’image. <span class="bd ev c">CONFIRMED</span></li>
+</ul>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section id="s5">
+<h2><span class="num">5</span>Current Architecture</h2>
+<p>Quatre processus locaux plus un service externe. Le diagramme représente le code actuel, pas l’exemple du brief.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 1000 650" role="img" aria-label="Architecture actuelle">
+  <!-- column -->
+  <rect class="n-be" x="150" y="16" width="360" height="58" rx="8"/>
+  <text class="h ctr" x="330" y="38">Browser — /cv/import</text>
+  <text class="m ctr" x="330" y="56">ImportDropzone · cv.importCv · apiClient.uploadFile (FormData, abort 420 s)</text>
+
+  <rect class="n-be" x="150" y="106" width="360" height="58" rx="8"/>
+  <text class="h ctr" x="330" y="128">Next.js frontend :3000</text>
+  <text class="m ctr" x="330" y="146">rewrite /api/:path* → API_URL (127.0.0.1:8000) · proxyTimeout 450 s</text>
+
+  <rect class="grp" x="140" y="196" width="380" height="200" rx="10"/>
+  <text class="h" x="154" y="214">FastAPI backend :8000</text>
+  <rect class="n-be" x="160" y="224" width="340" height="42" rx="6"/>
+  <text class="h ctr" x="330" y="241" style="font-size:12px">cv_import.py · POST /api/cv/import</text>
+  <text class="m ctr" x="330" y="256">auth · lecture ≤10 Mo par blocs · mapping erreurs → HTTP</text>
+  <rect class="n-be" x="160" y="278" width="340" height="42" rx="6"/>
+  <text class="h ctr" x="330" y="295" style="font-size:12px">cv_import_service</text>
+  <text class="m ctr" x="330" y="310">type · magic bytes · pypdf (pages) · PIL (pixels) · build_draft</text>
+  <rect class="n-ocr" x="160" y="332" width="340" height="42" rx="6"/>
+  <text class="h ctr" x="330" y="349" style="font-size:12px">ocr_service (client httpx centralisé)</text>
+  <text class="m ctr" x="330" y="364">Semaphore(1) non bloquant · read 300 s · JSON base64</text>
+
+  <rect class="grp" x="140" y="446" width="380" height="186" rx="10"/>
+  <text class="h" x="154" y="464">OCR runtime :8080 (processus séparé, CPU)</text>
+  <rect class="n-ocr" x="160" y="474" width="340" height="40" rx="6"/>
+  <text class="h ctr" x="330" y="491" style="font-size:12px">server.py · POST /ocr · GET /health</text>
+  <text class="m ctr" x="330" y="506">b64 → pages · Semaphore(1) sinon 429</text>
+  <rect class="n-ocr" x="160" y="526" width="340" height="40" rx="6"/>
+  <text class="h ctr" x="330" y="543" style="font-size:12px">preprocessing.py</text>
+  <text class="m ctr" x="330" y="558">PyMuPDF 200 DPI · upscale ≥2000 px · deskew · CLAHE</text>
+  <rect class="n-ocr" x="160" y="578" width="340" height="40" rx="6"/>
+  <text class="h ctr" x="330" y="595" style="font-size:12px">PaddleOCRVL (pipeline v1.5, device=cpu)</text>
+  <text class="m ctr" x="330" y="610">layout + VLM → parsing_res_list (blocs, bbox)</text>
+
+  <!-- vertical edges -->
+  <path class="e be" d="M330 74V106"/>
+  <path class="e be" d="M330 164V196"/>
+  <path class="e be" d="M330 266V278"/>
+  <path class="e be" d="M330 320V332"/>
+  <path class="e ocr" d="M300 396V474"/>
+  <text class="m" x="212" y="428">POST /ocr JSON b64</text>
+  <path class="e ocr ret" d="M390 474V396"/>
+  <text class="m" x="398" y="428">blocks[] text/label/bbox</text>
+  <path class="e ocr" d="M330 514V526"/>
+  <path class="e ocr" d="M330 566V578"/>
+
+  <!-- right side -->
+  <rect class="n-ai" x="620" y="262" width="250" height="56" rx="8"/>
+  <text class="h ctr" x="745" y="283">ai/service.py · parse_cv_text</text>
+  <text class="m ctr" x="745" y="301">temp 0 · 8192 tokens · ≤ 60 000 car.</text>
+  <path class="e ai" d="M500 296H620"/>
+  <text class="m" x="522" y="288">raw_text balisé</text>
+  <rect class="n-ext" x="620" y="362" width="250" height="56" rx="8"/>
+  <text class="h ctr" x="745" y="383">Gemini API (externe, HTTPS)</text>
+  <text class="m ctr" x="745" y="401">chaîne modèles × clés · budget 170 s</text>
+  <path class="e ai" d="M745 318V362"/>
+  <rect class="n-db" x="620" y="470" width="250" height="56" rx="8"/>
+  <text class="h ctr" x="745" y="491">MongoDB</text>
+  <text class="m ctr" x="745" y="509">écrit après relecture (ImportSummary → /api/cv/*)</text>
+  <path class="e db ret" d="M500 224C560 224 560 498 620 498"/>
+  <text class="m" x="632" y="548">persistance : hors flux OCR</text>
+
+  <!-- risk callouts -->
+  <rect class="n-risk" x="8" y="214" width="124" height="74" rx="6"/>
+  <text class="rk" x="16" y="232">R1 spool disque</text>
+  <text class="m" x="16" y="248">multipart &gt;1 Mo écrit</text>
+  <text class="m" x="16" y="262">en TEMP avant le</text>
+  <text class="m" x="16" y="276">contrôle 10 Mo</text>
+  <rect class="n-risk" x="8" y="466" width="124" height="74" rx="6"/>
+  <text class="rk" x="16" y="484">R2 pas d’auth</text>
+  <text class="m" x="16" y="500">runtime ouvert,</text>
+  <text class="m" x="16" y="514">protégé seulement</text>
+  <text class="m" x="16" y="528">par 127.0.0.1</text>
+  <text class="rk" x="620" y="440">R3 le texte du CV (PII) part chez un tiers</text>
+</svg>
+</div>
+<div class="legend">
+  <span><i class="lg-be"></i>frontend / backend</span><span><i class="lg-ocr"></i>OCR</span><span><i class="lg-ai"></i>IA / LLM</span>
+  <span><i class="lg-db"></i>stockage</span><span><i class="lg-risk"></i>risque</span><span><i class="lg-ext"></i>externe</span>
+</div>
+
+<h3>Processus et frontières de confiance</h3>
+<div class="tw"><table>
+<tr><th>Processus</th><th>Port</th><th>Lancement</th><th>Preuve</th></tr>
+<tr><td>Next.js</td><td>3000</td><td><code>npm run dev</code></td><td><span class="ref">start-dev.bat</span> (<code>:run_frontend</code>)</td></tr>
+<tr><td>FastAPI</td><td>8000</td><td><code>uvicorn app.main:app --reload --port 8000</code> (1 processus)</td><td><span class="ref">start-dev.bat:41</span></td></tr>
+<tr><td>Runtime OCR</td><td>8080</td><td><code>start.ps1</code> → <code>uvicorn server:app --host 127.0.0.1 --port 8080 --workers 1</code></td><td><span class="ref">ocr-runtime/start.ps1:2-3,35</span></td></tr>
+<tr><td>MongoDB</td><td>27017</td><td><code>docker compose up -d mongo</code> ou service natif</td><td><span class="ref">docker-compose.yml</span> ; <span class="ref">start-dev.bat</span> (message)</td></tr>
+<tr><td>Gemini</td><td>443</td><td>service externe</td><td><span class="ref">backend/app/core/config.py:123</span></td></tr>
+</table></div>
+<ul>
+  <li><b>Frontière 1</b> — Internet/navigateur → backend : authentification par cookie JWT httpOnly ou Bearer (<span class="ref">deps.py:21-57</span>). <span class="bd ev c">CONFIRMED</span></li>
+  <li><b>Frontière 2</b> — backend → runtime : HTTP en clair, <b>sans authentification</b>, supposé joignable seulement via la boucle locale. <span class="bd ev c">CONFIRMED</span></li>
+  <li><b>Frontière 3</b> — backend → Gemini : le texte intégral du CV quitte l’infrastructure. <span class="bd ev c">CONFIRMED</span></li>
+</ul>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section id="s6">
+<h2><span class="num">6</span>End-to-End Document Flow</h2>
+<p>Scénario principal : un utilisateur authentifié importe un PDF scanné ou une photo. Chaque étape cite le code réel.</p>
+
+<div class="step"><div class="no">1</div><div class="body"><h4>Sélection et validation côté client</h4>
+<span class="ref">frontend/components/cv-import/ImportDropzone.tsx:50-100</span> — accepte MIME connu <i>ou</i> extension connue (<code>.pdf .docx .png .jpg .jpeg</code>), refuse <code>.doc</code> et tout fichier &gt; 10 Mo (<code>MAX_SIZE_MB = 10</code>, codé en dur, l.18). Drag &amp; drop et sélection clavier pris en charge. Le clic est ignoré pendant l’upload (<code>isUploading</code>).</div></div>
+
+<div class="step"><div class="no">2</div><div class="body"><h4>Appel HTTP unique</h4>
+<span class="ref">frontend/app/cv/import/page.tsx:24</span> → <span class="ref">frontend/services/cv.ts:45-47</span> → <span class="ref">frontend/services/apiClient.ts:104-148</span> : <code>FormData</code> champ <code>file</code>, <code>fetch('/api/cv/import')</code> avec <code>credentials:"include"</code> et <code>AbortController</code> à <code>CV_IMPORT_TIMEOUT_MS = 420000</code>. La progression affichée est <b>simulée</b> par des minuteries (<span class="ref">ImportDropzone.tsx:30-36</span>), pas un vrai suivi. Aucun bouton d’annulation, aucun retry automatique.</div></div>
+
+<div class="step"><div class="no">3</div><div class="body"><h4>Proxy Next.js</h4>
+<span class="ref">frontend/next.config.mjs:21-30</span> — réécriture <code>/api/:path*</code> → <code>${API_URL}/api/:path*</code> avec <code>proxyTimeout: 450000</code> (volontairement supérieur au timeout client pour que le client abandonne en premier).</div></div>
+
+<div class="step"><div class="no">4</div><div class="body"><h4>Route FastAPI : auth, lecture bornée</h4>
+<span class="ref">backend/app/api/routers/cv_import.py:73-88</span> — dépendances <code>get_current_user</code> (cookie JWT ou Bearer, 401/403), <code>get_device_hash</code>, <code>get_db</code>. <code>_read_limited_upload</code> lit par blocs de 1 Mo et lève <code>FileTooLargeError</code> → 413 au-delà de <code>MAX_IMPORT_FILE_SIZE_MB</code> (10). <i>Note :</i> Starlette a déjà analysé le multipart (et spoolé sur disque au-delà de 1 Mo) avant l’appel de la route — voir OCR-05.</div></div>
+
+<div class="step"><div class="no">5</div><div class="body"><h4>Validation et stratégie (thread séparé)</h4>
+<span class="ref">cv_import.py:97</span> — <code>run_in_threadpool(cv_import_service.extract_document, file, content)</code>. Dans <span class="ref">cv_import_service.py:368-409</span> : taille, <code>detect_document_type</code> (Content-Type puis extension), contenu vide, <code>_verify_signature</code> (magic bytes <code>%PDF</code> / <code>PK\x03\x04</code> / PNG / JPEG), puis aiguillage DOCX / image / PDF.
+<br><b>PDF</b> (<span class="ref">:225-287</span>) : <code>pypdf.PdfReader</code> (corrompu → 422), extraction du texte natif de <i>toutes</i> les pages (gardé uniquement pour le repli), rejet si pages &gt; <code>OCR_MAX_PAGES</code> (5).
+<br><b>Image</b> (<span class="ref">:327-365</span>) : <code>PIL.Image.open</code>, rejet si &gt; 25 000 000 px ou côté &gt; 8000 px (bombe de décompression), <code>image.verify()</code>.</div></div>
+
+<div class="step ocr"><div class="no">6</div><div class="body"><h4>Appel OCR depuis le client centralisé</h4>
+<span class="ref">backend/app/services/ocr_service.py:287-336</span> — <code>_inference_slots.acquire(blocking=False)</code> (sinon <code>OCRBusyError</code>), puis <code>_get_client().post(f"{OCR_SERVICE_URL}/ocr", json={file: base64, fileType: 0|1, correctOrientation: true})</code>. Timeouts : connect/write/pool 5 s, read 300 s. Pas de retry. Statuts 408/504 → timeout, 409/425/429 → occupé, 502/503 → indisponible, autre erreur → <code>OCRExecutionError</code>.</div></div>
+
+<div class="step ocr"><div class="no">7</div><div class="body"><h4>Inférence dans le runtime</h4>
+<span class="ref">ocr-runtime/server.py:115-160</span> — validation <code>fileType</code> (0 PDF / 1 image), <code>base64.b64decode(validate=True)</code>, rasterisation PyMuPDF à 200 DPI ou décodage PIL, contrôle de pages (5), puis <code>_inference_slot.acquire(blocking=False)</code> (sinon 429). Par page : <code>preprocess()</code> puis <code>PaddleOCRVL.predict()</code> (<span class="ref">server.py:84-112</span>). Réponse : <code>{engine, version, libraryVersion, errorCode:0, pages:[{pageNumber,width,height,blocks:[{text,label,bbox,ocrConfidence:null,layoutConfidence:null}]}]}</code>.</div></div>
+
+<div class="step ocr"><div class="no">8</div><div class="body"><h4>Normalisation de la réponse OCR</h4>
+<span class="ref">ocr_service.py:200-284</span> — validation stricte du JSON, plafond de pages, ids de blocs stables <code>pN:bNN</code>, projection <code>raw_text</code> balisé : <code>&lt;!-- page:N --&gt;</code> puis <code>[pN:bNN|label=…]\ntexte</code>, pages séparées par <code>---</code>. PDF sans bloc mais avec texte natif → repli avertissant l’utilisateur (<span class="ref">cv_import_service.py:279-286</span>) ; sinon 422 « semble vide ».</div></div>
+
+<div class="step ai"><div class="no">9</div><div class="body"><h4>Quota puis structuration IA</h4>
+<span class="ref">cv_import.py:167-186</span> — <b>après</b> l’OCR : si l’IA est configurée et <code>len(raw_text) ≤ 60000</code>, <code>reserve_attempt</code> (429 si quota épuisé) ; puis <code>build_draft</code> en thread avec <code>usage_context.track</code>. <span class="ref">cv_import_service.py:1269-1345</span> → <code>ai_service.parse_cv_text</code> (Gemini, température 0, 8192 tokens). Dégradation gracieuse : toute panne IA renvoie un brouillon <code>ai_structured=False</code> avec le texte brut et un avertissement.</div></div>
+
+<div class="step ai"><div class="no">10</div><div class="body"><h4>Validation de provenance et assemblage</h4>
+<span class="ref">cv_import_service.py:1194-1266, 1348-1472</span> — chaque valeur doit citer un <code>block_id</code> réel ; confiance &lt; 0.6 ou conflit → valeur annulée ; 0.6–0.8 → avertissement. Normalisation des dates partielles, énumérations, téléphones, URLs ; déduplication ; validation Pydantic <code>CvImportDraft</code>. Réponse 200 avec <code>raw_text</code>, <code>field_evidence</code> (page, bbox, source_text) et <code>quota</code>.</div></div>
+
+<div class="step db"><div class="no">11</div><div class="body"><h4>Relecture puis persistance</h4>
+<span class="ref">frontend/components/cv-import/ImportSummary.tsx:70-105</span> — l’utilisateur relit, puis <code>cvService.create</code> et sept appels <code>replace*</code>/<code>update</code> en parallèle (<code>Promise.all</code>) écrivent le CV en MongoDB, redirection vers <code>/dashboard/{id}?section=review</code>. Le <code>raw_text</code> est affiché mais n’est pas envoyé dans le patch de création (<span class="ref">frontend/utils/cvImportMapping.ts:199</span>). Seule <code>source_text</code> des preuves est affichée ; <code>bbox</code>/<code>page</code> ne sont pas exploités par l’interface.</div></div>
+
+<h3>Variantes par type de fichier</h3>
+<div class="tw"><table>
+<tr><th>Entrée</th><th>Contrôles backend</th><th>Extraction</th><th>Repli</th><th>Provenance (<code>field_evidence</code>)</th></tr>
+<tr><td>PDF natif (texte)</td><td>pypdf, pages ≤ 5</td><td>OCR/VL complet (choix explicite)</td><td>Texte pypdf si OCR indisponible ou sans bloc</td><td>Oui (blocs OCR)</td></tr>
+<tr><td>PDF scanné</td><td>idem</td><td>OCR/VL</td><td>Texte natif vide → 503 si OCR indisponible</td><td>Oui</td></tr>
+<tr><td>Image PNG/JPEG</td><td>signature, ≤ 25 MP, ≤ 8000 px, <code>verify()</code></td><td>OCR/VL</td><td>Aucun</td><td>Oui</td></tr>
+<tr><td>DOCX</td><td>signature ZIP</td><td>python-docx (paragraphes, tableaux, en-têtes/pieds)</td><td>—</td><td>Non : valeurs sans bloc source sont conservées sans preuve</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section id="s7">
+<h2><span class="num">7</span>OCR Runtime Architecture</h2>
+
+<div class="grid">
+  <div class="card kpi ocr"><div class="l">Serveur</div><div class="v">FastAPI · uvicorn · 1 worker</div><div class="d">Entrée <span class="ref">ocr-runtime/server.py</span> ; hôte 127.0.0.1, port 8080 par défaut (<span class="ref">start.ps1:2-3,35</span>) <span class="bd ev c">CONFIRMED</span></div></div>
+  <div class="card kpi ocr"><div class="l">Chargement du modèle</div><div class="v">Une fois, à l’import du module</div><div class="d"><code>_ocr = create_pipeline(_config)</code> (<span class="ref">server.py:46</span>) : uvicorn n’écoute qu’après le chargement (~1 min selon <span class="ref">start-dev.bat</span>) <span class="bd ev c">CONFIRMED</span></div></div>
+  <div class="card kpi ocr"><div class="l">Modèle</div><div class="v">PaddleOCR-VL-1.5 (0,9 B)</div><div class="d">Pipeline <code>v1.5</code> explicite (<span class="ref">pipeline.py:5-12</span>) ; « 0,9 B » issu des docs (<span class="ref">ARCHITECTURE.md</span>, README) <span class="bd ev u">NOT DETERMINED</span> dans le code</div></div>
+  <div class="card kpi ocr"><div class="l">Matériel</div><div class="v">CPU (<code>device: cpu</code>)</div><div class="d">GPU possible via <code>runtime_config.yaml</code> mais non validé ; seuil RAM 4 Go « indicatif » (<span class="ref">start.ps1:17-25</span>)</div></div>
+</div>
+
+<h3>Endpoints</h3>
+<div class="tw"><table>
+<tr><th>METHOD / PATH</th><th>FILE : FUNCTION</th><th>AUTH</th><th>INPUT</th><th>OUTPUT</th><th>CALLS</th></tr>
+<tr><td><code>POST /ocr</code></td><td><span class="ref">ocr-runtime/server.py:115-160</span> : <code>ocr()</code> (sync, exécuté dans le threadpool)</td><td><b>Aucune</b></td><td><code>OcrRequest</code> : <code>file</code> (base64), <code>fileType</code> 0|1, <code>correctOrientation</code> (déf. true)</td><td><code>{engine, version, libraryVersion, errorCode, pages[]}</code> ou 422 / 429 / 500</td><td><code>rasterize_pdf</code>, <code>decode_image</code>, <code>preprocess</code>, <code>_run_ocr</code></td></tr>
+<tr><td><code>GET /health</code></td><td><span class="ref">server.py:74-81</span> : <code>health()</code></td><td>Aucune</td><td>—</td><td><code>{status:"ok", engine, version, libraryVersion, pipeline_version:"v1.5", device}</code></td><td><code>_engine_info()</code></td></tr>
+</table></div>
+<p>Aucun endpoint <code>/ready</code> ni <code>/status</code>. Le modèle étant chargé avant que le port s’ouvre, <code>/health</code> répond « ok » seulement quand le modèle est prêt — mais <b>personne ne l’appelle</b> : ni le backend (<span class="ref">ocr_service.py</span>) ni <code>/api/health</code> (<span class="ref">main.py:176-179</span>). <span class="bd ev c">CONFIRMED</span></p>
+
+<h3>Contrat HTTP (dérivé du code ; valeurs illustratives)</h3>
+<pre data-lang="json">// POST /ocr   (ocr_service._request_payload, ocr_service.py:135-143)
+{
+  "file": "&lt;base64 du PDF ou de l'image&gt;",
+  "fileType": 0,                 // 0 = PDF, 1 = image
+  "correctOrientation": true     // = OCR_USE_DOC_ORIENTATION_CLASSIFY
+}
+
+// 200   (server.py:104-111, 158)
+{
+  "engine": "PaddleOCR-VL-1.5", "version": "1.5", "libraryVersion": "&lt;paddleocr.__version__&gt;",
+  "errorCode": 0,
+  "pages": [{
+    "pageNumber": 1, "width": 1654, "height": 2339,      // dimensions de l'image PRÉTRAITÉE
+    "blocks": [{ "text": "…", "label": "text", "bbox": [x0, y0, x1, y1],
+                 "ocrConfidence": null, "layoutConfidence": null }]
+  }]
+}
+// Erreurs : 422 (fileType / base64 / trop de pages / document illisible), 429 (déjà occupé),
+//           500 {"errorCode":500,"errorMsg":"internal_error"}  (server.py:60-65)</pre>
+
+<h3>Pipeline interne</h3>
+<pre class="ascii" data-lang="text">JSON {file b64, fileType, correctOrientation}
+  │  base64.b64decode(validate=True)                     server.py:119-122   → 422 si invalide
+  │  contenu vide → {pages: []}                          server.py:123-124
+  ▼
+fileType == 0 (PDF)                       fileType == 1 (image)
+  rasterize_pdf(content, max_pages=5)       decode_image(content)  → RGB
+  PyMuPDF, 200 DPI, RGB sans alpha          PIL Image.open().convert("RGB")
+  &gt; 5 pages → 422 (avant rasterisation)     (aucune garde de pixels ici)
+  ▼                                          ▼                     preprocessing.py:43-67
+  _inference_slot.acquire(blocking=False)  → sinon 429             server.py:142-143
+  ▼   pour chaque page, séquentiellement                           server.py:147-151
+  preprocess(): upscale (&lt;2000 px) → deskew (0,5°–20°) → CLAHE (si contraste faible)
+  ▼                                                                preprocessing.py:118-129
+  RGB → BGR ; PaddleOCRVL.predict(image, use_doc_orientation_classify, use_doc_unwarping=False)
+  ▼                                                                server.py:84-92
+  exactement 1 résultat attendu ; res.json["res"]["parsing_res_list"]
+  ▼                                                                server.py:91-96
+  blocs : text.strip(), label (block_label), bbox (block_bbox), confiances = null ; blocs vides ignorés
+  ▼                                                                server.py:98-111
+  200 {engine, version, libraryVersion, errorCode: 0, pages[]}     server.py:158</pre>
+
+<h3>Paramètres du modèle</h3>
+<div class="tw"><table>
+<tr><th>Paramètre</th><th>Valeur</th><th>Source</th></tr>
+<tr><td><code>pipeline_version</code></td><td><code>"v1.5"</code> — jamais le défaut de la bibliothèque</td><td><span class="ref">pipeline.py:7</span></td></tr>
+<tr><td><code>device</code></td><td><code>cpu</code></td><td><span class="ref">runtime_config.yaml:2</span></td></tr>
+<tr><td><code>use_doc_orientation_classify</code></td><td><code>true</code> (config) et surchargé par requête via <code>correctOrientation</code></td><td><span class="ref">runtime_config.yaml:3</span> ; <span class="ref">server.py:88</span></td></tr>
+<tr><td><code>use_doc_unwarping</code></td><td><code>false</code></td><td><span class="ref">runtime_config.yaml:4</span></td></tr>
+<tr><td><code>use_layout_detection</code></td><td><code>True</code> (codé en dur)</td><td><span class="ref">pipeline.py:11</span></td></tr>
+<tr><td><code>max_pages</code></td><td>5 (<b>dupliqué</b> avec <code>OCR_MAX_PAGES</code> côté backend)</td><td><span class="ref">runtime_config.yaml:5</span> ; <span class="ref">server.py:126</span></td></tr>
+<tr><td>oneDNN/MKLDNN</td><td>désactivé : <code>PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=False</code> avant tout import paddle</td><td><span class="ref">server.py:14</span> ; <span class="ref">download_models.py:4</span></td></tr>
+<tr><td>Précision / quantification</td><td><span class="bd ev u">NOT DETERMINED</span> (non configurée dans le dépôt)</td><td>—</td></tr>
+<tr><td>Source des poids</td><td>Pré-téléchargés dans le cache PaddleX par <code>setup.ps1</code> / <code>download_models.py</code> (mêmes factory et version que le serveur)</td><td><span class="ref">setup.ps1:41-43</span> ; <span class="ref">ocr-runtime/README.md:36-39</span></td></tr>
+</table></div>
+
+<h3>Concurrence</h3>
+<ul>
+  <li><code>_inference_slot = threading.BoundedSemaphore(1)</code> (<span class="ref">server.py:51</span>) : un document à la fois ; un second reçoit immédiatement 429 (acquisition non bloquante, <span class="ref">:142-143</span>). Justification dans le code : PaddlePaddle non garanti thread-safe sur CPU et mémoire insuffisante pour deux inférences. <span class="bd ev c">CONFIRMED</span></li>
+  <li>Le décodage base64, la rasterisation PDF et le décodage image ont lieu <b>avant</b> l’acquisition du slot (<span class="ref">:119-140</span> vs <span class="ref">:142</span>) — voir OCR-10.</li>
+  <li>Le runtime n’a ni délai d’inférence, ni annulation : une requête abandonnée par l’appelant continue de calculer jusqu’au bout (<span class="ref">:145-160</span>) — voir OCR-03.</li>
+  <li>Le contenu des documents n’est jamais journalisé ; le handler d’exception global ne renvoie que <code>internal_error</code> (<span class="ref">server.py:27-32,60-65</span>). <span class="bd ev c">CONFIRMED</span></li>
+</ul>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section id="s8">
+<h2><span class="num">8</span>PDF &amp; Image Processing</h2>
+
+<h3>Stratégie PDF</h3>
+<div class="note warn">Architecture réelle : <b>ni extraction native directe, ni hybride</b>. Tous les PDF — natifs compris — partent à l’OCR/VL (choix documenté : « Native and scanned PDFs both require VL layout analysis », <span class="ref">cv_import_service.py:245</span> ; <span class="ref">ocr-runtime/README.md:9-11</span>). La couche texte pypdf n’est qu’un <b>repli dégradé</b>.</div>
+<pre class="ascii" data-lang="text">PDF (≤ 10 Mo, signature %PDF)
+  │
+  ▼  BACKEND  cv_import_service._extract_pdf_document          :225-287
+  pypdf.PdfReader ──(échec)──► CorruptedFileError → 422
+  page.extract_text() sur TOUTES les pages  (résultat gardé pour le repli seulement)
+  pages &gt; OCR_MAX_PAGES (5) ──► TooManyPagesError → 422
+  │
+  ▼  ocr_service.extract_document(content, "pdf")  → POST /ocr (PDF entier en base64)
+  │
+  ▼  RUNTIME  rasterize_pdf                                    preprocessing.py:43-61
+  fitz.open(stream) ; page_count &gt; max_pages ──► 422 (2e contrôle, avant rasterisation)
+  pour chaque page : get_pixmap(Matrix(200/72), RGB, alpha=False) → ndarray (copie)
+  │                         ▲ aucune borne sur la taille de page / nombre de pixels (OCR-01)
+  ▼
+  traitement page par page, SÉQUENTIEL (server.py:147-151)
+
+Repli (cv_import_service.py:263-286)
+  OCRUnavailableError ET texte natif non vide ──► texte pypdf + avertissement
+  OCR sans aucun bloc ET texte natif non vide ──► texte pypdf + avertissement
+  OCRBusyError / OCRTimeoutError ──► jamais de repli (503 / 504 voulus, :258-262)</pre>
+<p>Heuristique « PDF natif vs scanné » : <code>_is_native_pdf()</code> (<span class="ref">cv_import_service.py:209-222</span>, seuils 200 caractères au total et 50 par page, l.98-99) existe mais <b>n’est appelée nulle part</b> ; <code>useful_pages</code> (l.243) ne sert qu’au log. <span class="bd ev c">CONFIRMED</span> — voir OCR-08.</p>
+
+<h4>Paramètres PDF</h4>
+<div class="tw"><table>
+<tr><th>Aspect</th><th>Valeur</th><th>Source</th></tr>
+<tr><td>Bibliothèques</td><td>pypdf 6.15.0 (backend : comptage de pages + texte natif) ; PyMuPDF 1.26.4 (runtime : rasterisation)</td><td><span class="ref">backend/requirements.txt</span> ; <span class="ref">ocr-runtime/requirements.txt:5</span></td></tr>
+<tr><td>Pages max</td><td>5 (contrôlé deux fois : backend 422 propre ; runtime 422 en filet)</td><td><span class="ref">cv_import_service.py:246</span> ; <span class="ref">preprocessing.py:53-54</span></td></tr>
+<tr><td>Résolution</td><td>200 DPI (<code>RASTER_DPI</code>) — A4 ≈ 1654×2339 px ≈ 11,6 Mo en RGB brut par page</td><td><span class="ref">preprocessing.py:22,55</span></td></tr>
+<tr><td>Parallélisation</td><td>Aucune : pages séquentielles, un seul document à la fois</td><td><span class="ref">server.py:147-151</span></td></tr>
+<tr><td>Mémoire / fichiers temporaires</td><td>Tout en mémoire (<code>fitz.open(stream=…)</code>, <code>np.frombuffer(...).copy()</code>) ; aucun fichier explicite</td><td><span class="ref">preprocessing.py:52-60</span></td></tr>
+</table></div>
+
+<h3>Stratégie image</h3>
+<pre class="ascii" data-lang="text">PNG / JPEG (≤ 10 Mo, signature \x89PNG.. ou \xff\xd8\xff)
+  ▼ BACKEND  _extract_image_document                           cv_import_service.py:327-365
+  PIL.Image.open → width×height ; &gt; 25 000 000 px OU côté &gt; 8000 px → CorruptedFileError (422)
+  image.verify()  (données tronquées/corrompues) ; toute exception PIL → 422, jamais 500
+  ▼ ocr_service.extract_document(content, "image")  → POST /ocr
+  ▼ RUNTIME  decode_image : Image.open().convert("RGB")        preprocessing.py:64-67
+            (pas d'exif_transpose, pas de borne de pixels propre au runtime)
+  ▼ preprocess() puis PaddleOCRVL.predict(), une seule « page »</pre>
+
+<h3>Image preprocessing</h3>
+<p>Chaque opération est conditionnée à un signal mesuré sur l’image (docstring de <span class="ref">preprocessing.py:1-8</span>). Aucun débruitage, seuillage global, recadrage ni compression n’est appliqué. <span class="bd ev c">CONFIRMED</span></p>
+<div class="tw"><table>
+<tr><th>Opération</th><th>Input → Transformation</th><th>Reason</th><th>Output</th><th>Source</th></tr>
+<tr><td>Upscale</td><td>Plus grand côté &lt; 2000 px → <code>cv2.resize</code> LANCZOS4 jusqu’à 2000 px</td><td>Mesure interne citée : une photo de CV 980 px passe de 0,45 à 0,71 de confiance moyenne à 2000 px ; au-delà (2600 px) la confiance baisse (mesure de l’ancien moteur, non reproductible ici)</td><td>Image ≥ 2000 px</td><td><span class="ref">:24-29,98-104</span></td></tr>
+<tr><td>Deskew</td><td>Gris → Otsu inversé → <code>minAreaRect</code> ; rotation uniquement si 0,5° ≤ |angle| ≤ 20° et <code>correct_orientation</code></td><td>Redresser un scan légèrement incliné sans toucher aux pages droites</td><td>Image pivotée, fond blanc, canevas agrandi</td><td><span class="ref">:31-32,70-95,123-127</span></td></tr>
+<tr><td>Contraste</td><td>Si écart-type du gris &lt; 40 → CLAHE (clip 2.0, grille 8×8) sur le canal L (LAB)</td><td>Améliorer les scans pâles uniquement quand nécessaire</td><td>Image RGB à contraste local relevé</td><td><span class="ref">:30,107-115</span></td></tr>
+<tr><td>Orientation (90/180/270)</td><td>Délégué à <code>use_doc_orientation_classify</code> dans PaddleOCRVL</td><td>Pages pivotées, photos</td><td>Interne au moteur</td><td><span class="ref">server.py:88</span></td></tr>
+<tr><td>Unwarping</td><td>Désactivé</td><td>Non nécessaire par défaut</td><td>—</td><td><span class="ref">runtime_config.yaml:4</span></td></tr>
+<tr><td>Grayscale</td><td>Utilisé seulement pour mesurer (angle, contraste) ; l’image envoyée au modèle reste RGB</td><td>—</td><td>—</td><td><span class="ref">:121</span></td></tr>
+<tr><td>Normalisation EXIF</td><td><b>Absente</b></td><td>—</td><td>—</td><td>OCR-11</td></tr>
+</table></div>
+<div class="note warn"><b>Point d’attention (INFERRED) :</b> <code>_deskew_angle</code> suppose que <code>cv2.minAreaRect</code> renvoie un angle dans [-90, 0) (<span class="ref">:76-81</span>), convention d’OpenCV &lt; 4.5.1. L’environnement du runtime embarque OpenCV 4.10.0.84, dont la convention est (0, 90]. Selon le sens d’inclinaison, la rotation peut être ignorée ou appliquée dans le mauvais sens. Non testé : à valider par des tests synthétiques (OCR-12).</div>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section id="s9">
+<h2><span class="num">9</span>OCR Request Lifecycle</h2>
+<p>Une requête d’import est un unique appel HTTP synchrone qui traverse quatre budgets de temps imbriqués. Les barres sont à l’échelle (450 s = 100 %).</p>
+
+<div class="card">
+<div class="tl">
+  <div class="row"><div>Proxy Next.js <code>proxyTimeout</code></div><div class="trk"><div class="fill" style="width:100%"></div></div><div>450 s</div></div>
+  <div class="row"><div>Client <code>CV_IMPORT_TIMEOUT_MS</code></div><div class="trk"><div class="fill" style="width:93.3%"></div></div><div>420 s</div></div>
+  <div class="row"><div>OCR : read timeout httpx</div><div class="trk"><div class="fill ocr" style="width:66.7%"></div></div><div>300 s</div></div>
+  <div class="row"><div>IA : budget de la chaîne (replis inclus)</div><div class="trk"><div class="fill ai" style="width:37.8%"></div></div><div>170 s</div></div>
+  <div class="row"><div>IA : timeout par modèle</div><div class="trk"><div class="fill ai" style="width:20%"></div></div><div>90 s</div></div>
+  <div class="row"><div>Pire cas OCR + IA (somme)</div><div class="trk"><div class="fill risk" style="width:100%"></div></div><div>470 s</div></div>
+  <div class="row"><div>Mesure ponctuelle README (1 page, CPU)</div><div class="trk"><div class="fill" style="width:23.1%;background:var(--card2);border-color:var(--muted)"></div></div><div>~104 s</div></div>
+</div>
+<p style="font-size:13px;color:var(--muted)">Sources : <span class="ref">next.config.mjs:21</span>, <span class="ref">apiClient.ts:13</span>, <span class="ref">config.py:148</span>, <span class="ref">config.py:133,137</span>, <span class="ref">ocr-runtime/README.md:56-58</span> (une seule page synthétique de 4 blocs ; ce n’est pas un benchmark). Le pire cas 300 + 170 = 470 s dépasse le timeout client de 420 s <span class="bd ev i">INFERRED</span> (OCR-03).</p>
+</div>
+
+<h3>Phases et bornes</h3>
+<div class="tw"><table>
+<tr><th>#</th><th>Phase</th><th>Composant</th><th>Mode</th><th>Borne</th><th>Échec → HTTP</th></tr>
+<tr><td>1</td><td>Upload + proxy</td><td>navigateur / Next.js</td><td>HTTP synchrone</td><td>420 s client, 450 s proxy</td><td>message « La requête a expiré » côté client</td></tr>
+<tr><td>2</td><td>Réception multipart</td><td>Starlette</td><td>async (spool disque &gt; 1 Mo)</td><td><i>aucune limite de corps</i></td><td>—</td></tr>
+<tr><td>3</td><td>Lecture bornée</td><td><code>_read_limited_upload</code></td><td>async, blocs de 1 Mo</td><td>10 Mo</td><td>413</td></tr>
+<tr><td>4</td><td>Validation + pypdf/PIL</td><td><code>extract_document</code></td><td>thread (<code>run_in_threadpool</code>)</td><td>5 pages / 25 MP / 8000 px</td><td>422</td></tr>
+<tr><td>5</td><td>Appel OCR</td><td><code>ocr_service</code></td><td>thread, <code>httpx.Client</code> sync</td><td>connect 5 s · read 300 s · sem(1)</td><td>503 occupé / 503 indispo / 504</td></tr>
+<tr><td>6</td><td>Rasterisation + prétraitement + inférence</td><td>runtime</td><td>thread du runtime, séquentiel par page</td><td>sem(1) ; <i>aucun délai</i></td><td>429 / 422 / 500</td></tr>
+<tr><td>7</td><td>Structuration IA</td><td><code>build_draft</code></td><td>thread</td><td>90 s / modèle, 170 s au total, 0 retry</td><td>dégradation (200, <code>ai_structured=false</code>)</td></tr>
+<tr><td>8</td><td>Réponse</td><td>route</td><td>async</td><td>—</td><td>200 <code>CvImportDraft</code></td></tr>
+</table></div>
+<ul>
+  <li>Aucune annulation propagée : si le navigateur abandonne, le thread FastAPI et l’inférence du runtime continuent (le routeur n’inspecte pas la déconnexion). <span class="bd ev c">CONFIRMED</span></li>
+  <li>Le texte d’aide affiché pendant l’attente annonce « jusqu’à une minute » (<span class="ref">ImportDropzone.tsx:153</span>), sans rapport avec les budgets réels ci-dessus.</li>
+</ul>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section id="s10">
+<h2><span class="num">10</span>OCR → AI/LLM Integration</h2>
+<p>Le résultat OCR est bien envoyé à un LLM. <b>OCR = extraction + layout ; LLM = compréhension et structuration</b> ; le backend valide ensuite la provenance. <span class="bd ev c">CONFIRMED</span></p>
+
+<pre class="ascii" data-lang="text">Document
+  ▼
+OCR runtime ── blocs {text,label,bbox} par page
+  ▼
+ocr_service._document_markdown                       ocr_service.py:272-284
+  raw_text = "&lt;!-- page:1 --&gt;\n[p1:b01|label=text]\n…\n\n[p1:b02|label=…]\n…\n\n---\n\n&lt;!-- page:2 --&gt;…"
+  ▼  (len ≤ 60 000, sinon AUCUN appel IA, aucune troncature)   ai/service.py:27,428-431
+cv_import_service.build_draft                        cv_import_service.py:1269
+  ▼
+ai_service.parse_cv_text                             ai/service.py:427-445
+  system = prompts.parse_cv_system_prompt()  ·  user = raw_text  ·  temperature 0  ·  max_tokens 8192
+  ▼  chaîne modèles × clés (GEMINI_MODEL puis replis), budget 170 s, 0 retry
+Gemini (endpoint compatible OpenAI)
+  ▼  JSON libre (pas de schéma natif) → _extract_json : json.loads, sinon regex {.*}   service.py:394-409
+_validated_evidence → normalisation → dédup → Pydantic CvImportDraft   cv_import_service.py:1194-1472
+  ▼
+Frontend : relecture → persistance</pre>
+
+<h3>Détails</h3>
+<div class="tw"><table>
+<tr><th>Aspect</th><th>Constat</th><th>Source</th></tr>
+<tr><td>Service intermédiaire</td><td><code>cv_import_service.build_draft</code> → <code>ai/service.py::parse_cv_text</code></td><td><span class="ref">cv_import_service.py:1269-1288</span></td></tr>
+<tr><td>Prompt</td><td>Système : extraction « OCR + Document Understanding », précision &gt; quantité, méthode en 5 points, règles par champ, <b>provenance obligatoire</b> (<code>field_evidence</code> par JSONPath avec <code>block_id</code> + <code>interpretation_confidence</code>), liste de confusions OCR courantes (<code>0/O, 1/l/I, 5/S, 8/B, rn/m…</code>)</td><td><span class="ref">ai/prompts.py:236-380</span></td></tr>
+<tr><td>Taille / troncature</td><td>Limite 60 000 caractères ; au-delà : <code>CVTextTooLongError</code> → brouillon <code>ai_structured=False</code> + avertissement (<b>jamais tronqué</b>) ; l’essai de quota n’est pas réservé</td><td><span class="ref">service.py:27,428-431</span> ; <span class="ref">cv_import.py:167-178</span></td></tr>
+<tr><td>Modèle</td><td>Défauts du code : <code>gemini-3.6-flash</code>, replis <code>gemini-3.5-flash, gemini-flash-latest</code>, timeout 90 s, budget 170 s, 0 retry ; valeurs effectives dépendantes de l’environnement (<span class="bd ev u">NOT DETERMINED</span>)</td><td><span class="ref">config.py:128-143</span></td></tr>
+<tr><td>Sortie structurée</td><td>JSON demandé par le prompt, <b>sans</b> <code>response_format</code>/schéma ; extraction tolérante (<code>json.loads</code> puis regex)</td><td><span class="ref">service.py:394-409</span></td></tr>
+<tr><td>Sortie tronquée</td><td><code>finish_reason == "length"</code> → <code>AIResponseTruncatedError</code> → brouillon dégradé, aucune valeur partielle conservée</td><td><span class="ref">service.py:307</span> ; <span class="ref">cv_import_service.py:1300-1310</span></td></tr>
+<tr><td>Validation</td><td>Preuve : <code>block_id</code> doit exister dans l’OCR ; score hors [0,1] ou conflit → valeur annulée ; &lt; 0,6 annulée ; 0,6–0,8 conservée avec avertissement ; toute feuille sans preuve annulée. Puis dates partielles + précision, énumérations, téléphones/URLs, âge vs naissance, dédup, Pydantic</td><td><span class="ref">cv_import_service.py:730-731,1194-1266,1348-1472</span></td></tr>
+<tr><td>Repli de modèle</td><td>Un modèle de secours est signalé à l’utilisateur par un avertissement</td><td><span class="ref">service.py:439-444</span> ; <span class="ref">cv_import_service.py:1360-1364</span></td></tr>
+<tr><td>Quota</td><td><code>reserve_attempt</code> seulement si IA configurée et texte ≤ 60 000 ; essai consommé même en échec dégradé ; <b>après</b> l’OCR</td><td><span class="ref">cv_import.py:167-192</span></td></tr>
+<tr><td>Suivi</td><td><code>usage_context.track(feature="import_parse")</code> pose le contexte avant le threadpool</td><td><span class="ref">cv_import.py:183-186</span></td></tr>
+</table></div>
+
+<div class="note ai"><b>Qualité de la preuve.</b> Le runtime renvoie toujours <code>ocrConfidence: null</code> et <code>layoutConfidence: null</code> (« VLM generation does not provide calibrated recognition scores », <span class="ref">server.py:108-110</span>). Les seuils 0,6/0,8 s’appliquent donc à un score <i>auto-déclaré par le LLM</i>, non calibré. <span class="bd ev c">CONFIRMED</span></div>
+
+<div class="note risk"><b>Confidentialité.</b> Le texte intégral d’un CV (données personnelles) est envoyé à l’API Gemini (<span class="ref">config.py:123</span>). Le texte d’interface affirme que « le fichier n’est jamais stocké » (<span class="ref">page.tsx:50-53</span>), exact pour l’octet source mais silencieux sur ce transfert à un tiers — OCR-13.</div>
+</section>
+
+<!-- ============================ 11 ============================ -->
+<section id="s11">
+<h2><span class="num">11</span>Data Flow Diagram</h2>
+<p>Chemin principal (PDF/image). Les flux en pointillé sont des retours ou des chemins à risque.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 980 590" role="img" aria-label="Diagramme de flux de données">
+  <!-- nodes -->
+  <rect class="n-ext" x="20" y="40" width="130" height="56" rx="8"/>
+  <text class="h ctr" x="85" y="64">User</text><text class="m ctr" x="85" y="80">CV PDF / image</text>
+
+  <rect class="n-be" x="210" y="40" width="170" height="56" rx="8"/>
+  <text class="h ctr" x="295" y="62">Browser + Next.js</text><text class="m ctr" x="295" y="78">Dropzone · proxy /api</text>
+
+  <rect class="n-be" x="440" y="40" width="200" height="56" rx="8"/>
+  <text class="h ctr" x="540" y="62">FastAPI</text><text class="m ctr" x="540" y="78">route + import service</text>
+
+  <rect class="n-db" x="720" y="40" width="240" height="56" rx="8"/>
+  <rect class="rko" x="716" y="36" width="248" height="64" rx="10"/>
+  <text class="h ctr" x="840" y="62">Spool Starlette → TEMP OS</text><text class="m ctr" x="840" y="78">SpooledTemporaryFile (&gt; 1 Mo)</text>
+
+  <rect class="n-ocr" x="440" y="180" width="200" height="56" rx="8"/>
+  <text class="h ctr" x="540" y="202">ocr_service</text><text class="m ctr" x="540" y="218">client httpx · sem(1)</text>
+
+  <rect class="n-db" x="720" y="180" width="240" height="56" rx="8"/>
+  <text class="h ctr" x="840" y="202">MongoDB</text><text class="m ctr" x="840" y="218">CV persisté après relecture</text>
+
+  <rect class="n-ocr" x="440" y="320" width="200" height="56" rx="8"/>
+  <rect class="rko" x="436" y="316" width="208" height="64" rx="10"/>
+  <text class="h ctr" x="540" y="342">OCR runtime :8080</text><text class="m ctr" x="540" y="358">server.py · sans auth</text>
+
+  <rect class="n-ocr" x="720" y="320" width="240" height="56" rx="8"/>
+  <text class="h ctr" x="840" y="342">PaddleOCRVL v1.5</text><text class="m ctr" x="840" y="358">CPU · en mémoire</text>
+
+  <rect class="n-ai" x="440" y="460" width="200" height="56" rx="8"/>
+  <text class="h ctr" x="540" y="482">AI service</text><text class="m ctr" x="540" y="498">parse_cv_text</text>
+
+  <rect class="n-ext" x="720" y="460" width="240" height="56" rx="8"/>
+  <rect class="rko" x="716" y="456" width="248" height="64" rx="10"/>
+  <text class="h ctr" x="840" y="482">Gemini API (externe)</text><text class="m ctr" x="840" y="498">hors infrastructure</text>
+
+  <!-- edges -->
+  <path class="e" d="M150 68H210"/><text class="t2 bg" x="168" y="60">D1</text>
+  <path class="e be" d="M380 70H440"/><text class="t2 bg" x="402" y="64">D2</text>
+  <path class="e be ret" d="M440 52H380"/><text class="t2 bg" x="402" y="48">D11</text>
+  <path class="e risk" d="M640 68H720"/><text class="t2 bg" x="672" y="60">D3</text>
+  <path class="e ocr" d="M520 96V180"/><text class="t2 bg" x="492" y="142">D4</text>
+  <path class="e ocr ret" d="M600 180V96"/><text class="t2 bg" x="606" y="142">D7b</text>
+  <path class="e ocr" d="M500 236V320"/><text class="t2 bg" x="468" y="282">D5</text>
+  <path class="e ocr ret" d="M580 320V236"/><text class="t2 bg" x="586" y="282">D7</text>
+  <path class="e ocr" d="M640 348H720"/><text class="t2 bg" x="672" y="340">D6</text>
+  <path class="e ai" d="M440 94H420V486H440"/><text class="t2 bg" x="386" y="300">D8</text>
+  <path class="e ai ret" d="M440 506H402V86H440"/><text class="t2 bg" x="362" y="300">D10</text>
+  <path class="e ai" d="M640 486H720"/><text class="t2 bg" x="672" y="478">D9</text>
+  <path class="e ai ret" d="M720 506H640"/><text class="t2 bg" x="668" y="522">D9b</text>
+  <path class="e db" d="M640 84H690V208H720"/><text class="t2 bg" x="696" y="150">D12</text>
+
+  <!-- risk tags -->
+  <text class="rk" x="724" y="120">R1 écriture disque avant contrôle 10 Mo</text>
+  <text class="rk" x="444" y="402">R2 HTTP en clair, aucune authentification</text>
+  <text class="rk" x="724" y="544">R3 données personnelles hors infrastructure</text>
+
+  <!-- legend -->
+  <g transform="translate(20,566)">
+    <rect class="n-be" x="0" y="-10" width="14" height="12" rx="3"/><text class="m" x="20" y="0">frontend / backend</text>
+    <rect class="n-ocr" x="150" y="-10" width="14" height="12" rx="3"/><text class="m" x="170" y="0">OCR</text>
+    <rect class="n-ai" x="220" y="-10" width="14" height="12" rx="3"/><text class="m" x="240" y="0">IA / LLM</text>
+    <rect class="n-db" x="320" y="-10" width="14" height="12" rx="3"/><text class="m" x="340" y="0">stockage</text>
+    <rect class="n-risk" x="420" y="-10" width="14" height="12" rx="3"/><text class="m" x="440" y="0">risque</text>
+    <rect class="n-ext" x="510" y="-10" width="14" height="12" rx="3"/><text class="m" x="530" y="0">externe</text>
+    <text class="m" x="620" y="0">trait plein = requête · pointillé = retour</text>
+  </g>
+</svg>
+</div>
+
+<div class="tw"><table>
+<tr><th>Flux</th><th>Donnée</th><th>Format / protocole</th><th>Preuve</th></tr>
+<tr><td>D1</td><td>Fichier choisi par l’utilisateur (≤ 10 Mo côté UI)</td><td>objet <code>File</code></td><td><span class="ref">ImportDropzone.tsx:79-100</span></td></tr>
+<tr><td>D2</td><td>Fichier + cookie d’authentification</td><td><code>multipart/form-data</code>, <code>POST /api/cv/import</code>, rewrite same-origin</td><td><span class="ref">apiClient.ts:114-129</span> ; <span class="ref">next.config.mjs:23-30</span></td></tr>
+<tr><td>D3</td><td>Corps multipart &gt; 1 Mo écrit sur disque</td><td><code>SpooledTemporaryFile</code>, supprimé à la fermeture</td><td><span class="ref">starlette/formparsers.py:125,204</span> (Starlette 0.41.3) <span class="bd ev c">CONFIRMED</span></td></tr>
+<tr><td>D4</td><td>Octets du document (en mémoire)</td><td><code>bytes</code> → JSON <code>{file: base64, fileType, correctOrientation}</code></td><td><span class="ref">ocr_service.py:135-143,302-305</span></td></tr>
+<tr><td>D5</td><td>Requête OCR</td><td>HTTP/JSON en clair vers <code>OCR_SERVICE_URL</code>, read 300 s</td><td><span class="ref">ocr_service.py:101-122</span></td></tr>
+<tr><td>D6</td><td>Pages décodées (tableaux NumPy)</td><td>mémoire du processus runtime, <code>ndarray</code></td><td><span class="ref">preprocessing.py:43-67</span> ; <span class="ref">server.py:84-92</span></td></tr>
+<tr><td>D7 / D7b</td><td>Pages, blocs, bbox → <code>OcrDocument</code></td><td>JSON ; objets <code>dataclass</code> immuables</td><td><span class="ref">server.py:158</span> ; <span class="ref">ocr_service.py:52-93,200-269</span></td></tr>
+<tr><td>D8</td><td><code>raw_text</code> balisé</td><td>chaîne ≤ 60 000 caractères (prompt utilisateur)</td><td><span class="ref">service.py:432-437</span></td></tr>
+<tr><td>D9 / D9b</td><td>Prompt (données personnelles) / JSON structuré</td><td>HTTPS, API compatible OpenAI</td><td><span class="ref">config.py:123</span> ; <span class="ref">service.py:247-258</span></td></tr>
+<tr><td>D10</td><td>Dictionnaire structuré + <code>field_evidence</code></td><td><code>dict</code> Python</td><td><span class="ref">service.py:438-445</span></td></tr>
+<tr><td>D11</td><td><code>CvImportDraft</code> (+ <code>raw_text</code>, preuves, quota)</td><td>JSON 200</td><td><span class="ref">cv_import.py:194-195</span></td></tr>
+<tr><td>D12</td><td>Création/remplacement des sections du CV, après relecture</td><td>appels <code>/api/cv/*</code> depuis le navigateur, puis MongoDB</td><td><span class="ref">ImportSummary.tsx:70-100</span></td></tr>
+</table></div>
+<p>Aucun stockage persistant du fichier source n’existe dans ce flux : le seul passage disque est le spool Starlette (D3) et l’écriture MongoDB intervient après relecture (D12). <span class="bd ev c">CONFIRMED</span></p>
+</section>
+
+<!-- ============================ 12 ============================ -->
+<section id="s12">
+<h2><span class="num">12</span>Sequence Diagram</h2>
+<p>Scénario principal : import d’un PDF/image par un utilisateur authentifié. Les erreurs principales figurent dans le tableau sous le diagramme.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 1160 880" role="img" aria-label="Diagramme de séquence">
+  <!-- lifeline headers -->
+  <rect class="n-ext" x="4"   y="10" width="112" height="44" rx="6"/><text class="h ctr" x="60"   y="36">User</text>
+  <rect class="n-be"  x="134" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="190"  y="30">Browser</text><text class="m ctr" x="190" y="45">Dropzone/apiClient</text>
+  <rect class="n-be"  x="264" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="320"  y="30">Next proxy</text><text class="m ctr" x="320" y="45">rewrite /api</text>
+  <rect class="n-be"  x="394" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="450"  y="30">FastAPI route</text><text class="m ctr" x="450" y="45">cv_import.py</text>
+  <rect class="n-be"  x="524" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="580"  y="30">Import service</text><text class="m ctr" x="580" y="45">cv_import_service</text>
+  <rect class="n-ocr" x="654" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="710"  y="30">OCR client</text><text class="m ctr" x="710" y="45">ocr_service</text>
+  <rect class="n-ocr" x="784" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="840"  y="30">OCR runtime</text><text class="m ctr" x="840" y="45">server.py :8080</text>
+  <rect class="n-ocr" x="914" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="970"  y="30">OCR engine</text><text class="m ctr" x="970" y="45">PaddleOCRVL</text>
+  <rect class="n-ai"  x="1044" y="10" width="112" height="44" rx="6"/><text class="h ctr" x="1100" y="30">AI service</text><text class="m ctr" x="1100" y="45">→ Gemini</text>
+  <g>
+    <path class="life" d="M60 54V860"/><path class="life" d="M190 54V860"/><path class="life" d="M320 54V860"/>
+    <path class="life" d="M450 54V860"/><path class="life" d="M580 54V860"/><path class="life" d="M710 54V860"/>
+    <path class="life" d="M840 54V860"/><path class="life" d="M970 54V860"/><path class="life" d="M1100 54V860"/>
+  </g>
+
+  <path class="e" d="M60 100H190"/><text class="t2 bg" x="66" y="94">1 choisit / dépose le fichier</text>
+  <path class="e be" d="M190 134h34v18h-34"/><text class="t2 bg" x="230" y="147">2 handleFile : type/extension + ≤ 10 Mo</text>
+  <path class="e be" d="M190 186H320"/><text class="t2 bg" x="196" y="180">3 POST /api/cv/import (multipart, cookie, abort 420 s)</text>
+  <path class="e be" d="M320 220H450"/><text class="t2 bg" x="326" y="214">4 rewrite → :8000 (proxyTimeout 450 s)</text>
+  <path class="e be" d="M450 254h34v18h-34"/><text class="t2 bg" x="490" y="267">5 get_current_user · multipart déjà parsé (spool disque &gt; 1 Mo)</text>
+  <path class="e be" d="M450 288h34v18h-34"/><text class="t2 bg" x="490" y="301">6 _read_limited_upload ≤ 10 Mo → 413</text>
+  <path class="e be" d="M450 336H580"/><text class="t2 bg" x="456" y="330">7 run_in_threadpool(extract_document)</text>
+  <path class="e be" d="M580 370h34v18h-34"/><text class="t2 bg" x="620" y="383">8 type · magic bytes · pypdf ≤ 5 p. · PIL ≤ 25 MP → 422</text>
+  <path class="e ocr" d="M580 418H710"/><text class="t2 bg" x="586" y="412">9 extract_document(bytes, "pdf" | "image")</text>
+  <path class="e ocr" d="M710 452h34v18h-34"/><text class="t2 bg" x="750" y="465">10 Semaphore(1) non bloquant → 503 occupé</text>
+  <path class="e ocr" d="M710 500H840"/><text class="t2 bg" x="716" y="494">11 POST /ocr {file b64, fileType, correctOrientation} · read 300 s</text>
+  <path class="e ocr" d="M840 534h34v18h-34"/><text class="t2 bg" x="880" y="547">12 b64 · PyMuPDF 200 DPI · sem(1) sinon 429</text>
+  <path class="e ocr" d="M840 582H970"/><text class="t2 bg" x="846" y="576">13 preprocess() + predict(page)</text>
+  <path class="e ocr ret" d="M970 616H840"/><text class="t2 bg" x="846" y="610">14 parsing_res_list</text>
+  <path class="e ocr ret" d="M840 650H710"/><text class="t2 bg" x="716" y="644">15 200 {pages:[{blocks}]}</text>
+  <path class="e ocr" d="M710 684h34v18h-34"/><text class="t2 bg" x="750" y="697">16 _normalise_response → OcrDocument + raw_text balisé</text>
+  <path class="e ai" d="M580 740H1100"/><text class="t2 bg" x="586" y="734">17 [route : reserve_attempt] build_draft → parse_cv_text(raw_text) → Gemini</text>
+  <path class="e ai ret" d="M1100 774H580"/><text class="t2 bg" x="586" y="768">18 JSON (température 0, ≤ 8192 tokens)</text>
+  <path class="e be" d="M580 798h34v18h-34"/><text class="t2 bg" x="620" y="811">19 preuves de blocs · normalisation · CvImportDraft</text>
+  <path class="e be ret" d="M450 840H190"/><text class="t2 bg" x="196" y="834">20 200 CvImportDraft (+ quota) via le proxy</text>
+  <text class="t2 bg" x="230" y="868">21 Browser : ImportSummary → relecture → création du CV → MongoDB</text>
+</svg>
+</div>
+
+<h3>Erreurs principales</h3>
+<div class="tw"><table>
+<tr><th>Étape</th><th>Condition</th><th>Exception / signal</th><th>HTTP</th><th>Source</th></tr>
+<tr><td>2</td><td>Extension/MIME refusés, &gt; 10 Mo, <code>.doc</code></td><td>message local</td><td>— (bloqué côté client)</td><td><span class="ref">ImportDropzone.tsx:86-97</span></td></tr>
+<tr><td>5</td><td>Non authentifié / compte désactivé</td><td><code>CREDENTIALS_ERROR</code> / 403</td><td>401 / 403</td><td><span class="ref">deps.py:34-57</span></td></tr>
+<tr><td>6, 8</td><td>Fichier &gt; 10 Mo</td><td><code>FileTooLargeError</code></td><td>413</td><td><span class="ref">cv_import.py:82-88,112-118</span></td></tr>
+<tr><td>8</td><td>Type inconnu / signature fausse</td><td><code>UnsupportedFileTypeError</code></td><td>422</td><td><span class="ref">cv_import.py:107-111</span></td></tr>
+<tr><td>8</td><td><code>.doc</code> legacy</td><td><code>LegacyDocFormatError</code></td><td>422</td><td><span class="ref">cv_import.py:98-106</span></td></tr>
+<tr><td>8</td><td>PDF/image corrompu, image &gt; 25 MP</td><td><code>CorruptedFileError</code></td><td>422</td><td><span class="ref">cv_import.py:124-128</span></td></tr>
+<tr><td>8</td><td>PDF &gt; 5 pages</td><td><code>TooManyPagesError</code></td><td>422</td><td><span class="ref">cv_import.py:129-135</span></td></tr>
+<tr><td>10, 12</td><td>Slot OCR déjà pris (backend ou runtime 429)</td><td><code>OcrBusyError</code></td><td>503 + <code>Retry-After: 5</code></td><td><span class="ref">cv_import.py:144-149</span></td></tr>
+<tr><td>11</td><td>Délai de lecture 300 s / 408 / 504</td><td><code>OcrTimeoutError</code></td><td>504</td><td><span class="ref">cv_import.py:136-143</span></td></tr>
+<tr><td>11</td><td>Runtime injoignable, 502/503, ou erreur d’exécution (dont 422/500 du runtime)</td><td><code>OcrUnavailableError</code></td><td>503</td><td><span class="ref">cv_import.py:150-157</span></td></tr>
+<tr><td>16</td><td>OCR sans texte et pas de couche texte</td><td><code>EmptyExtractionError</code></td><td>422</td><td><span class="ref">cv_import.py:119-123</span></td></tr>
+<tr><td>17</td><td>Quota épuisé (avant l’appel IA, après l’OCR)</td><td><code>QuotaExceededError</code></td><td>429 + <code>Retry-After</code></td><td><span class="ref">cv_import.py:172-176</span></td></tr>
+<tr><td>17–19</td><td>IA indisponible, trop longue, tronquée, structure invalide</td><td>dégradation dans <code>build_draft</code></td><td>200 avec <code>ai_structured=false</code> + avertissements</td><td><span class="ref">cv_import_service.py:1275-1345</span></td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 13 ============================ -->
+<section id="s13">
+<h2><span class="num">13</span>Component Diagram</h2>
+
+<div class="diagram">
+<svg viewBox="0 0 1000 670" role="img" aria-label="Diagramme de composants">
+  <rect class="n-be" x="20" y="14" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="36">Frontend (UI)</text><text class="m" x="36" y="53">ImportDropzone.tsx · page.tsx · cv.ts · apiClient.ts</text><text class="t2" x="36" y="70">Validation client, FormData, progression simulée, abort 420 s</text>
+  <path class="e be" d="M330 82V102"/>
+  <rect class="n-be" x="20" y="102" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="124">Proxy Next.js</text><text class="m" x="36" y="141">frontend/next.config.mjs</text><text class="t2" x="36" y="158">Rewrite /api/* → FastAPI · proxyTimeout 450 s</text>
+  <path class="e be" d="M330 170V190"/>
+  <rect class="n-be" x="20" y="190" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="212">Router</text><text class="m" x="36" y="229">backend/app/api/routers/cv_import.py · import_cv()</text><text class="t2" x="36" y="246">Auth, lecture ≤ 10 Mo, mapping des erreurs → HTTP, quota, threadpool</text>
+  <path class="e be" d="M330 258V278"/>
+  <rect class="n-be" x="20" y="278" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="300">Import Service</text><text class="m" x="36" y="317">backend/app/services/cv_import_service.py · extract_document() · build_draft()</text><text class="t2" x="36" y="334">Type, signature, garde-fous, stratégie PDF/image/DOCX, normalisation du brouillon</text>
+  <path class="e ocr" d="M330 346V366"/>
+  <rect class="n-ocr" x="20" y="366" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="388">OCR Adapter</text><text class="m" x="36" y="405">backend/app/services/ocr_service.py · extract_document() · _normalise_response()</text><text class="t2" x="36" y="422">Client httpx unique, Semaphore(1), taxonomie d’erreurs, OcrDocument + raw_text</text>
+  <path class="e ocr" d="M330 434V454"/>
+  <rect class="n-ocr" x="20" y="454" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="476">OCR Runtime</text><text class="m" x="36" y="493">ocr-runtime/server.py · preprocessing.py · pipeline.py</text><text class="t2" x="36" y="510">POST /ocr, rasterisation, prétraitement, inférence sérialisée</text>
+  <path class="e ocr" d="M330 522V542"/>
+  <rect class="n-ocr" x="20" y="542" width="620" height="68" rx="8"/>
+  <text class="h" x="36" y="564">OCR Engine</text><text class="m" x="36" y="581">PaddleOCRVL(pipeline_version="v1.5", device="cpu")</text><text class="t2" x="36" y="598">Layout + VLM → blocs typés avec bbox et ordre de lecture</text>
+
+  <!-- side -->
+  <rect class="n-ai" x="700" y="278" width="280" height="68" rx="8"/>
+  <text class="h" x="714" y="300">AI service</text><text class="m" x="714" y="317">ai/service.py · parse_cv_text() · prompts.py</text><text class="t2" x="714" y="334">Gemini, JSON, 8192 tokens</text>
+  <path class="e ai" d="M640 312H700"/><text class="t2 bg" x="646" y="304">raw_text</text>
+  <rect class="n-ext" x="700" y="366" width="280" height="68" rx="8" style="stroke-dasharray:5 4"/>
+  <text class="h" x="714" y="388">ocr_layout.py — LEGACY</text><text class="m" x="714" y="405">reconstruct_blocks()</text><text class="t2" x="714" y="422">Branche « lines » seule (jamais émise)</text>
+  <path class="e ret" d="M640 400H700"/>
+  <rect class="n-db" x="700" y="454" width="280" height="68" rx="8"/>
+  <text class="h" x="714" y="476">MongoDB</text><text class="m" x="714" y="493">après relecture (ImportSummary → /api/cv/*)</text><text class="t2" x="714" y="510">Hors du flux OCR</text>
+</svg>
+</div>
+
+<div class="tw"><table>
+<tr><th>Composant</th><th>Fichier</th><th>Fonction / classe</th><th>Responsabilité</th></tr>
+<tr><td>Dropzone</td><td><span class="ref">frontend/components/cv-import/ImportDropzone.tsx</span></td><td><code>ImportDropzone</code>, <code>isAcceptedFile</code>, <code>useSimulatedProgress</code></td><td>Sélection, DnD, filtres type/taille, retour visuel</td></tr>
+<tr><td>Client HTTP</td><td><span class="ref">frontend/services/apiClient.ts</span></td><td><code>uploadFile</code>, <code>CV_IMPORT_TIMEOUT_MS</code></td><td>FormData, abort, mapping d’erreurs (<code>nonJsonErrorMessage</code>)</td></tr>
+<tr><td>Routeur</td><td><span class="ref">backend/app/api/routers/cv_import.py</span></td><td><code>import_cv</code>, <code>_read_limited_upload</code>, <code>_quota_exceeded</code></td><td>Frontière HTTP, quota, mapping d’exceptions</td></tr>
+<tr><td>Service d’import</td><td><span class="ref">backend/app/services/cv_import_service.py</span></td><td><code>extract_document</code>, <code>_extract_pdf_document</code>, <code>_extract_image_document</code>, <code>_extract_docx_text</code>, <code>build_draft</code>, <code>_validated_evidence</code></td><td>Validation, stratégie, repli, structuration, provenance</td></tr>
+<tr><td>Adaptateur OCR</td><td><span class="ref">backend/app/services/ocr_service.py</span></td><td><code>extract_document</code>, <code>_normalise_response</code>, <code>_document_markdown</code>, <code>OcrDocument</code>/<code>OcrPage</code>/<code>OcrBlock</code></td><td>Contrat stable indépendant du JSON du runtime</td></tr>
+<tr><td>Runtime</td><td><span class="ref">ocr-runtime/server.py</span></td><td><code>ocr</code>, <code>health</code>, <code>_run_ocr</code></td><td>API du moteur, sérialisation, erreurs sans fuite</td></tr>
+<tr><td>Prétraitement</td><td><span class="ref">ocr-runtime/preprocessing.py</span></td><td><code>rasterize_pdf</code>, <code>decode_image</code>, <code>preprocess</code></td><td>Pixels propres pour le modèle</td></tr>
+<tr><td>Moteur</td><td><span class="ref">ocr-runtime/pipeline.py</span></td><td><code>create_pipeline</code></td><td>Instanciation unique, version explicite</td></tr>
+<tr><td>IA</td><td><span class="ref">backend/app/services/ai/service.py</span></td><td><code>parse_cv_text</code>, <code>_complete_with_model</code>, <code>_extract_json</code></td><td>Appel LLM, chaîne de repli, JSON</td></tr>
+</table></div>
+<p><b>Réponse à « client OCR centralisé ou appels dispersés ? »</b> — Centralisé : <code>httpx</code> n’est utilisé pour l’OCR que dans <span class="ref">ocr_service.py</span> (un <code>httpx.Client</code> partagé et fermé à l’arrêt, <span class="ref">main.py:106</span>). Aucun autre module n’appelle le runtime. <span class="bd ev c">CONFIRMED</span></p>
+</section>
+
+<!-- ============================ 14 ============================ -->
+<section id="s14">
+<h2><span class="num">14</span>Configuration &amp; Environment</h2>
+<p>Seules les variables réellement présentes dans le code sont listées. Aucune valeur de secret n’est reproduite.</p>
+<div class="tw"><table>
+<tr><th>Variable</th><th>Usage</th><th>Default</th><th>Sensitive</th><th>Location</th></tr>
+<tr><td><code>OCR_SERVICE_URL</code></td><td>URL de base du runtime ; <code>/ocr</code> est ajouté sauf s’il termine déjà l’URL</td><td><code>http://127.0.0.1:8080</code></td><td>Non (URL interne)</td><td><span class="ref">config.py:146</span> ; <span class="ref">ocr_service.py:101-105</span> ; <span class="ref">.env.example:60</span> ; <span class="ref">backend/.env.example:49</span> ; <span class="ref">backend/.env:4</span></td></tr>
+<tr><td><code>OCR_CONNECT_TIMEOUT_SECONDS</code></td><td>Timeouts connect, <b>write</b> et pool de httpx</td><td><code>5.0</code></td><td>Non</td><td><span class="ref">config.py:147</span> ; <span class="ref">ocr_service.py:115-120</span></td></tr>
+<tr><td><code>OCR_READ_TIMEOUT_SECONDS</code></td><td>Attente de la réponse du runtime</td><td><code>300.0</code></td><td>Non</td><td><span class="ref">config.py:148</span></td></tr>
+<tr><td><code>OCR_MAX_CONCURRENCY</code></td><td>Taille du <code>BoundedSemaphore</code> backend (<b>par processus</b>)</td><td><code>1</code></td><td>Non</td><td><span class="ref">config.py:149</span> ; <span class="ref">ocr_service.py:98</span></td></tr>
+<tr><td><code>OCR_MAX_PAGES</code></td><td>Pages PDF max (pré-contrôle) et plafond de pages de la réponse</td><td><code>5</code></td><td>Non</td><td><span class="ref">config.py:150</span> ; <span class="ref">cv_import_service.py:246</span> ; <span class="ref">ocr_service.py:215</span></td></tr>
+<tr><td><code>OCR_USE_DOC_ORIENTATION_CLASSIFY</code></td><td>Devient <code>correctOrientation</code> (deskew + classifieur d’orientation)</td><td><code>true</code></td><td>Non</td><td><span class="ref">config.py:152</span> ; <span class="ref">ocr_service.py:142</span></td></tr>
+<tr><td><code>MAX_IMPORT_FILE_SIZE_MB</code></td><td>Taille max d’un import (<b>dupliquée en dur côté UI</b>, <code>MAX_SIZE_MB = 10</code>)</td><td><code>10</code></td><td>Non</td><td><span class="ref">config.py:155</span> ; <span class="ref">ImportDropzone.tsx:18</span></td></tr>
+<tr><td><code>runtime_config.yaml</code> (<code>device</code>, <code>use_doc_orientation_classify</code>, <code>use_doc_unwarping</code>, <code>max_pages</code>)</td><td>Configuration du moteur ; <code>max_pages</code> double l’<code>OCR_MAX_PAGES</code> du backend</td><td><code>cpu</code>, <code>true</code>, <code>false</code>, <code>5</code></td><td>Non</td><td><span class="ref">ocr-runtime/runtime_config.yaml:1-5</span></td></tr>
+<tr><td><code>PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT</code></td><td>Désactive oneDNN (échecs d’exécution documentés)</td><td><code>False</code> (via <code>setdefault</code>)</td><td>Non</td><td><span class="ref">server.py:14</span> ; <span class="ref">download_models.py:4</span></td></tr>
+<tr><td><code>start.ps1 -HostAddress / -Port / -MinimumAvailableMemoryMB</code></td><td>Liaison réseau du runtime et garde mémoire</td><td><code>127.0.0.1</code> / <code>8080</code> / <code>4096</code></td><td>Non</td><td><span class="ref">ocr-runtime/start.ps1:2-6</span></td></tr>
+<tr><td><code>API_URL</code> (frontend)</td><td>Cible du proxy <code>/api/*</code></td><td><code>http://127.0.0.1:8000</code></td><td>Non</td><td><span class="ref">frontend/next.config.mjs:1</span></td></tr>
+<tr><td><code>RUN_PADDLEOCR_INTEGRATION</code></td><td>Active les tests d’intégration contre un vrai runtime</td><td>absent</td><td>Non</td><td><span class="ref">backend/tests/test_paddleocr_integration.py:25</span></td></tr>
+<tr><td><code>GEMINI_API_KEY</code>, <code>GEMINI_API_KEYS</code></td><td>Clés de l’étape IA (aval de l’OCR)</td><td>vide</td><td><b>Oui</b> — valeurs non lues</td><td><span class="ref">config.py:117-122</span></td></tr>
+<tr><td><code>GEMINI_MODEL</code> / <code>GEMINI_FALLBACK_MODELS</code></td><td>Chaîne de modèles de structuration</td><td><code>gemini-3.6-flash</code> / <code>gemini-3.5-flash,gemini-flash-latest</code></td><td>Non</td><td><span class="ref">config.py:128,132</span></td></tr>
+<tr><td><code>GEMINI_TIMEOUT_SECONDS</code>, <code>GEMINI_CHAIN_BUDGET_SECONDS</code>, <code>GEMINI_MAX_RETRIES</code></td><td>Délais et retries IA</td><td><code>90</code>, <code>170</code>, <code>0</code></td><td>Non</td><td><span class="ref">config.py:133,137,143</span></td></tr>
+<tr><td><code>AI_GENERATION_QUOTA_MAX</code>, <code>AI_GENERATION_QUOTA_WINDOW_HOURS</code></td><td>Quota d’essais IA (pas de quota OCR)</td><td><code>3</code>, <code>24</code></td><td>Non</td><td><span class="ref">config.py:77-78</span></td></tr>
+</table></div>
+
+<h4>Constantes codées en dur qui gouvernent le comportement OCR</h4>
+<div class="tw"><table>
+<tr><th>Constante</th><th>Valeur</th><th>Source</th></tr>
+<tr><td><code>RASTER_DPI</code></td><td>200</td><td><span class="ref">preprocessing.py:22</span></td></tr>
+<tr><td><code>_MIN_DIMENSION_PX</code> · <code>_LOW_CONTRAST_STD_THRESHOLD</code> · deskew min/max</td><td>2000 px · 40,0 · 0,5° / 20,0°</td><td><span class="ref">preprocessing.py:29-32</span></td></tr>
+<tr><td><code>_IMAGE_MAX_PIXELS</code> · <code>_IMAGE_MAX_DIMENSION_PX</code></td><td>25 000 000 · 8000</td><td><span class="ref">cv_import_service.py:105-106</span></td></tr>
+<tr><td><code>_PDF_MIN_NATIVE_CHARS_*</code></td><td>200 total / 50 par page (heuristique non appelée)</td><td><span class="ref">cv_import_service.py:98-99</span></td></tr>
+<tr><td><code>PARSE_CV_MAX_INPUT_CHARS</code> · <code>PARSE_CV_MAX_TOKENS</code></td><td>60 000 · 8192</td><td><span class="ref">ai/service.py:26-27</span></td></tr>
+<tr><td><code>LOW_CONFIDENCE_THRESHOLD</code> · <code>UNCERTAIN_CONFIDENCE_THRESHOLD</code></td><td>0,6 · 0,8</td><td><span class="ref">cv_import_service.py:730-731</span></td></tr>
+<tr><td><code>_READ_CHUNK_SIZE</code></td><td>1 Mo</td><td><span class="ref">cv_import.py:23</span></td></tr>
+<tr><td><code>CV_IMPORT_TIMEOUT_MS</code> · <code>proxyTimeout</code></td><td>420 000 · 450 000</td><td><span class="ref">apiClient.ts:13</span> ; <span class="ref">next.config.mjs:21</span></td></tr>
+<tr><td><code>Retry-After</code> sur 503 « occupé »</td><td>5 s</td><td><span class="ref">cv_import.py:148</span></td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 15 ============================ -->
+<section id="s15">
+<h2><span class="num">15</span>Security Audit</h2>
+<p>Audit spécifique OCR. Chaque point distingue le contrôle présent (✔) de la lacune (✖).</p>
+
+<div class="grid">
+<div class="card">
+<h3>Upload attacks</h3>
+<ul>
+  <li>✔ <b>Faux MIME / extension</b> : type déduit du Content-Type puis de l’extension, puis <b>signature binaire vérifiée</b> (<span class="ref">cv_import_service.py:179-206</span>). Limite : seul le préfixe est vérifié (polyglottes possibles <span class="bd ev i">INFERRED</span>).</li>
+  <li>✔ <b>Image bomb</b> : ≤ 25 MP et ≤ 8000 px, <code>verify()</code>, <code>DecompressionBombError</code> converti en 422 (<span class="ref">:327-355</span>). ✖ Le <b>runtime</b> n’a pas de garde propre ; ✖ <b>aucune garde équivalente pour les PDF</b> (OCR-01).</li>
+  <li>✔ <b>Pages excessives</b> : 5 pages, contrôlé côté backend (pypdf) et côté runtime (PyMuPDF).</li>
+  <li>✖ <b>PDF malveillant</b> : un PDF non fiable est analysé par pypdf dans le processus backend puis par PyMuPDF dans le runtime, sans isolation ni délai (OCR-09).</li>
+  <li>✖ <b>Fichiers gigantesques</b> : le contrôle des 10 Mo intervient après le spool disque de Starlette (OCR-05).</li>
+  <li>— <b>DOCX</b> (hors OCR) : extraction python-docx sans plafond de décompression visible <span class="bd ev u">NOT DETERMINED</span>.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>DoS</h3>
+<ul>
+  <li>✔ <b>Concurrence bornée</b> : <code>BoundedSemaphore(1)</code> backend + runtime, acquisition non bloquante.</li>
+  <li>✖ <b>Aucun rate limit</b> sur l’import (l’helper <code>rate_limit</code> existe et sert <code>/ai/*</code> : <span class="ref">ai.py:40-43</span>, mais n’est pas appelé dans <span class="ref">cv_import.py</span>).</li>
+  <li>✖ <b>Quota après l’OCR</b> : <code>reserve_attempt</code> (l.172) suit <code>extract_document</code> (l.97) ; un utilisateur à quota épuisé déclenche l’OCR complet avant son 429. Le quota protège les appels IA, pas le CPU (OCR-02).</li>
+  <li>✖ <b>Pas de délai d’inférence ni d’annulation</b> dans le runtime (OCR-03).</li>
+  <li>✔ Un seul client OCR sans retry : pas de tempête de retries (<span class="ref">ocr_service.py:302</span> ; <span class="ref">config.py:143</span>).</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>SSRF</h3>
+<ul>
+  <li>✔ Le runtime ne reçoit <b>jamais d’URL</b> : uniquement du base64 (<span class="ref">server.py:54-57</span>), puis un <code>ndarray</code> passé à <code>predict</code> (<span class="ref">:86-90</span>). <span class="bd ev c">CONFIRMED</span></li>
+  <li>✔ L’URL appelée par le backend vient de la configuration (<code>OCR_SERVICE_URL</code>), pas de l’utilisateur.</li>
+  <li>— Le téléchargement des poids de modèles a lieu à l’installation (<code>download_models.py</code>), hors chemin de requête.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>Temporary files</h3>
+<ul>
+  <li>✔ Aucune écriture explicite de fichier dans <code>cv_import_service.py</code>, <code>ocr_service.py</code>, <code>server.py</code> ni <code>preprocessing.py</code> (<code>fitz.open(stream=…)</code>, <code>io.BytesIO</code>). <span class="bd ev c">CONFIRMED</span></li>
+  <li>✖ <b>Spool Starlette</b> : toute pièce multipart &gt; 1 Mo est écrite dans le répertoire temporaire de l’OS avant la route (<code>SpooledTemporaryFile(max_size=1 MiB)</code>, <span class="ref">starlette/formparsers.py:125,204</span>). Cela contredit la docstring « jamais écrit sur disque » (<span class="ref">cv_import_service.py:3</span>) et l’affirmation UI (OCR-05).</li>
+  <li>✔ Nom de fichier jamais utilisé comme chemin : seul <code>Path(filename).suffix</code> sert à la détection (<span class="ref">:189</span>) — pas de path traversal ni de collision.</li>
+  <li>— <code>start.ps1</code> redirige <code>TEMP/TMP</code> vers <code>ocr-runtime/.cache/tmp</code> (<span class="ref">:27-31</span>) ; l’usage réel par Paddle <span class="bd ev u">NOT DETERMINED</span>.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>Network exposure</h3>
+<ul>
+  <li>✔ Runtime : <code>--host 127.0.0.1</code> par défaut (<span class="ref">start.ps1:2,35</span>) ; le paramètre <code>-HostAddress</code> permet de l’ouvrir sans garde-fou.</li>
+  <li>✔ Backend : <code>uvicorn app.main:app --reload --port 8000</code> sans <code>--host</code> (<span class="ref">start-dev.bat:41</span>) → interface par défaut d’uvicorn (127.0.0.1) <span class="bd ev i">INFERRED</span>.</li>
+  <li>✖ HTTP en clair, sans TLS ni secret entre backend et runtime. Acceptable en boucle locale, à reconsidérer dès que les deux ne partagent plus l’hôte.</li>
+  <li>Docker : aucun conteneur pour le backend ni le runtime (<span class="ref">docker-compose.yml</span> : MongoDB seul). Avec le défaut <code>127.0.0.1:8080</code>, un backend conteneurisé viserait <i>son propre</i> loopback — le runtime serait injoignable (section 18).</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>Authentication &amp; trust boundary</h3>
+<ul>
+  <li>✔ <b>Route d’import</b> : cookie JWT httpOnly ou Bearer ; 401/403 ; <code>is_active</code> vérifié (<span class="ref">deps.py:34-57</span>).</li>
+  <li>✖ <b>Runtime</b> : aucune authentification ni autorisation ; il est « censé » n’être joignable que par le backend (README : « Keep this service on a private network », <span class="ref">ocr-runtime/README.md:46</span>). Toute entité atteignant le port peut soumettre des documents et consommer le CPU (OCR-06).</li>
+  <li>✔ <b>Confidentialité des logs</b> : seuls compteurs, durées et types d’erreur sont journalisés ; <code>errorMsg</code> du runtime n’est jamais recopié (<span class="ref">ocr_service.py:206-208</span> ; <span class="ref">server.py:60-65</span>).</li>
+  <li>✖ <b>Injection de prompt / PII</b> : le texte OCR brut est le message utilisateur du LLM, sans délimitation ; le résultat ne touche que le brouillon de l’utilisateur, validé par schéma et preuves (OCR-13).</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- ============================ 16 ============================ -->
+<section id="s16">
+<h2><span class="num">16</span>Reliability &amp; Error Handling</h2>
+<div class="tw"><table>
+<tr><th>Failure</th><th>Current behavior</th><th>Impact</th><th>Recommended behavior</th></tr>
+<tr><td>Runtime arrêté / injoignable</td><td><code>httpx.RequestError</code> → <code>OCRUnavailableError</code> (<span class="ref">ocr_service.py:309-311</span>). PDF avec texte natif → repli + avertissement ; sinon 503 « OCR a échoué » (<span class="ref">cv_import.py:150-157</span>). <code>/api/health</code> reste « ok » (<span class="ref">main.py:176-179</span>).</td><td>Scans et images inutilisables ; le monitoring ne le voit pas.</td><td>Santé profonde (<code>/health</code> du runtime en cache), message explicite « service OCR hors ligne », alerte.</td></tr>
+<tr><td>Runtime en démarrage (~1 min)</td><td>Modèle chargé à l’import (<span class="ref">server.py:46</span>) : le port n’écoute pas → même chemin que ci-dessus.</td><td>503 transitoires au boot.</td><td>Endpoint <code>/ready</code> + attente active dans les scripts de démarrage.</td></tr>
+<tr><td>Délai dépassé (read 300 s)</td><td><code>OCRTimeoutError</code> → 504, <b>jamais de repli</b> volontaire (<span class="ref">cv_import_service.py:258-262</span>). Le runtime continue de calculer.</td><td>Réponse d’échec alors que le CPU reste occupé ; le suivant reçoit 429→503 (OCR-03).</td><td>Délai d’inférence côté runtime, délai backend = deadline + marge, libération coordonnée.</td></tr>
+<tr><td>Occupé (backend ou runtime)</td><td><code>OCRBusyError</code> → 503 + <code>Retry-After: 5</code> ; aucune file.</td><td>Rejet immédiat ; <code>Retry-After</code> irréaliste face à des traitements de minutes.</td><td>File bornée avec position, ou <code>Retry-After</code> estimé.</td></tr>
+<tr><td>Fichier invalide / PDF corrompu</td><td>pypdf → <code>CorruptedFileError</code> 422 ; PIL → 422 ; signature fausse → 422.</td><td>Correct.</td><td>—</td></tr>
+<tr><td>Rejet par le runtime (422 « illisible », « trop de pages »)</td><td>Statut d’erreur générique → <code>OCRExecutionError</code> → <code>OcrUnavailableError</code> → <b>503 « OCR a échoué »</b> (<span class="ref">ocr_service.py:319-320</span>).</td><td>Message trompeur ; pas de repli natif (OCR-04).</td><td>Mapper 422 vers erreurs métier précises ; traiter les erreurs d’exécution comme dégradables pour un PDF à couche texte.</td></tr>
+<tr><td>Erreur 500 / <code>_run_ocr</code> inattendu</td><td>Handler → <code>{"errorMsg":"internal_error"}</code> (<span class="ref">server.py:60-65</span>) → <code>OCRExecutionError</code> → 503, sans repli.</td><td>PDF lisible perdu.</td><td>Idem ci-dessus + comptage d’erreurs.</td></tr>
+<tr><td>Crash / OOM du modèle</td><td>README : un premier lancement a quitté « sans traceback » pendant le chargement (<span class="ref">ocr-runtime/README.md:59-62</span>). Aucun superviseur ni redémarrage dans le dépôt (<span class="ref">start.ps1</span> au premier plan).</td><td>Indisponibilité jusqu’à intervention humaine.</td><td>Superviseur (service/conteneur) avec limites mémoire et redémarrage ; alerte.</td></tr>
+<tr><td>Réponse OCR vide</td><td>PDF + texte natif → repli (<span class="ref">cv_import_service.py:279-286</span>) ; sinon <code>EmptyExtractionError</code> 422 « semble vide » (<span class="ref">:404-406</span>).</td><td>Message possiblement inexact pour un scan illisible.</td><td>Message distinguant « document vide » et « texte illisible ».</td></tr>
+<tr><td>JSON invalide / forme inattendue</td><td><code>_normalise_response</code> lève <code>OCRExecutionError</code> pour chaque anomalie (<span class="ref">ocr_service.py:200-264</span>).</td><td>503 générique.</td><td>Idem OCR-04 ; journaliser le type d’anomalie.</td></tr>
+<tr><td>IA en échec après un OCR réussi</td><td>Dégradation : 200 + <code>ai_structured=false</code> + texte brut (<span class="ref">cv_import_service.py:1275-1345</span>) ; essai de quota consommé (<span class="ref">cv_import.py:188-192</span>).</td><td>Temps OCR conservé, bon comportement.</td><td>Conserver ; envisager de ne pas débiter sur échec IA.</td></tr>
+<tr><td>Abandon du client (fermeture d’onglet, timeout)</td><td>Aucune annulation : thread backend et inférence continuent.</td><td>CPU gaspillé ; slot occupé pour rien.</td><td>Détection de déconnexion ou architecture à jobs annulables.</td></tr>
+<tr><td>Tempête de retries</td><td>Aucun retry OCR ni frontend ; <code>GEMINI_MAX_RETRIES=0</code>.</td><td>Aucun risque observé. ✔</td><td>Conserver.</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 17 ============================ -->
+<section id="s17">
+<h2><span class="num">17</span>Performance &amp; Concurrency</h2>
+<div class="note warn"><b>No measured latency found in repository.</b> Il n’existe ni benchmark, ni test de charge, ni métrique OCR. Seule donnée : « a direct call … returned one page and four native blocks in approximately 104 seconds of inference » (<span class="ref">ocr-runtime/README.md:56-58</span>) — un fichier synthétique unique, sur la machine de développement, non reproductible ici. <code>donutocr.md</code> cite des mesures de l’ancien moteur PP-OCRv5 qui ne s’appliquent pas à VL-1.5 (le README le dit explicitement, l.40-41).</div>
+
+<h3>Coût par étape</h3>
+<div class="tw"><table>
+<tr><th>Étape</th><th>Où</th><th>Facteur de coût</th><th>Observations</th></tr>
+<tr><td>Upload</td><td>navigateur → proxy → Starlette</td><td>Taille (≤ 10 Mo) ; multipart spoolé</td><td>Pas de streaming vers l’OCR : lecture complète en mémoire (<span class="ref">cv_import.py:55-65</span>).</td></tr>
+<tr><td>Contrôles + pypdf</td><td>backend (thread)</td><td>Pages × extraction de texte</td><td>Texte natif extrait pour toutes les pages même si inutilisé sauf repli (OCR-09).</td></tr>
+<tr><td>Encodage</td><td>backend</td><td>base64 : +33 % ; JSON en mémoire</td><td>10 Mo → ≈ 13,3 Mo envoyés (<span class="ref">ocr_service.py:137</span>).</td></tr>
+<tr><td>Rasterisation PDF</td><td>runtime</td><td>pages × DPI² ; <b>taille de page non bornée</b></td><td>A4 à 200 DPI ≈ 11,6 Mo/page en RGB brut, doublé par <code>.copy()</code> (<span class="ref">preprocessing.py:59-60</span>).</td></tr>
+<tr><td>Prétraitement</td><td>runtime</td><td>Upscale / deskew / CLAHE par page</td><td>Négligeable face à l’inférence.</td></tr>
+<tr><td><b>Inférence VL</b></td><td>runtime, CPU</td><td>Pages (séquentielles) × génération du VLM</td><td>Coût dominant ; aucune parallélisation, aucun batching.</td></tr>
+<tr><td>Normalisation</td><td>backend</td><td>Linéaire</td><td>Négligeable.</td></tr>
+<tr><td>Structuration IA</td><td>Gemini</td><td>Tokens (jusqu’à 8192 en sortie)</td><td>Jusqu’à 90 s/modèle, 170 s au total.</td></tr>
+</table></div>
+
+<h3>Concurrence : trois verrous empilés</h3>
+<pre class="ascii" data-lang="text">N imports simultanés
+  │
+  ▼ FastAPI : route async ; lecture du fichier async ; travail lourd dans le threadpool
+  │          (run_in_threadpool, cv_import.py:90-97 ; ocr_service utilise httpx.Client synchrone, thread-safe)
+  ▼ ocr_service._inference_slots = BoundedSemaphore(OCR_MAX_CONCURRENCY=1)   [par PROCESSUS backend]
+  │     acquire(blocking=False) → 1 passe, N-1 reçoivent OCRBusyError → 503 immédiat
+  ▼ runtime._inference_slot = BoundedSemaphore(1)                            [global au runtime]
+  │     acquire(blocking=False) → sinon 429
+  ▼ PaddleOCRVL.predict() sur CPU, une page à la fois</pre>
+<ul>
+  <li><b>Scénario « 10 utilisateurs »</b> : avec l’architecture observée, un seul import s’exécute et les neuf autres reçoivent un 503 en quelques millisecondes — il n’y a <i>pas</i> de saturation CPU ni de latence globale dégradée, mais une <b>disponibilité</b> limitée à un document à la fois (débit maximal ≈ 1 document par durée d’inférence <span class="bd ev i">INFERRED</span>).</li>
+  <li><b>Équité</b> : sans file ni limite par utilisateur, un utilisateur qui relance en boucle peut garder le slot (OCR-02).</li>
+  <li><b>Multi-workers</b> : le sémaphore backend étant par processus, <code>uvicorn --workers N</code> autoriserait N appels simultanés ; le runtime répondrait alors 429 à N−1 mais décoderait/rasteriserait d’abord leurs documents (OCR-10). Le dev actuel utilise un seul processus. <span class="bd ev c">CONFIRMED</span></li>
+  <li><b>Modèle</b> : chargé une seule fois (<span class="ref">server.py:46</span>) ✔ ; pas de cache de résultats ; pas de batching de pages.</li>
+  <li><b>Thread-safety</b> : non garantie par PaddlePaddle ; le sémaphore l’évite (<span class="ref">server.py:47-51</span>). Pas de multiprocessing ni de GPU.</li>
+</ul>
+</section>
+
+<!-- ============================ 18 ============================ -->
+<section id="s18">
+<h2><span class="num">18</span>Deployment Architecture</h2>
+<div class="note warn">Le dépôt ne contient qu’une topologie de <b>développement local Windows</b>. Aucun Dockerfile, Procfile, manifeste d’orchestration ni script de production n’existe (recherche de <code>Dockerfile*</code>, <code>docker-compose*</code>, <code>Makefile</code>, <code>*.service</code>) : la production est <span class="bd ev u">NOT DETERMINED</span>.</div>
+<pre class="ascii" data-lang="text">Machine de développement (Windows)
+┌───────────────────────────────────────────────────────────────────────────────┐
+│ start-dev.bat → 3 fenêtres                                                    │
+│                                                                               │
+│  FastAPI :8000 ──(HTTP loopback)──► OCR runtime :8080   (processus séparé,    │
+│  venv backend\venv                   venv ocr-runtime\.venv, Python ≥ 3.10)   │
+│  uvicorn --reload (1 proc.)          uvicorn --workers 1, host 127.0.0.1      │
+│        ▲                                                                      │
+│  Next.js :3000  (rewrite /api → 127.0.0.1:8000)                               │
+│                                                                               │
+│  MongoDB :27017   ← docker-compose.yml (mongo:7)  OU service natif            │
+└───────────────────────────────────────────────────────────────────────────────┘
+                 │ HTTPS
+                 ▼
+          Gemini API (externe)</pre>
+<div class="tw"><table>
+<tr><th>Sujet</th><th>Constat</th><th>Source</th></tr>
+<tr><td>FastAPI ↔ OCR</td><td><b>Processus locaux via loopback</b> (pas de conteneur à conteneur)</td><td><span class="ref">start-dev.bat</span> ; <span class="ref">ocr-runtime/README.md:67-69</span></td></tr>
+<tr><td>Piège <code>127.0.0.1</code> en Docker</td><td>Dans un conteneur, <code>127.0.0.1</code> désigne le conteneur lui-même : un backend conteneurisé conservant <code>OCR_SERVICE_URL=http://127.0.0.1:8080</code> ne joindrait jamais le runtime (et le runtime devrait écouter sur une interface non loopback, donc exposée → nécessité d’une authentification, OCR-06). Aujourd’hui sans objet.</td><td>raisonnement ; <span class="ref">config.py:146</span> <span class="bd ev i">INFERRED</span></td></tr>
+<tr><td>Environnements Python</td><td>Backend : venv Python 3.12 (traces <code>cpython-312</code>) ; runtime : venv distinct ≥ 3.10 ; dépendances transitives d’image non épinglées</td><td><span class="ref">backend/tests/__pycache__</span> ; <span class="ref">ocr-runtime/setup.ps1:12-23</span></td></tr>
+<tr><td>Garde mémoire au démarrage</td><td>Refus de démarrer sous 4096 Mo disponibles (valeur « indicative »)</td><td><span class="ref">ocr-runtime/start.ps1:17-25</span></td></tr>
+<tr><td>Supervision / redémarrage</td><td>Aucun</td><td><span class="ref">start.ps1:34-38</span></td></tr>
+<tr><td>GPU</td><td>Prévu dans la doc (wheel GPU + <code>device: gpu:0</code>), jamais validé</td><td><span class="ref">ocr-runtime/README.md:42-44</span></td></tr>
+<tr><td>Limites de corps / TLS / proxy inverse</td><td>Aucun artefact ; Next.js rewrite seul</td><td><span class="ref">next.config.mjs</span></td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 19 ============================ -->
+<section id="s19">
+<h2><span class="num">19</span>Observability</h2>
+<h3>Ce qui existe</h3>
+<div class="tw"><table>
+<tr><th>Signal</th><th>Où</th><th>Contenu</th></tr>
+<tr><td>Logs backend (logger <code>tunwork</code>)</td><td><span class="ref">cv_import_service.py:249-254,274-278,357-364,373,408</span></td><td>Type de contenu, taille, stratégie, pages, <code>native_len</code>, <code>ocr_ms</code>, <code>total_ms</code>, <code>text_len</code></td></tr>
+<tr><td>Logs client OCR</td><td><span class="ref">ocr_service.py:307,310,327-333</span></td><td><code>request_failed kind=timeout|unavailable</code> ; <code>request_done type pages blocks ms</code></td></tr>
+<tr><td>Logs runtime</td><td><span class="ref">server.py:64,133,136,152-157</span></td><td><code>request_done pages blocks ms</code>, <code>rejected reason=too_many_pages</code>, <code>decode_failed</code>, <code>unhandled_error type</code></td></tr>
+<tr><td>Logs IA</td><td><span class="ref">service.py</span>, <span class="ref">usage_context</span></td><td>Modèle, latence, tokens (suivi d’usage par utilisateur)</td></tr>
+<tr><td>Health</td><td><span class="ref">server.py:74-81</span> ; <span class="ref">main.py:176-179</span></td><td>Statiques ; le backend n’interroge pas le runtime</td></tr>
+</table></div>
+<p>Aucun contenu de document n’est journalisé — comportement voulu et respecté. <span class="bd ev c">CONFIRMED</span></p>
+
+<h3>Ce qui manque</h3>
+<ul>
+  <li>Pas de <b>request id / trace id</b> entre backend et runtime (deux processus, deux formats de log, corrélation impossible).</li>
+  <li>Pas de <b>métriques</b> (compteurs, histogrammes, profondeur de file), pas d’endpoint <code>/metrics</code>.</li>
+  <li>Pas de <b>readiness</b> ; le health du backend ne reflète pas l’OCR ; aucun appelant de <code>/health</code> du runtime.</li>
+  <li>Les logs OCR du backend ne portent pas l’identifiant utilisateur (impossible d’attribuer la charge).</li>
+</ul>
+
+<h3>Instrumentation minimale recommandée <span class="bd ev u">RECOMMANDATION — n’existe pas aujourd’hui</span></h3>
+<div class="tw"><table>
+<tr><th>Métrique (proposée)</th><th>Type</th><th>Étiquettes</th><th>But</th></tr>
+<tr><td><code>ocr_requests_total</code></td><td>counter</td><td><code>file_type</code>, <code>outcome</code></td><td>Volume et taux d’échec</td></tr>
+<tr><td><code>ocr_failures_total</code></td><td>counter</td><td><code>kind</code> (timeout, busy, unavailable, execution, rejected)</td><td>Distinguer les causes</td></tr>
+<tr><td><code>ocr_duration_seconds</code></td><td>histogram</td><td><code>file_type</code></td><td>Établir la première vraie mesure de latence</td></tr>
+<tr><td><code>ocr_pages_total</code></td><td>counter</td><td>—</td><td>Coût par page</td></tr>
+<tr><td><code>ocr_input_bytes</code></td><td>histogram</td><td><code>file_type</code></td><td>Corréler taille et durée</td></tr>
+<tr><td><code>ocr_queue_depth</code> (si file introduite)</td><td>gauge</td><td>—</td><td>Détecter la saturation</td></tr>
+<tr><td><code>ocr_runtime_ready</code></td><td>gauge</td><td>—</td><td>Alerte « OCR hors ligne »</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 20 ============================ -->
+<section id="s20">
+<h2><span class="num">20</span>Duplicate / Legacy OCR Paths</h2>
+<p>Un seul chemin OCR est actif. Le reste est du code ou de la documentation hérités de la migration EasyOCR → PP-OCRv5 → VL-1.5.</p>
+<div class="tw"><table>
+<tr><th>OCR Path</th><th>Active</th><th>Caller</th><th>Engine</th><th>Usage</th><th>Recommendation</th><th>Class</th></tr>
+<tr><td><code>ocr-runtime/server.py</code> <code>POST /ocr</code></td><td>Oui</td><td><code>ocr_service.extract_document</code></td><td>PaddleOCR-VL-1.5</td><td>Tous les PDF et images</td><td>Conserver ; durcir (sections 15, 24)</td><td><span class="bd cls can">CANONICAL</span></td></tr>
+<tr><td><code>backend/app/services/ocr_service.py</code> (client HTTP)</td><td>Oui</td><td><code>cv_import_service</code></td><td>— (adaptateur)</td><td>Unique point d’appel du runtime</td><td>Conserver comme adaptateur unique</td><td><span class="bd cls can">CANONICAL</span></td></tr>
+<tr><td>Texte natif pypdf (<code>page.extract_text</code>)</td><td>Partiellement : calculé toujours, utilisé en repli seulement</td><td><code>_extract_pdf_document</code></td><td>pypdf</td><td>Repli dégradé avec avertissement</td><td>Différer l’extraction au moment du repli</td><td><span class="bd cls can">CANONICAL</span> (rôle de repli)</td></tr>
+<tr><td><code>_is_native_pdf()</code> + constantes de seuils</td><td>Non — aucun appelant</td><td>—</td><td>—</td><td>Reste d’une stratégie hybride abandonnée</td><td>Supprimer, ou réintégrer volontairement après mesure</td><td><span class="bd cls unu">UNUSED</span></td></tr>
+<tr><td><code>ocr_layout.py</code> (lignes → colonnes/blocs)</td><td>Non en pratique : seule la branche <code>lines</code> d’<code>_normalise_response</code> l’atteint ; le runtime émet toujours <code>blocks</code></td><td><code>ocr_service.py:248-264</code> ; tests</td><td>— (géométrie)</td><td>Contrat PP-OCRv5, remplacé par les blocs natifs VL</td><td>Retirer ou isoler dans les tests ; corriger la doc</td><td><span class="bd cls leg">LEGACY</span></td></tr>
+<tr><td><code>ocr_service.extract_text_from_images</code></td><td>Non — aucun appelant dans <code>backend/app</code></td><td>—</td><td>—</td><td>« Facade texte rétrocompatible »</td><td>Supprimer</td><td><span class="bd cls unu">UNUSED</span></td></tr>
+<tr><td>EasyOCR / PP-OCRv5 Mobile</td><td>Non — absents du code et des dépendances</td><td>—</td><td>—</td><td>Subsistent dans des docs/commentaires : <span class="ref">ARCHITECTURE.md:33</span>, <span class="ref">ocr_layout.py:3</span>, <span class="ref">donutocr.md</span>, <span class="ref">README.md:97-98</span> (« reconstruit lui-même l’ordre de lecture depuis les bbox »)</td><td>Mettre à jour la documentation</td><td><span class="bd cls leg">LEGACY</span> (docs)</td></tr>
+<tr><td>Extraction DOCX (python-docx)</td><td>Oui</td><td><code>extract_document</code></td><td>python-docx</td><td>Pas de l’OCR</td><td>Hors périmètre</td><td><span class="bd cls can">CANONICAL</span></td></tr>
+<tr><td>OCR côté navigateur / tiers / vision LLM</td><td>Aucun trouvé</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="bd cls">NONE FOUND</span></td></tr>
+<tr><td><code>smoke_test.py</code>, <code>warmup.ps1</code>, <code>smoke_test.ps1</code></td><td>Outils manuels</td><td>développeur</td><td>PaddleOCR-VL-1.5</td><td>Vérification du runtime</td><td>Conserver</td><td><span class="bd cls can">CANONICAL</span> (outillage)</td></tr>
+</table></div>
+<p>Les tests couvrent le client, la normalisation, les blocs VL, le contrat du runtime et l’ancien <code>ocr_layout</code> : <code>test_ocr_service.py</code>, <code>test_ocr_vl_blocks.py</code>, <code>test_ocr_vl_runtime.py</code>, <code>test_ocr_layout.py</code>, <code>test_paddleocr_integration.py</code> (opt-in, <code>RUN_PADDLEOCR_INTEGRATION=1</code>), <code>test_cv_import*.py</code>. Le README du runtime annonce « 94 tests » réussis (l.64-65) ; <b>ils n’ont pas été relancés pour cet audit</b>.</p>
+</section>
+
+<!-- ============================ 21 ============================ -->
+<section id="s21">
+<h2><span class="num">21</span>Findings &amp; Recommendations</h2>
+<h3>OCR Findings &amp; Recommendations</h3>
+<p>15 constats, classés par gravité. « Status » indique si la condition est lue dans le code (<span class="bd ev c">CONFIRMED</span>) ou si seule sa conséquence est déduite (<span class="bd ev i">INFERRED</span>). Aucun constat <b>Critical</b> n’a été retenu : aucun contournement d’authentification, d’exécution de code ni de fuite de secret n’a été observé.</p>
+<div class="tools" style="margin:8px 0 14px;flex-wrap:wrap">
+  <button class="btn on" data-f="all">Tous (15)</button>
+  <button class="btn" data-f="high">High (3)</button>
+  <button class="btn" data-f="med">Medium (4)</button>
+  <button class="btn" data-f="low">Low (6)</button>
+  <button class="btn" data-f="imp">Improvement (2)</button>
+</div>
+
+<details class="card fnd s-high" data-sev="high" id="OCR-01">
+<summary><span class="fid">OCR-01</span><span class="bd sv high">HIGH</span><span class="bd ev c">CONFIRMED</span><span class="ft">Aucun plafond de pixels pour les PDF (rasterisation 200 DPI), ni garde propre au runtime</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">ocr-runtime/preprocessing.py:43-61</span> <code>rasterize_pdf</code> (zoom = 200/72, <code>get_pixmap</code> sans clip ni plafond, puis <code>.copy()</code>) ; <span class="ref">preprocessing.py:64-67</span> <code>decode_image</code> ; garde d’images seulement côté backend : <span class="ref">cv_import_service.py:105-106,331-343</span> ; la voie PDF (<span class="ref">:225-287</span>) ne contrôle que le nombre de pages (l.246).</dd>
+<dt>Current behavior</dt><dd>La taille de page déclarée dans le PDF n’est jamais bornée. Seul le nombre de pages (≤ 5) l’est.</dd>
+<dt>Impact</dt><dd>Un PDF de quelques Ko peut déclarer une page de 14 400 × 14 400 pt : à 200 DPI cela représente ≈ 40 000 × 40 000 px ≈ 4,8 Go en RGB brut par page (le double avec <code>.copy()</code>) — arithmétique <span class="bd ev i">INFERRED</span> ; la réaction de PyMuPDF à de telles tailles n’a pas été testée <span class="bd ev u">NOT DETERMINED</span>. Conséquence plausible : saturation mémoire du poste et arrêt du runtime, atteignable par tout compte authentifié.</dd>
+<dt>Recommended architecture</dt><dd>Garde de géométrie avant l’OCR, appliquée aux deux couches (backend en amont, runtime en défense en profondeur).</dd>
+<dt>Recommended fix</dt><dd>Lire <code>page.rect</code> avant <code>get_pixmap</code> ; réduire le DPI pour que largeur × hauteur ≤ un plafond aligné sur celui des images (25 MP) ; rejeter au-delà d’un plafond dur ; ajouter le même contrôle dans <code>decode_image</code> ; tests avec un PDF à <code>MediaBox</code> géant.</dd>
+</dl></div></details>
+
+<details class="card fnd s-high" data-sev="high" id="OCR-02">
+<summary><span class="fid">OCR-02</span><span class="bd sv high">HIGH</span><span class="bd ev c">CONFIRMED</span><span class="ft">Aucun rate limit sur l’import ; l’OCR s’exécute avant le contrôle de quota ; un seul slot global</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">backend/app/api/routers/cv_import.py:97</span> (OCR) précède <span class="ref">:172</span> (<code>reserve_attempt</code>) et <span class="ref">:178</span> (<code>peek_quota</code>) ; aucun appel à <code>rate_limit</code> dans ce routeur, alors que <span class="ref">ai.py:40-43,84,98,115</span> l’utilise (<span class="ref">billing_security.py:29</span>) ; slot unique : <span class="ref">ocr_service.py:98,296-297</span>, <span class="ref">config.py:149</span>, <span class="ref">server.py:51,142</span>.</dd>
+<dt>Current behavior</dt><dd>Chaque requête valide déclenche un OCR complet, même si le quota IA de l’utilisateur est épuisé (le 429 n’arrive qu’après). Les autres demandes reçoivent un 503 pendant que le slot est pris.</dd>
+<dt>Impact</dt><dd>Un compte (ou un script) qui relance en continu peut occuper le seul slot OCR et priver les autres utilisateurs du service ; le quota protège les appels IA, pas le CPU. Aucune équité entre utilisateurs.</dd>
+<dt>Recommended architecture</dt><dd>Portail d’admission avant l’OCR : limite par utilisateur et par appareil, vérification du quota, puis file équitable.</dd>
+<dt>Recommended fix</dt><dd>Appeler <code>rate_limit(db, "cv-import:{user.id}", N, 60)</code> et un contrôle <code>peek_quota</code> avant <code>extract_document</code> ; renvoyer 429 immédiatement ; optionnellement limiter à un import actif par utilisateur.</dd>
+</dl></div></details>
+
+<details class="card fnd s-high" data-sev="high" id="OCR-03">
+<summary><span class="fid">OCR-03</span><span class="bd sv high">HIGH</span><span class="bd ev c">CONFIRMED</span><span class="ft">Budgets de temps désalignés ; pas de délai d’inférence ni d’annulation ; 5 pages CPU probablement &gt; 300 s</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">config.py:148</span> (read 300 s) ; <span class="ref">ocr_service.py:306-308</span> ; runtime sans délai ni annulation (<span class="ref">server.py:145-160</span>) ; <span class="ref">runtime_config.yaml:5</span> (5 pages) ; <span class="ref">ocr-runtime/README.md:56-58</span> (≈ 104 s pour 1 page de test) ; client 420 s (<span class="ref">apiClient.ts:13</span>), proxy 450 s (<span class="ref">next.config.mjs:21</span>) ; IA 90 s / 170 s (<span class="ref">config.py:133,137</span>) ; thread sans détection de déconnexion (<span class="ref">cv_import.py:97,184</span>).</dd>
+<dt>Current behavior</dt><dd>Le backend abandonne après 300 s mais le runtime poursuit l’inférence en gardant son slot ; le thread FastAPI et l’IA continuent après l’abandon du navigateur.</dd>
+<dt>Impact</dt><dd>(1) Si l’inférence croît linéairement avec les pages (<span class="bd ev i">INFERRED</span>, aucune mesure), un PDF de 5 pages dépasse 300 s → 504 alors que le CPU continue ; la demande suivante reçoit 429 du runtime → 503 « occupé » pendant des minutes. (2) Le pire cas OCR 300 s + IA 170 s = 470 s dépasse le timeout client de 420 s : le navigateur affiche « La requête a expiré » tandis que le backend termine, consomme un essai de quota et jette le résultat. (3) L’aide UI promet « jusqu’à une minute ».</dd>
+<dt>Recommended architecture</dt><dd>Budget de temps unique : <i>deadline</i> propagée client → backend → runtime, durée dérivée du nombre de pages, annulation ou nettoyage coordonné. Voir l’architecture à jobs (section 23).</dd>
+<dt>Recommended fix</dt><dd>Mesurer (section 19) puis fixer le délai OCR en fonction des pages ; ajouter un délai d’inférence au runtime ; ordonner client &gt; proxy ≥ backend total ≥ OCR + IA ; détecter la déconnexion ; corriger le texte d’aide.</dd>
+</dl></div></details>
+
+<details class="card fnd s-med" data-sev="med" id="OCR-04">
+<summary><span class="fid">OCR-04</span><span class="bd sv med">MEDIUM</span><span class="bd ev c">CONFIRMED</span><span class="ft">Repli sur le texte natif incomplet ; 422/500 du runtime deviennent un 503 trompeur</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">cv_import_service.py:258-272</span> (repli seulement sur <code>OCRUnavailableError</code>) ; <span class="ref">ocr_service.py:44-49,313-320</span> (<code>OCRExecutionError</code> n’hérite pas de <code>OCRUnavailableError</code>) ; <span class="ref">:399-401</span> ; <span class="ref">cv_import.py:150-157</span> ; runtime : <span class="ref">server.py:60-65,134,137</span> ; promesse du README : « If the service fails, the existing native PDF text fallback remains visible » (<span class="ref">ocr-runtime/README.md:21-22</span>).</dd>
+<dt>Current behavior</dt><dd>Le repli ne s’applique que si le runtime est injoignable (ou 502/503). Un 500, un 422 « illisible » ou « trop de pages » provenant du runtime lèvent <code>OCRExecutionError</code>, convertie en <code>OcrUnavailableError</code> → 503 « OCR a échoué » sans repli.</dd>
+<dt>Impact</dt><dd>Un PDF à couche texte parfaitement lisible est perdu sur une erreur d’exécution du moteur ; le message est trompeur.</dd>
+<dt>Recommended architecture</dt><dd>Taxonomie d’erreurs unique : erreurs de document (422 propres), erreurs de capacité (busy/timeout, sans repli), erreurs d’infrastructure (avec repli).</dd>
+<dt>Recommended fix</dt><dd>Mapper 422 du runtime vers <code>CorruptedFileError</code>/<code>TooManyPagesError</code> ; traiter <code>OCRExecutionError</code> comme dégradable en présence de texte natif ; ajouter des tests de ces chemins.</dd>
+</dl></div></details>
+
+<details class="card fnd s-med" data-sev="med" id="OCR-05">
+<summary><span class="fid">OCR-05</span><span class="bd sv med">MEDIUM</span><span class="bd ev c">CONFIRMED</span><span class="ft">Le corps multipart est spoolé sur disque avant tout contrôle de taille ; l’affirmation « jamais écrit sur disque » est inexacte</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">backend/venv/Lib/site-packages/starlette/formparsers.py:125,204</span> (<code>max_file_size = 1 MiB</code>, <code>SpooledTemporaryFile</code> ; Starlette 0.41.3) ; <span class="ref">cv_import.py:47-65</span> ; aucune limite de corps trouvée dans <code>backend/app</code> (recherche de <code>Content-Length</code>, <code>max_body</code>, middleware de taille) ni dans <span class="ref">next.config.mjs</span> ; <span class="ref">cv_import_service.py:3</span> et <span class="ref">page.tsx:50-53</span>.</dd>
+<dt>Current behavior</dt><dd>FastAPI analyse l’intégralité du multipart avant d’appeler la route ; au-delà de 1 Mo le fichier est écrit dans le répertoire temporaire de l’OS. <code>_read_limited_upload</code> ne limite que la lecture ultérieure.</dd>
+<dt>Impact</dt><dd>Un compte authentifié peut envoyer des corps de plusieurs Go : bande passante et disque consommés avant le 413 (le commentaire du code ne traite que le risque RAM). Pour les fichiers &gt; 1 Mo, le fichier source <i>est</i> temporairement écrit sur disque, ce que la docstring et le texte de l’interface nient.</dd>
+<dt>Recommended architecture</dt><dd>Plafond de corps appliqué à la périphérie (proxy inverse) et dans l’application avant l’analyse multipart.</dd>
+<dt>Recommended fix</dt><dd>Middleware ASGI refusant tout <code>Content-Length</code> supérieur à <code>MAX_IMPORT_FILE_SIZE_MB</code> + marge et coupant les flux sans longueur ; plafond équivalent au proxy ; corriger docstring et texte d’interface.</dd>
+</dl></div></details>
+
+<details class="card fnd s-med" data-sev="med" id="OCR-06">
+<summary><span class="fid">OCR-06</span><span class="bd sv med">MEDIUM</span><span class="bd ev c">CONFIRMED</span><span class="ft">Frontière de confiance du runtime : aucune authentification, HTTP en clair, aucune limite d’entrée propre</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">ocr-runtime/server.py:40,74,115-160</span> (aucun middleware ni dépendance d’auth ; contrôles limités à <code>fileType</code>, base64 et pages PDF) ; <span class="ref">start.ps1:2-3,35</span> ; <span class="ref">ocr_service.py:101-105,302</span> ; <span class="ref">ocr-runtime/README.md:46</span> ; <span class="ref">docker-compose.yml</span>.</dd>
+<dt>Current behavior</dt><dd>La seule protection est la liaison loopback. Le runtime fait confiance au backend pour la taille, les pixels et le type.</dd>
+<dt>Impact</dt><dd>Aujourd’hui limité (même hôte). Si le runtime est un jour ouvert (<code>-HostAddress 0.0.0.0</code>, conteneur, réseau partagé), tout appelant atteignant le port peut lancer des OCR coûteux sans compte ; la configuration de production est <span class="bd ev u">NOT DETERMINED</span>.</dd>
+<dt>Recommended architecture</dt><dd>Runtime sur réseau privé ou socket Unix, appel authentifié (secret partagé ou mTLS), contrôles d’entrée propres.</dd>
+<dt>Recommended fix</dt><dd>En-tête <code>X-OCR-Token</code> vérifié par le runtime et configuré côté backend ; plafonds d’octets et de pixels dans le runtime ; refuser de démarrer sur une interface non loopback sans secret.</dd>
+</dl></div></details>
+
+<details class="card fnd s-med" data-sev="med" id="OCR-07">
+<summary><span class="fid">OCR-07</span><span class="bd sv med">MEDIUM</span><span class="bd ev c">CONFIRMED</span><span class="ft">Observabilité insuffisante : pas de métriques, pas de corrélation, santé OCR invisible</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">main.py:176-179</span> (health statique) ; <span class="ref">server.py:74-81</span> (health jamais appelé) ; logs <span class="ref">ocr_service.py:327-333</span> et <span class="ref">server.py:152-157</span> sans identifiant commun ni utilisateur.</dd>
+<dt>Current behavior</dt><dd>Compteurs et durées sont journalisés par chaque processus séparément ; rien n’est agrégé.</dd>
+<dt>Impact</dt><dd>Impossible de mesurer la latence réelle (section 17), de détecter un runtime mort ou saturé, ou d’attribuer la charge à un utilisateur ; le dimensionnement et les délais (OCR-03) reposent sur des hypothèses.</dd>
+<dt>Recommended architecture</dt><dd>Observabilité bout en bout (section 19).</dd>
+<dt>Recommended fix</dt><dd>Propager un <code>X-Request-Id</code> ; exposer les métriques proposées ; faire interroger <code>/health</code> du runtime par une sonde du backend ; ajouter <code>/ready</code>.</dd>
+</dl></div></details>
+
+<details class="card fnd s-low" data-sev="low" id="OCR-08">
+<summary><span class="fid">OCR-08</span><span class="bd sv low">LOW</span><span class="bd ev c">CONFIRMED</span><span class="ft">Code mort et documentation périmée autour de l’OCR</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">cv_import_service.py:98-99,209-222</span> (<code>_is_native_pdf</code> sans appelant) ; <span class="ref">:243</span> (<code>useful_pages</code> loggé seulement) ; <span class="ref">ocr_service.py:248-264,339-343</span> ; <span class="ref">ocr_layout.py:3</span> ; <span class="ref">ARCHITECTURE.md:33</span> ; <span class="ref">README.md:97-98</span> ; <span class="ref">donutocr.md:1-9</span>.</dd>
+<dt>Current behavior</dt><dd>Plusieurs éléments décrivent ou implémentent des architectures abandonnées (hybride PDF, PP-OCRv5, reconstruction de lignes).</dd>
+<dt>Impact</dt><dd>Confusion pour un nouveau développeur ; risque de réutiliser une hypothèse fausse (par ex. « le backend reconstruit l’ordre de lecture »).</dd>
+<dt>Recommended architecture</dt><dd>Un contrat unique : blocs natifs VL.</dd>
+<dt>Recommended fix</dt><dd>Supprimer ou assumer <code>_is_native_pdf</code> ; retirer <code>extract_text_from_images</code> ; isoler <code>ocr_layout</code> ; mettre à jour les documents.</dd>
+</dl></div></details>
+
+<details class="card fnd s-low" data-sev="low" id="OCR-09">
+<summary><span class="fid">OCR-09</span><span class="bd sv low">LOW</span><span class="bd ev c">CONFIRMED</span><span class="ft">pypdf extrait le texte de toutes les pages avant l’OCR alors qu’il ne sert qu’en repli</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">cv_import_service.py:229-241,245-254</span> ; reparsé ensuite par PyMuPDF (<span class="ref">preprocessing.py:52</span>).</dd>
+<dt>Current behavior</dt><dd>Un PDF non fiable est analysé deux fois par deux bibliothèques, dont une dans le processus backend, avec extraction de texte systématique.</dd>
+<dt>Impact</dt><dd>CPU inutile dans un thread de la requête et surface d’attaque supplémentaire (parseur PDF dans le backend).</dd>
+<dt>Recommended architecture</dt><dd>Le backend ne compte que les pages ; le texte natif n’est extrait qu’au moment d’un repli.</dd>
+<dt>Recommended fix</dt><dd>Déplacer <code>page.extract_text()</code> dans la branche de repli.</dd>
+</dl></div></details>
+
+<details class="card fnd s-low" data-sev="low" id="OCR-10">
+<summary><span class="fid">OCR-10</span><span class="bd sv low">LOW</span><span class="bd ev c">CONFIRMED</span><span class="ft">Le runtime décode et rasterise avant d’acquérir son slot ; le sémaphore backend est par processus</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">server.py:119-140</span> vs <span class="ref">:142-143</span> ; <span class="ref">ocr_service.py:98</span> ; <span class="ref">start-dev.bat:41</span> (1 processus).</dd>
+<dt>Current behavior</dt><dd>Chaque requête, même rejetée en 429, a déjà alloué ses pages en mémoire.</dd>
+<dt>Impact</dt><dd>Sans effet avec un seul processus backend ; avec plusieurs workers, pic mémoire de N rasterisations simultanées avant rejet <span class="bd ev i">INFERRED</span>.</dd>
+<dt>Recommended architecture</dt><dd>Admission avant allocation.</dd>
+<dt>Recommended fix</dt><dd>Acquérir le slot avant <code>rasterize_pdf</code>/<code>decode_image</code> (en conservant les contrôles bon marché avant).</dd>
+</dl></div></details>
+
+<details class="card fnd s-low" data-sev="low" id="OCR-11">
+<summary><span class="fid">OCR-11</span><span class="bd sv low">LOW</span><span class="bd ev c">CONFIRMED</span><span class="ft">Orientation EXIF des photos non appliquée au décodage</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">preprocessing.py:64-67</span> (<code>Image.open(...).convert("RGB")</code>, sans <code>ImageOps.exif_transpose</code> ; aucune occurrence dans le runtime ni le backend).</dd>
+<dt>Current behavior</dt><dd>Une photo de téléphone portant une rotation EXIF est décodée non pivotée ; le redressement dépend du classifieur d’orientation du modèle.</dd>
+<dt>Impact</dt><dd>Qualité d’extraction potentiellement dégradée sur les photos ; efficacité du classifieur <span class="bd ev u">NOT DETERMINED</span>.</dd>
+<dt>Recommended architecture</dt><dd>Normaliser l’orientation avant le prétraitement.</dd>
+<dt>Recommended fix</dt><dd>Appliquer <code>ImageOps.exif_transpose</code> dans <code>decode_image</code> ; test avec une image EXIF-pivotée.</dd>
+</dl></div></details>
+
+<details class="card fnd s-low" data-sev="low" id="OCR-12">
+<summary><span class="fid">OCR-12</span><span class="bd sv low">LOW</span><span class="bd ev i">INFERRED</span><span class="ft">Convention d’angle du deskew probablement obsolète (OpenCV 4.10) ; dépendances d’image non épinglées</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">preprocessing.py:70-81,123-127</span> (<code>if angle &lt; -45</code>, plage supposée [-90, 0)) ; OpenCV installé : <code>opencv_contrib_python-4.10.0.84</code> (dist-info du venv runtime) ; <span class="ref">ocr-runtime/requirements.txt</span> ne liste ni OpenCV, ni NumPy, ni Pillow.</dd>
+<dt>Current behavior</dt><dd>Depuis OpenCV 4.5.1 <code>minAreaRect</code> renvoie un angle dans (0, 90] : certaines inclinaisons produisent ≈ 85–90°, hors de la fenêtre 0,5–20°, donc ignorées ; d’autres pourraient être corrigées dans le mauvais sens. Non exécuté.</dd>
+<dt>Impact</dt><dd>Redressement inefficace ou contre-productif sur des scans inclinés ; versions transitives susceptibles de changer à la réinstallation.</dd>
+<dt>Recommended architecture</dt><dd>Prétraitement couvert par des tests synthétiques ; environnement reproductible.</dd>
+<dt>Recommended fix</dt><dd>Tests de rotation ±3°, ±10°, ±25° ; normaliser l’angle selon la convention installée ; épingler OpenCV, NumPy et Pillow (fichier de verrouillage).</dd>
+</dl></div></details>
+
+<details class="card fnd s-low" data-sev="low" id="OCR-13">
+<summary><span class="fid">OCR-13</span><span class="bd sv low">LOW</span><span class="bd ev c">CONFIRMED</span><span class="ft">Données personnelles envoyées à un LLM tiers ; texte OCR injecté sans délimitation dans le prompt</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">ai/service.py:432-437</span> (<code>raw_text</code> = message utilisateur) ; <span class="ref">config.py:123</span> ; <span class="ref">frontend/app/cv/import/page.tsx:50-53</span> ; <span class="ref">service.py:394-409</span> (JSON non contraint par schéma).</dd>
+<dt>Current behavior</dt><dd>L’intégralité du texte est transmise à l’API Gemini ; le texte d’interface ne mentionne que le sort du fichier. Un document hostile peut contenir des instructions destinées au modèle.</dd>
+<dt>Impact</dt><dd>Transparence et conformité ; une injection n’affecte que le brouillon de l’utilisateur (validé par schéma, preuves de blocs et relecture) <span class="bd ev i">INFERRED</span>.</dd>
+<dt>Recommended architecture</dt><dd>Information explicite de l’utilisateur ; entrée traitée comme donnée.</dd>
+<dt>Recommended fix</dt><dd>Compléter le texte de confidentialité ; délimiter le contenu OCR dans le prompt et rappeler de l’ignorer comme instruction ; utiliser une sortie structurée contrainte si le fournisseur le permet <span class="bd ev u">NOT DETERMINED</span>.</dd>
+</dl></div></details>
+
+<details class="card fnd s-imp" data-sev="imp" id="OCR-14">
+<summary><span class="fid">OCR-14</span><span class="bd sv imp">IMPROVEMENT</span><span class="bd ev c">CONFIRMED</span><span class="ft">Confiance OCR nulle ; bbox/page calculées mais inexploitées par l’interface</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">server.py:108-110</span> (confiances <code>None</code>) ; <span class="ref">cv_import_service.py:730-731,1238-1247</span> (scores LLM, seuils 0,6/0,8) ; <span class="ref">ImportSummary.tsx:47,199</span> (seul <code>source_text</code> affiché) ; <code>frontend/types/cvImport.ts</code> sans <code>bbox</code>.</dd>
+<dt>Current behavior</dt><dd>La fiabilité repose sur une auto-évaluation du LLM ; la géométrie des blocs voyage dans la réponse sans être utilisée.</dd>
+<dt>Impact</dt><dd>Opportunité de relecture plus rapide (surligner la zone source) ; les seuils ne sont pas calibrés.</dd>
+<dt>Recommended architecture</dt><dd>Prévisualisation côté navigateur à partir du <code>File</code> déjà en mémoire (aucun stockage serveur) avec surlignage des <code>bbox</code> ; calibrage des seuils sur un corpus.</dd>
+<dt>Recommended fix</dt><dd>Exposer <code>bbox</code>/<code>page</code> dans les types ; noter que les coordonnées sont dans l’espace de l’image <i>prétraitée</i> (<span class="ref">server.py:149-151</span>), à convertir.</dd>
+</dl></div></details>
+
+<details class="card fnd s-imp" data-sev="imp" id="OCR-15">
+<summary><span class="fid">OCR-15</span><span class="bd sv imp">IMPROVEMENT</span><span class="bd ev c">CONFIRMED</span><span class="ft">Configuration dupliquée et déploiement non reproductible</span></summary>
+<div class="fb"><dl>
+<dt>Evidence</dt><dd><span class="ref">config.py:150</span> vs <span class="ref">runtime_config.yaml:5</span> (pages) ; <span class="ref">config.py:155</span> vs <span class="ref">ImportDropzone.tsx:18</span> (taille) ; <span class="ref">ocr_service.py:25-29</span> (version de repli codée) ; <span class="ref">docker-compose.yml</span> (MongoDB seul) ; scripts PowerShell uniquement.</dd>
+<dt>Current behavior</dt><dd>Plusieurs sources de vérité pour des limites qui doivent rester identiques ; aucun artefact de conteneur pour le runtime.</dd>
+<dt>Impact</dt><dd>Dérive de configuration ; portabilité et isolation (mémoire, utilisateur) limitées.</dd>
+<dt>Recommended architecture</dt><dd>Limites déclarées une fois et transmises ; runtime conteneurisé avec ressources bornées.</dd>
+<dt>Recommended fix</dt><dd>Faire renvoyer les limites par le runtime (<code>/health</code>) ou par une configuration partagée ; Dockerfile + service compose pour le runtime avec limites CPU/mémoire.</dd>
+</dl></div></details>
+</section>
+
+<!-- ============================ 22 ============================ -->
+<section id="s22">
+<h2><span class="num">22</span>Current vs Target Architecture</h2>
+<p>À gauche, l’architecture observée (<b>CURRENT ARCHITECTURE</b>) ; à droite, la cible recommandée (<b>RECOMMENDED ARCHITECTURE</b>). Les étiquettes vertes <span style="color:var(--db);font-weight:700">NEW</span> / <span style="color:var(--db);font-weight:700">CHANGED</span> marquent les écarts ; les étiquettes rouges renvoient aux constats.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 1000 720" role="img" aria-label="Architecture actuelle comparée à l'architecture cible">
+  <text class="h" x="10" y="22">CURRENT</text>
+  <text class="h" x="520" y="22" style="fill:var(--db)">TARGET</text>
+  <path d="M500 10V700" stroke="var(--border)" stroke-dasharray="3 4"/>
+
+  <!-- CURRENT -->
+  <rect class="n-be" x="10" y="36" width="470" height="62" rx="8"/><text class="h" x="22" y="56">Browser → Next.js</text><text class="t2" x="22" y="74">1 appel HTTP synchrone (420 s) · progression simulée</text><text class="t2" x="22" y="90">aucune annulation</text><text class="rk" x="380" y="56">OCR-03</text>
+  <path class="e be" d="M245 98V118"/>
+  <rect class="n-be" x="10" y="118" width="470" height="62" rx="8"/><text class="h" x="22" y="138">FastAPI route</text><text class="t2" x="22" y="156">auth · lecture ≤ 10 Mo après spool disque</text><text class="t2" x="22" y="172">OCR avant quota · aucun rate limit</text><text class="rk" x="372" y="138">OCR-02 · 05</text>
+  <path class="e be" d="M245 180V200"/>
+  <rect class="n-be" x="10" y="200" width="470" height="62" rx="8"/><text class="h" x="22" y="220">Import service</text><text class="t2" x="22" y="238">type · magic bytes · pypdf (texte de toutes les pages)</text><text class="t2" x="22" y="254">garde de pixels pour les images uniquement</text><text class="rk" x="372" y="220">OCR-01 · 09</text>
+  <path class="e ocr" d="M245 262V282"/>
+  <rect class="n-ocr" x="10" y="282" width="470" height="62" rx="8"/><text class="h" x="22" y="302">OCR client (ocr_service)</text><text class="t2" x="22" y="320">sem(1) non bloquant → 503 · read 300 s · pas de file</text><text class="t2" x="22" y="336">pas de request-id · pas de métriques</text><text class="rk" x="372" y="302">OCR-03 · 07</text>
+  <path class="e ocr" d="M245 344V364"/>
+  <rect class="n-ocr" x="10" y="364" width="470" height="62" rx="8"/><rect class="rko" x="6" y="360" width="478" height="70" rx="10"/><text class="h" x="22" y="384">OCR runtime :8080</text><text class="t2" x="22" y="402">HTTP clair · sans auth · pas de garde de pixels PDF</text><text class="t2" x="22" y="418">aucun délai d’inférence · 429 si occupé</text><text class="rk" x="372" y="384">OCR-01 · 06</text>
+  <path class="e ocr" d="M245 430V450"/>
+  <rect class="n-ocr" x="10" y="450" width="470" height="62" rx="8"/><text class="h" x="22" y="470">PaddleOCRVL v1.5 (CPU)</text><text class="t2" x="22" y="488">séquentiel par page · chargé une fois</text>
+  <path class="e ai" d="M245 512V532"/>
+  <rect class="n-ai" x="10" y="532" width="470" height="62" rx="8"/><text class="h" x="22" y="552">AI service → Gemini</text><text class="t2" x="22" y="570">texte seul · dégradation gracieuse · JSON par prompt</text><text class="rk" x="380" y="552">OCR-13</text>
+
+  <!-- TARGET -->
+  <rect class="n-be" x="520" y="36" width="470" height="62" rx="8"/><text class="h" x="532" y="56">Browser → Next.js</text><text class="t2" x="532" y="74">POST → 202 {job_id} · suivi par polling/SSE</text><text class="t2" x="532" y="90">annulation · aperçu local avec surlignage des blocs</text><text class="new" x="920" y="56">CHANGED</text>
+  <path class="e be" d="M755 98V118"/>
+  <rect class="n-be" x="520" y="118" width="470" height="62" rx="8"/><text class="h" x="532" y="138">Edge limits</text><text class="t2" x="532" y="156">plafond de corps avant multipart · rate limit par user/device</text><text class="t2" x="532" y="172">quota vérifié AVANT l’OCR</text><text class="new" x="940" y="138">NEW</text>
+  <path class="e be" d="M755 180V200"/>
+  <rect class="n-be" x="520" y="200" width="470" height="62" rx="8"/><text class="h" x="532" y="220">Import service</text><text class="t2" x="532" y="238">type · magic bytes · géométrie PDF et pixels bornés</text><text class="t2" x="532" y="254">pypdf compte seulement ; texte natif extrait au repli</text><text class="new" x="920" y="220">CHANGED</text>
+  <path class="e ocr" d="M755 262V282"/>
+  <rect class="n-ocr" x="520" y="282" width="470" height="62" rx="8"/><text class="h" x="532" y="302">OCR job queue + adapter</text><text class="t2" x="532" y="320">file bornée · deadline = f(pages) · X-Request-Id</text><text class="t2" x="532" y="336">erreurs typées (document / capacité / infrastructure)</text><text class="new" x="940" y="302">NEW</text>
+  <path class="e ocr" d="M755 344V364"/>
+  <rect class="n-ocr" x="520" y="364" width="470" height="62" rx="8"/><text class="h" x="532" y="384">OCR runtime (réseau privé)</text><text class="t2" x="532" y="402">secret partagé · limites propres · délai d’inférence</text><text class="t2" x="532" y="418">/ready · métriques · conteneur à ressources bornées</text><text class="new" x="920" y="384">CHANGED</text>
+  <path class="e ocr" d="M755 426V450"/>
+  <rect class="n-ocr" x="520" y="450" width="470" height="62" rx="8"/><text class="h" x="532" y="470">PaddleOCRVL v1.5</text><text class="t2" x="532" y="488">inchangé (CPU ; GPU seulement après mesure)</text>
+  <path class="e ai" d="M755 512V532"/>
+  <rect class="n-ai" x="520" y="532" width="470" height="62" rx="8"/><text class="h" x="532" y="552">AI service → Gemini</text><text class="t2" x="532" y="570">contenu OCR délimité · sortie structurée si supportée</text><text class="t2" x="532" y="586">information explicite sur le tiers</text><text class="new" x="920" y="552">CHANGED</text>
+
+  <rect class="n-db" x="520" y="616" width="470" height="62" rx="8"/><text class="h" x="532" y="636">Observabilité transverse</text><text class="t2" x="532" y="654">ocr_requests_total · ocr_failures_total · ocr_duration_seconds</text><text class="t2" x="532" y="670">ocr_pages_total · ocr_input_bytes · ocr_queue_depth · request-id de bout en bout</text><text class="new" x="940" y="636">NEW</text>
+  <rect class="n-ext" x="10" y="616" width="470" height="62" rx="8" style="stroke-dasharray:5 4"/><text class="h" x="22" y="636">Observabilité actuelle</text><text class="t2" x="22" y="654">logs séparés par processus, sans corrélation ni métriques</text><text class="t2" x="22" y="670">health backend statique ; health runtime jamais interrogé</text>
+</svg>
+</div>
+
+<div class="tw"><table>
+<tr><th>Axe</th><th>Current</th><th>Target</th><th>Constats</th></tr>
+<tr><td>Admission</td><td>OCR avant quota, aucun rate limit</td><td>Rate limit + quota avant l’OCR, file bornée</td><td>OCR-02</td></tr>
+<tr><td>Validation</td><td>Contrôles de pixels pour les images seulement</td><td>Géométrie PDF et pixels bornés dans backend <i>et</i> runtime</td><td>OCR-01, 05</td></tr>
+<tr><td>Centralisation</td><td>Déjà centralisée (<code>ocr_service</code>)</td><td>Même adaptateur, enrichi (deadline, request-id, taxonomie)</td><td>OCR-04</td></tr>
+<tr><td>Appels redondants</td><td>Double analyse PDF (pypdf + PyMuPDF), texte natif toujours extrait</td><td>pypdf compte seulement</td><td>OCR-09</td></tr>
+<tr><td>Isolation du runtime</td><td>Loopback, sans auth</td><td>Réseau privé, secret, limites propres, conteneur</td><td>OCR-06, 15</td></tr>
+<tr><td>Temps</td><td>Requête synchrone de 420 s, désalignée</td><td>Jobs avec deadline, annulation, progression réelle</td><td>OCR-03</td></tr>
+<tr><td>Observabilité</td><td>Logs isolés</td><td>Métriques, request-id, readiness</td><td>OCR-07</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 23 ============================ -->
+<section id="s23">
+<h2><span class="num">23</span>Recommended Architecture</h2>
+<p>Architecture cible adaptée au domaine : un seul hôte CPU, une seule fonctionnalité OCR, une exigence de confidentialité (fichier non conservé). Elle conserve ce qui fonctionne (adaptateur unique, runtime isolé, preuves de provenance, dégradation gracieuse) et ajoute l’admission, les bornes, le pilotage du temps et la mesure.</p>
+
+<pre class="ascii" data-lang="text">                         Browser
+                            │  POST /api/cv/import (multipart)
+                            ▼
+                         Next.js  (rewrite, plafond de corps)
+                            ▼
+                         FastAPI ── 1. auth · rate limit user/device · quota (peek) ──► 429 tôt
+                            │      2. plafond de corps (avant multipart)
+                            │      3. type · signature · taille
+                            │      4. géométrie : pages, MediaBox/pixels PDF, pixels image ──► 422 tôt
+                            ▼
+                    Import Service ─── DOCX ─► python-docx ──────────────────────┐
+                            │ PDF / image                                         │
+                            ▼                                                     │
+                 OCR job queue (bornée, profondeur exposée)  ──► 202 {job_id}     │
+                            ▼                                                     │
+                 OCR Adapter  (ocr_service : deadline = f(pages), X-Request-Id,   │
+                            │   erreurs typées, repli natif si infra. dégradée)   │
+                            │ HTTP, réseau privé, secret partagé                  │
+                            ▼                                                     │
+                 OCR Runtime  (limites propres, délai d'inférence, /ready,        │
+                            │   métriques) ──► PaddleOCR-VL-1.5                   │
+                            │ OcrDocument normalisé (blocs + ids)                 │
+                            └─────────────────────────┬───────────────────────────┘
+                                                      ▼
+                                          Texte normalisé + block_id
+                                                      ▼
+                                   AI Service → LLM  (contenu délimité)
+                                                      ▼
+                         Validation (preuves de blocs, normalisation, Pydantic)
+                                                      ▼
+                    Résultat du job (mémoire/TTL, jamais le fichier) ──► relecture
+                                                      ▼
+                                                   MongoDB</pre>
+
+<h3>Principes</h3>
+<ul>
+  <li><b>Refuser tôt, calculer tard</b> : toutes les vérifications bon marché (auth, débit, quota, taille, type, géométrie) précèdent le premier octet envoyé à l’OCR.</li>
+  <li><b>Un budget de temps</b> : une <i>deadline</i> unique dérivée du nombre de pages, propagée client → backend → runtime ; le runtime l’applique.</li>
+  <li><b>Un adaptateur, un contrat</b> : <code>OcrDocument</code> (déjà existant) reste l’unique contrat ; la branche <code>lines</code> disparaît.</li>
+  <li><b>Provenance conservée</b> : blocs natifs et <code>block_id</code> sont la base de la validation du LLM ; toute évolution du flux doit les préserver.</li>
+  <li><b>Confidentialité conservée</b> : pas de stockage du fichier ; les résultats de jobs vivent en mémoire avec TTL.</li>
+  <li><b>Isolation</b> : le runtime est un service interne authentifié, à ressources bornées.</li>
+</ul>
+
+<h3>Décisions et compromis</h3>
+<div class="tw"><table>
+<tr><th>Sujet</th><th>Option recommandée</th><th>Compromis</th></tr>
+<tr><td>File d’attente</td><td>File bornée <i>en processus</i> (suffisante pour un runtime CPU unique)</td><td>Un courtier externe n’apporte rien tant qu’il n’y a pas plusieurs runtimes ; ajouter la persistance des jobs seulement si les redémarrages deviennent gênants.</td></tr>
+<tr><td>Annulation de l’inférence</td><td>Libérer la file et ignorer le résultat ; pour une vraie interruption, exécuter l’inférence dans un sous-processus tuable</td><td>Interrompre Paddle en cours de route n’est pas garanti : <span class="bd ev u">NOT DETERMINED</span>.</td></tr>
+<tr><td>PDF natifs</td><td>Garder l’OCR/VL pour tous (choix actuel, préserve les blocs et la provenance) ; n’évaluer une voie « texte natif » qu’après comparaison mesurée de précision et de latence</td><td>Une voie native fait gagner des minutes de CPU mais perd la géométrie et les <code>block_id</code> (il faudrait fabriquer des blocs synthétiques).</td></tr>
+<tr><td>GPU</td><td>Mesurer d’abord (métriques section 19)</td><td>Environnement et wheels séparés ; aucun gain démontré dans le dépôt.</td></tr>
+<tr><td>Sortie LLM</td><td>Schéma contraint si l’API compatible Gemini le supporte</td><td><span class="bd ev u">NOT DETERMINED</span> ; à valider avant adoption.</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 24 ============================ -->
+<section id="s24">
+<h2><span class="num">24</span>Implementation Priorities</h2>
+
+<h3>P0 — Bloquants / sécurité</h3>
+<div class="tw"><table>
+<tr><th>Priority</th><th>Problem</th><th>Files affected</th><th>Recommended change</th><th>Expected impact</th><th>Difficulty</th></tr>
+<tr><td>P0</td><td>OCR sans rate limit, avant quota (OCR-02)</td><td><span class="ref">cv_import.py</span>, <span class="ref">billing_security.py</span>, <span class="ref">ai_quota_service.py</span></td><td><code>rate_limit</code> + <code>peek_quota</code> avant <code>extract_document</code>, 429 immédiat</td><td>Supprime la monopolisation du slot et le CPU gaspillé</td><td>Faible</td></tr>
+<tr><td>P0</td><td>PDF sans plafond de pixels ; runtime sans garde (OCR-01)</td><td><span class="ref">ocr-runtime/preprocessing.py</span>, <span class="ref">server.py</span>, <span class="ref">cv_import_service.py</span></td><td>Borner DPI/pixels via <code>page.rect</code> ; même garde dans <code>decode_image</code> ; tests <code>MediaBox</code> géant</td><td>Ferme le vecteur d’épuisement mémoire</td><td>Faible à moyenne</td></tr>
+<tr><td>P0</td><td>Spool disque avant contrôle de taille (OCR-05)</td><td><span class="ref">backend/app/main.py</span> (middleware), proxy, <span class="ref">cv_import_service.py</span> (docstring), <span class="ref">page.tsx</span></td><td>Refuser tôt sur <code>Content-Length</code> ; plafond équivalent au proxy ; corriger les affirmations</td><td>Supprime le DoS disque/bande passante ; texte exact</td><td>Faible à moyenne</td></tr>
+</table></div>
+
+<h3>P1 — Architecture et robustesse nécessaires</h3>
+<div class="tw"><table>
+<tr><th>Priority</th><th>Problem</th><th>Files affected</th><th>Recommended change</th><th>Expected impact</th><th>Difficulty</th></tr>
+<tr><td>P1</td><td>Délais désalignés, pas d’annulation (OCR-03)</td><td><span class="ref">config.py</span>, <span class="ref">ocr_service.py</span>, <span class="ref">server.py</span>, <span class="ref">cv_import.py</span>, <span class="ref">apiClient.ts</span>, <span class="ref">next.config.mjs</span>, <span class="ref">ImportDropzone.tsx</span></td><td>Délai selon pages ; délai d’inférence runtime ; ordre client &gt; proxy ≥ backend ; détection de déconnexion ; texte d’aide réaliste</td><td>Fin des 504/503 en cascade et du travail orphelin</td><td>Moyenne</td></tr>
+<tr><td>P1</td><td>Repli et erreurs incohérents (OCR-04)</td><td><span class="ref">ocr_service.py</span>, <span class="ref">cv_import_service.py</span>, <span class="ref">cv_import.py</span></td><td>Mapper 422 ; <code>OCRExecutionError</code> dégradable avec texte natif ; tests</td><td>Moins d’imports perdus, messages exacts</td><td>Faible</td></tr>
+<tr><td>P1</td><td>Runtime sans auth ni limites propres (OCR-06)</td><td><span class="ref">ocr-runtime/server.py</span>, <span class="ref">ocr_service.py</span>, <span class="ref">config.py</span>, <span class="ref">start.ps1</span></td><td>Secret partagé ; plafonds d’octets/pixels ; refus de démarrer hors loopback sans secret</td><td>Frontière de confiance explicite et robuste au déploiement</td><td>Moyenne</td></tr>
+</table></div>
+
+<h3>P2 — Performance et observabilité</h3>
+<div class="tw"><table>
+<tr><th>Priority</th><th>Problem</th><th>Files affected</th><th>Recommended change</th><th>Expected impact</th><th>Difficulty</th></tr>
+<tr><td>P2</td><td>Aucune mesure ni corrélation (OCR-07)</td><td><span class="ref">ocr_service.py</span>, <span class="ref">server.py</span>, <span class="ref">main.py</span></td><td>Request-id, métriques section 19, sonde de santé profonde, <code>/ready</code></td><td>Première vraie mesure de latence ; détection des pannes</td><td>Moyenne</td></tr>
+<tr><td>P2</td><td>Requête synchrone de plusieurs minutes, progression simulée</td><td><span class="ref">cv_import.py</span>, nouveau magasin de jobs, <span class="ref">page.tsx</span>, <span class="ref">ImportDropzone.tsx</span></td><td>Jobs 202 + polling/SSE, file bornée, annulation</td><td>Équité, progression réelle, plus de timeouts de bout en bout</td><td>Moyenne à élevée</td></tr>
+<tr><td>P2</td><td>Extraction pypdf systématique ; décodage avant slot (OCR-09, 10)</td><td><span class="ref">cv_import_service.py</span>, <span class="ref">server.py</span></td><td>Texte natif au repli seulement ; slot avant rasterisation</td><td>CPU et mémoire économisés</td><td>Faible</td></tr>
+<tr><td>P2</td><td>Deskew et EXIF non validés ; dépendances non épinglées (OCR-11, 12)</td><td><span class="ref">preprocessing.py</span>, <span class="ref">ocr-runtime/requirements.txt</span></td><td>Tests synthétiques, <code>exif_transpose</code>, épinglage OpenCV/NumPy/Pillow</td><td>Qualité d’extraction prévisible, environnement reproductible</td><td>Faible</td></tr>
+</table></div>
+
+<h3>P3 — Optimisations futures</h3>
+<div class="tw"><table>
+<tr><th>Priority</th><th>Problem</th><th>Files affected</th><th>Recommended change</th><th>Expected impact</th><th>Difficulty</th></tr>
+<tr><td>P3</td><td>Code mort et docs périmées (OCR-08)</td><td><span class="ref">cv_import_service.py</span>, <span class="ref">ocr_service.py</span>, <span class="ref">ocr_layout.py</span>, <span class="ref">ARCHITECTURE.md</span>, <span class="ref">README.md</span>, <span class="ref">donutocr.md</span></td><td>Supprimer / isoler / mettre à jour</td><td>Onboarding plus sûr</td><td>Faible</td></tr>
+<tr><td>P3</td><td>Confidentialité et robustesse du prompt (OCR-13)</td><td><span class="ref">ai/prompts.py</span>, <span class="ref">ai/service.py</span>, <span class="ref">page.tsx</span></td><td>Texte de confidentialité ; délimitation ; sortie structurée si possible</td><td>Transparence, moindre prise à l’injection</td><td>Faible</td></tr>
+<tr><td>P3</td><td>Relecture visuelle et seuils non calibrés (OCR-14)</td><td><span class="ref">ImportSummary.tsx</span>, <span class="ref">types/cvImport.ts</span></td><td>Aperçu local avec surlignage des bbox ; calibrage sur corpus</td><td>Relecture plus rapide et fiable</td><td>Moyenne</td></tr>
+<tr><td>P3</td><td>Configuration dupliquée, pas de conteneur (OCR-15)</td><td><span class="ref">config.py</span>, <span class="ref">runtime_config.yaml</span>, <span class="ref">docker-compose.yml</span></td><td>Limites déclarées une fois ; Dockerfile + service compose avec ressources bornées</td><td>Déploiement reproductible et isolé</td><td>Moyenne</td></tr>
+<tr><td>P3</td><td>Voie PDF native, GPU, parallélisme de pages</td><td><span class="ref">cv_import_service.py</span>, <span class="ref">ocr-runtime/</span></td><td>À étudier <b>uniquement</b> après mesures réelles (précision et latence)</td><td>Gain de latence potentiel, non démontré</td><td>Élevée</td></tr>
+</table></div>
+</section>
+
+<!-- ============================ 25 ============================ -->
+<section id="s25">
+<h2><span class="num">25</span>Technical Conclusion</h2>
+<div class="card">
+<p>Le chemin OCR est <b>unique, centralisé et lisible</b> : <code>POST /api/cv/import</code> → <code>cv_import_service</code> → <code>ocr_service</code> → runtime PaddleOCR-VL-1.5 sur CPU → <code>raw_text</code> balisé → Gemini → brouillon validé par preuves de blocs → relecture → MongoDB. Le choix de passer tous les PDF par le moteur de mise en page, de conserver les blocs natifs et de contraindre le LLM à citer des <code>block_id</code> est cohérent et bien documenté dans le code.</p>
+<p>Ce qui est solide : client HTTP unique avec erreurs typées, garde-fous de signature, de taille de lecture, de pages et de pixels d’image, journaux sans contenu, dégradation gracieuse de l’IA, runtime isolé qui charge son modèle une fois et sérialise l’inférence.</p>
+<p>Ce qu’il faut traiter en premier : <b>protéger la ressource OCR</b> (rate limit et quota avant l’OCR, plafond de pixels pour les PDF, plafond de corps avant le multipart), puis <b>aligner les délais</b> et <b>mesurer</b>. Ces trois actions P0 sont de faible difficulté et réduisent l’essentiel du risque. L’architecture à jobs (section 23) est l’évolution naturelle, mais elle ne devient prioritaire qu’une fois la latence réelle connue.</p>
+</div>
+
+<h3>Ce qui n’a pas pu être déterminé</h3>
+<ul>
+  <li><span class="bd ev u">NOT DETERMINED</span> Topologie, limites de corps et TLS de production (aucun artefact de déploiement dans le dépôt).</li>
+  <li><span class="bd ev u">NOT DETERMINED</span> Valeurs effectives de <code>backend/.env</code> (modèles Gemini, clés) : volontairement non lues.</li>
+  <li><span class="bd ev u">NOT DETERMINED</span> Latence et mémoire réelles du runtime ; précision sur des CV réels ; comportement GPU.</li>
+  <li><span class="bd ev u">NOT DETERMINED</span> Réaction de PyMuPDF à des pages de dimensions extrêmes ; efficacité du classifieur d’orientation sur photos EXIF ; support d’un schéma JSON contraint par l’API compatible Gemini.</li>
+  <li><span class="bd ev u">NOT DETERMINED</span> Résultat actuel des tests (non relancés) ; garde anti-abus à l’inscription (<code>signup_guard.py</code> non audité).</li>
+</ul>
+
+<h3>Où lire le code, dans l’ordre</h3>
+<ol class="l">
+  <li><span class="ref">backend/app/api/routers/cv_import.py</span> — la route et le mapping d’erreurs.</li>
+  <li><span class="ref">backend/app/services/cv_import_service.py</span> — validation, stratégie PDF/image, <code>build_draft</code>.</li>
+  <li><span class="ref">backend/app/services/ocr_service.py</span> — le client et le contrat <code>OcrDocument</code>.</li>
+  <li><span class="ref">ocr-runtime/server.py</span>, <span class="ref">preprocessing.py</span>, <span class="ref">pipeline.py</span> — le moteur.</li>
+  <li><span class="ref">backend/app/services/ai/service.py</span> + <span class="ref">prompts.py</span> — la structuration.</li>
+</ol>
+</section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+
+  /* theme (per-viewer convenience; storage may be unavailable) */
+  try { var saved = localStorage.getItem("ocr-audit-theme"); if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved); } catch (e) {}
+  document.getElementById("theme").addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("ocr-audit-theme", next); } catch (e) {}
+  });
+
+  /* mobile nav */
+  document.getElementById("burger").addEventListener("click", function () { document.body.classList.toggle("nav-open"); });
+  document.getElementById("toc").addEventListener("click", function () { document.body.classList.remove("nav-open"); });
+
+  /* minimal syntax highlighting */
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var KW = {
+    py: "def|class|return|if|else|elif|try|except|finally|raise|import|from|with|as|for|in|not|and|or|is|None|True|False|async|await|while|pass",
+    ts: "const|let|function|return|if|else|try|catch|finally|throw|import|from|export|async|await|new|type|interface|true|false|null|undefined",
+    json: "true|false|null"
+  };
+  function highlight(pre) {
+    var lang = pre.getAttribute("data-lang");
+    if (!lang || lang === "text") return;
+    var src = pre.textContent;
+    var comment = lang === "py" ? "#.*$" : "\\/\\/.*$";
+    var re = new RegExp("(" + comment + ")|(\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b(?:" + (KW[lang] || "") + ")\\b)", "gm");
+    var out = "", last = 0, m;
+    while ((m = re.exec(src)) !== null) {
+      out += esc(src.slice(last, m.index));
+      var cls = m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : "k";
+      out += '<span class="' + cls + '">' + esc(m[0]) + "</span>";
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    pre.innerHTML = out + esc(src.slice(last));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("pre[data-lang]"), highlight);
+
+  /* scrollspy */
+  var links = {};
+  Array.prototype.forEach.call(document.querySelectorAll("#toc a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) {
+          Object.keys(links).forEach(function (k) { links[k].classList.remove("on"); });
+          if (links[en.target.id]) links[en.target.id].classList.add("on");
+        }
+      });
+    }, { rootMargin: "-10% 0px -80% 0px" });
+    Array.prototype.forEach.call(document.querySelectorAll("main section[id]"), function (s) { io.observe(s); });
+  }
+
+  /* findings filter + expand all */
+  var details = Array.prototype.slice.call(document.querySelectorAll("details.fnd"));
+  Array.prototype.forEach.call(document.querySelectorAll("[data-f]"), function (b) {
+    b.addEventListener("click", function () {
+      var f = b.getAttribute("data-f");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-f]"), function (x) { x.classList.toggle("on", x === b); });
+      details.forEach(function (d) { d.classList.toggle("hidden", f !== "all" && d.getAttribute("data-sev") !== f); });
+    });
+  });
+  var open = false;
+  document.getElementById("expand").addEventListener("click", function () {
+    open = !open;
+    details.forEach(function (d) { d.open = open; });
+    this.textContent = open ? "Tout replier" : "Tout déplier";
+  });
+  if (location.hash && /^#OCR-\d+$/.test(location.hash)) {
+    var t = document.getElementById(location.hash.slice(1));
+    if (t && t.tagName === "DETAILS") t.open = true;
+  }
+})();
+</script>
+</body>
+</html>

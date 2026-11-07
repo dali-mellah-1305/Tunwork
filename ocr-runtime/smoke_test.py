@@ -63,12 +63,13 @@ def main() -> int:
         print("Le runtime PaddleOCR n'a retourne aucune page.", file=sys.stderr)
         return 1
 
-    line_count = sum(len(page.get("lines") or []) for page in pages)
-    if line_count == 0:
-        print("Le runtime PaddleOCR n'a reconnu aucune ligne de texte.", file=sys.stderr)
+    # `lines` (moteur pp-ocr, defaut) ou `blocks` (moteur vl-1.5).
+    item_count = sum(len(page.get("lines") or page.get("blocks") or []) for page in pages)
+    if item_count == 0:
+        print("Le runtime PaddleOCR n'a reconnu aucun texte.", file=sys.stderr)
         return 1
 
-    print(f"PaddleOCR repond: {len(pages)} page(s), {line_count} ligne(s) reconnue(s).")
+    print(f"PaddleOCR ({body.get('engine')}) repond: {len(pages)} page(s), {item_count} element(s) reconnu(s).")
     return 0
 
 

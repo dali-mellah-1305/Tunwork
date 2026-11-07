@@ -124,3 +124,8 @@ def _ensure_indexes(db: Database) -> None:
     db.signup_attempts.create_index([("device_hash", 1), ("created_at", -1)])
     db.signup_attempts.create_index([("ip_hash", 1), ("created_at", -1)])
     db.signup_attempts.create_index("expires_at", expireAfterSeconds=0)
+
+    # Jobs d'import de CV (services/cv_import_jobs.py) : lecture par proprietaire,
+    # purge automatique du resultat (texte du CV compris) a expires_at.
+    db.cv_import_jobs.create_index([("user_id", 1), ("created_at", -1)])
+    db.cv_import_jobs.create_index("expires_at", expireAfterSeconds=0)

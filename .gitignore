@@ -1,4 +1,4 @@
-# Environnement
+﻿# Environnement
 .env
 .env.local
 .env.*.local
@@ -40,4 +40,14 @@ Thumbs.db
 
 # Archive source locale de l'integration (contient des secrets historiques)
 .integration-reference/
+# Ancienne copie Cavi : retiree, cles revoquees (voir CAVI_INTEGRATION.md).
+cavi/
 .next-oauth-check/
+
+backend/.venv-vl-validation/
+
+.local-dev/
+
+# Environnement GPU du runtime OCR et dossiers temporaires de pytest
+ocr-runtime/.venv-gpu/
+backend/.pytest-workspace-*/

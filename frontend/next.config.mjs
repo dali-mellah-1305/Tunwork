@@ -16,9 +16,10 @@ const nextConfig = {
     // reelle.
     //
     // Valeur volontairement superieure au timeout client (CV_IMPORT_TIMEOUT_MS
-    // = 420 s dans services/apiClient.ts) : c'est ainsi le client qui abandonne
-    // en premier, avec un message explicite, plutot que le proxy avec un 500 opaque.
-    proxyTimeout: 450000,
+    // = 870 s dans services/apiClient.ts, lui-meme > OCR max 660 s + budget IA
+    // 170 s) : c'est ainsi le client qui abandonne en premier, avec un message
+    // explicite, plutot que le proxy avec un 500 opaque.
+    proxyTimeout: 900000,
   },
   async rewrites() {
     return [

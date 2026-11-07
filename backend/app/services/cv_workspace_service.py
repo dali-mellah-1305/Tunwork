@@ -3,6 +3,7 @@
 Les comptes, quotas, fournisseurs IA, versions et données restent ceux de TunWork.
 """
 import json
+import logging
 import io
 import re
 import unicodedata
@@ -19,6 +20,19 @@ from app.services.ai import service as ai
 
 SECTIONS = ('experiences', 'education_entries', 'skills', 'languages',
             'certifications', 'projects', 'custom_sections')
+logger = logging.getLogger('tunwork.cv_workspace')
+
+
+def _validate_proposal(parsed, language):
+    # Generation changes content only, never layout, photo or visibility.
+    parsed = dict(parsed)
+    for key in ('template_id', 'design_settings', 'photo_url', 'photo_data',
+                'sections_order', 'hidden_sections', 'status'):
+        parsed.pop(key, None)
+    if not any(key in WorkspaceContent.model_fields and key != 'language' for key in parsed):
+        raise ai.AIServiceUnavailableError('Réponse vide.')
+    parsed['language'] = language
+    return WorkspaceContent.model_validate(parsed)
 
 
 def _normalized(text):
@@ -94,23 +108,38 @@ def generate(cv: Cv, request: WorkspaceGenerate) -> WorkspaceContent:
                          'language': request.language, 'one_page_fit': request.one_page_fit}, ensure_ascii=False)
     system += '\nRespecte le ton et la langue demandés. Si one_page_fit, condense sans supprimer les faits.'
     try:
-        parsed = ai._extract_json(ai._complete(system, source, max_tokens=8192))
-        misplaced = _misplaced_skills(parsed, profile, request.prompt)
-        if misplaced:
+        correction = ''
+        for attempt in range(2):
+            parsed = ai.complete_json(system + correction, source, max_tokens=8192)
+            try:
+                content = _validate_proposal(parsed, request.language)
+            except ValidationError as exc:
+                logger.warning('compose invalid_schema attempt=%d errors=%s', attempt + 1,
+                               [(error['loc'], error['type']) for error in exc.errors(
+                                   include_input=False, include_context=False)])
+                if attempt:
+                    raise
+                # Send field paths/types only: validation messages can contain
+                # personal data. Rebuild from the original notes, never invent
+                # missing required facts or silently discard invalid entries.
+                errors = [{'field': '.'.join(map(str, error['loc'])), 'type': error['type']}
+                          for error in exc.errors(include_input=False, include_context=False)]
+                correction = ('\nLa proposition précédente ne respecte pas le schéma : '
+                              + json.dumps(errors, ensure_ascii=False)
+                              + '. Repars du CV et des notes originaux. Corrige ces champs, '
+                              'omets les champs optionnels inconnus au lieu de null et '
+                              'n’invente aucune information pour remplir un champ requis.')
+                continue
+            misplaced = _misplaced_skills(content.model_dump(mode='json', exclude_unset=True), profile, request.prompt)
+            if not misplaced:
+                return content
+            if attempt:
+                logger.warning('compose rejected_local_skills count=%d', len(misplaced))
+                raise ai.AIServiceUnavailableError('Le classement des compétences ne respecte pas les notes.')
             correction = ('\nTa proposition précédente a placé à tort ces technologies locales dans skills : '
                           + json.dumps(misplaced, ensure_ascii=False)
                           + '. Repars des notes originales. Garde-les uniquement dans leur expérience/projet '
                           'et conserve les compétences générales déjà présentes dans le CV.')
-            parsed = ai._extract_json(ai._complete(system + correction, source, max_tokens=8192))
-            if _misplaced_skills(parsed, profile, request.prompt):
-                raise ai.AIServiceUnavailableError('Le classement des compétences ne respecte pas les notes.')
-        # Generation changes content only, never layout, photo, visibility or identity metadata.
-        for key in ('template_id', 'design_settings', 'photo_url', 'photo_data', 'sections_order', 'hidden_sections', 'status'):
-            parsed.pop(key, None)
-        if not any(key in WorkspaceContent.model_fields and key != 'language' for key in parsed):
-            raise ai.AIServiceUnavailableError('Réponse vide.')
-        parsed['language'] = request.language
-        return WorkspaceContent.model_validate(parsed)
     except (ValidationError, TypeError, ValueError) as exc:
         raise ai.AIServiceUnavailableError('Réponse IA incompatible avec le CV.') from exc
 

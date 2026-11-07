@@ -8,6 +8,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_JWT_SECRET = "change-me-generate-a-random-secret"
 
 
+def _unique_csv(values: List[str]) -> List[str]:
+    result: List[str] = []
+    for value in values:
+        value = value.strip()
+        if value and value not in result:
+            result.append(value)
+    return result
+
+
 class Settings(BaseSettings):
     """Parametres applicatifs.
 
@@ -67,6 +76,9 @@ class Settings(BaseSettings):
     # 3 generations / 24h glissantes, controlees par profil ET par appareil.
     AI_GENERATION_QUOTA_MAX: int = 3
     AI_GENERATION_QUOTA_WINDOW_HOURS: int = 24
+    # Debit maximal des appels IA "texte court" par utilisateur et par minute
+    # (aucun essai de generation consomme). 0 desactive la limite.
+    AI_TEXT_RATE_LIMIT_PER_MINUTE: int = 20
     # Cookie httpOnly identifiant l'appareil (PAS une adresse MAC : voir
     # 3_Essaies.md section B - le navigateur/le proxy Next.js ne permettent
     # pas d'obtenir une vraie adresse materielle). ~400 jours, comme le cookie
@@ -101,76 +113,92 @@ class Settings(BaseSettings):
     FRONTEND_BASE_URL: str = "http://127.0.0.1:3000"
     CV_EXPORT_NAVIGATION_TIMEOUT_MS: int = 20000
 
-    # --- IA primaire : GLM-5.3-Flash via Baseten (API compatible OpenAI) ---
-    BASETEN_API_KEY: str = ""
-    BASETEN_BASE_URL: str = "https://inference.baseten.co/v1"
-    BASETEN_MODEL: str = "zai-org/GLM-5.3-Flash"
-    # Le SDK OpenAI applique ce retry court avant que le service ne bascule
-    # vers GLM-5.2. Le client NVIDIA reste sans retry pour eviter deux couches
-    # de reprise successives.
-    BASETEN_MAX_RETRIES: int = 1
-
-    # --- IA de secours : Nemotron via NVIDIA (endpoint compatible OpenAI) ---
-    AI_API_KEY: str = ""
-    AI_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    # `z-ai/glm-5.2` a atteint sa fin de vie le 2026-08-21 (l'endpoint NVIDIA
-    # repond 410 Gone) et `minimaxai/minimax-m3` renvoie un 429 immediat sur ce
-    # compte. Modele retenu apres mesure sur le catalogue reellement servi par
-    # la cle : reponse JSON exploitable en 4-7 s, la ou gpt-oss-20b demande 30 s
-    # et ou gemma-4/mistral-nemotron/deepseek-v4-pro expirent a 50 s.
-    AI_MODEL: str = "nvidia/nemotron-3-super-120b-a12b"
-    # Anciens replis conserves dans la configuration pour compatibilite avec
-    # les deploiements existants, mais ils ne font plus partie de la chaine
-    # active (voir `_build_attempt_chain`, qui ne lit que `AI_MODEL`) :
-    # Baseten/GLM-5.3-Flash -> NVIDIA/AI_MODEL -> Gemini -> OpenRouter.
-    # Mesures 2026-09-04 : deepseek-v4-flash expire a 90 s et mistral-large-2
-    # renvoie 404 sur ce compte - ne pas les remettre dans la chaine sans les
-    # reverifier.
-    AI_FALLBACK_MODEL: str = "deepseek-ai/deepseek-v4-flash-0731"
-    AI_FALLBACK_MODEL_2: str = "mistralai/mistral-large-2-instruct"
-    AI_TIMEOUT_SECONDS: int = 90
-
-    # --- IA de secours (3e palier) : Gemini via l'API OpenAI-compatible Google ---
+    # --- IA : Gemini uniquement (fournisseur de Cavi), via l'API OpenAI-compatible Google ---
     GEMINI_API_KEY: str = ""
+    # Pool de cles repris de Cavi (GEMINI_API_KEY_1..3), separees par des
+    # virgules. Comme dans Cavi, chaque modele est essaye avec chaque cle avant
+    # de passer au modele suivant : un 429/quota sur une cle bascule sur la
+    # suivante. Combine a GEMINI_API_KEY (dedoublonne).
+    GEMINI_API_KEYS: str = ""
+    GEMINI_API_KEY_1: str = ""
+    GEMINI_API_KEY_2: str = ""
+    GEMINI_API_KEY_3: str = ""
     GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     # `gemini-3.7-flash` renvoie un 429 "exceeded your current quota" immediat et
     # persistant (quota gratuit nul sur ce modele) ; `gemini-3.6-flash` est celui
     # que Google designe explicitement dans ses messages d'erreur 404 pour les
     # anciens modeles, et il repond en ~32 s avec un JSON exploitable.
     GEMINI_MODEL: str = "gemini-3.6-flash"
+    # Modeles Gemini de repli, separes par des virgules, essayes dans l'ordre
+    # apres GEMINI_MODEL. Ordre de Cavi sans gemini-3.7-flash (429 ci-dessus) ;
+    # les deux ont repondu 200 sur les cles du pool Cavi le 2026-10-02.
+    GEMINI_FALLBACK_MODELS: str = "gemini-3.5-flash,gemini-flash-latest"
     GEMINI_TIMEOUT_SECONDS: int = 90
-    # Comme pour NVIDIA/OpenRouter (max_retries=0, cf. client.py), le SDK ne
-    # doit pas relancer sa propre boucle de retry ici - sans quoi un appel qui
+    # Budget total d'un appel IA, replis compris. Reste sous AI_TIMEOUT_MS du
+    # frontend (200 s) : au-dela, le navigateur a abandonne et un nouveau palier
+    # ne ferait que consommer des tokens pour rien.
+    GEMINI_CHAIN_BUDGET_SECONDS: int = 170
+    # Le SDK ne doit pas relancer sa propre boucle de retry ici - sans quoi un appel qui
     # echoue double son temps d'attente (2 x GEMINI_TIMEOUT_SECONDS), depassant
     # le timeout cote client (AI_TIMEOUT_MS) alors meme que le backend continue
     # de travailler. Observe en pratique : latence de 175-181s pour un budget
     # de 90s configure.
     GEMINI_MAX_RETRIES: int = 0
+    # Effort de raisonnement du parsing de CV (reasoning_effort de l'API Gemini
+    # compatible OpenAI ; vide = defaut du modele). Mesure : avec le defaut, les
+    # tokens de reflexion s'imputent sur max_tokens et la reponse JSON d'un CV de
+    # 2 pages etait tronquee (finish_reason=length) apres ~50 s ; "low" la rend
+    # complete en quelques secondes.
+    GEMINI_PARSE_REASONING_EFFORT: str = "low"
+    # Delai d'un appel de structuration de CV : sous GEMINI_TIMEOUT_SECONDS pour
+    # qu'un modele bloque laisse le temps d'en essayer un autre dans le budget
+    # de l'import (reponses reussies mesurees : 10 a 41 s).
+    GEMINI_PARSE_TIMEOUT_SECONDS: int = 60
 
-    # --- IA de dernier recours (4e palier) : OpenRouter ---
-    # Dernier maillon de la chaine Baseten -> NVIDIA -> Gemini -> OpenRouter
-    # (voir _build_attempt_chain). Un palier sans cle/modele est simplement
-    # omis de la chaine.
-    OPENROUTER_API_KEY: str = ""
-    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-    # `minimax/minimax-m3:free` verifie via GET /v1/models + un appel de test
-    # sur ce compte le 2026-09-07 : reponse propre (pas de preambule ni de
-    # bruit de raisonnement contrairement aux modeles "reasoning" du meme
-    # catalogue), ~1.2s pour un accuse, JSON valide sur un prompt d'extraction.
-    # `google/gemma-4-31b-it:free` teste au meme moment et ecarte : 429
-    # rate-limited immediat sur le pool gratuit partage. Ne pas renseigner un
-    # identifiant sans le verifier au prealable via /v1/models.
-    OPENROUTER_MODEL: str = "minimax/minimax-m3:free"
-    AI_OPENROUTER_TIMEOUT_SECONDS: int = 90
+    # --- OCR par vision Gemini (voir services/vision_ocr.py) ---
+    # Moteur principal des pages image : une page en ~5 s quel que soit le nombre
+    # de lignes, contre 0,5 a 1 s PAR LIGNE pour PP-OCRv5 sur CPU (133 lignes =
+    # 68 s). Le runtime local reste le repli si Gemini echoue ou est desactive.
+    OCR_VISION_ENABLED: bool = True
+    OCR_VISION_TIMEOUT_SECONDS: float = 30.0
+    # Budget de la vision replis compris, pour laisser sa chance au moteur local.
+    OCR_VISION_BUDGET_SECONDS: float = 45.0
+    OCR_VISION_PAGE_WORKERS: int = 3
 
     # --- OCR PaddleOCR (runtime HTTP separe, voir ocr-runtime/) ---
     OCR_SERVICE_URL: str = "http://127.0.0.1:8080"
     OCR_CONNECT_TIMEOUT_SECONDS: float = 5.0
-    OCR_READ_TIMEOUT_SECONDS: float = 300.0
+    # Delai de lecture adapte au nombre de pages : BASE + PER_PAGE * pages,
+    # plafonne par OCR_READ_TIMEOUT_SECONDS. Une page = 300 s (comme avant) ;
+    # 5 pages = 780 s, plafonne a 660 s. L'inference VL-1.5 sur CPU est lente
+    # (~104 s mesures pour une page de test, voir ocr-runtime/README.md) : ce
+    # budget doit rester inferieur aux delais du proxy et du client (frontend :
+    # apiClient.ts / next.config.mjs), eux-memes > OCR max + budget IA.
+    OCR_BASE_TIMEOUT_SECONDS: float = 180.0
+    OCR_PER_PAGE_TIMEOUT_SECONDS: float = 120.0
+    OCR_READ_TIMEOUT_SECONDS: float = 660.0
+    # Secret partage envoye au runtime en `X-OCR-Token` (vide = pas d'en-tete).
+    # Doit correspondre a OCR_RUNTIME_TOKEN cote runtime. Ne jamais journaliser.
+    OCR_SHARED_SECRET: str = ""
     OCR_MAX_CONCURRENCY: int = 1
     OCR_MAX_PAGES: int = 5
+    # Plafonds par page (PDF et images), appliques avant tout envoi au runtime.
+    # Garder alignes sur ocr-runtime/runtime_config.yaml.
+    OCR_MAX_PAGE_PIXELS: int = 25_000_000
+    OCR_MAX_PAGE_DIMENSION_PX: int = 8000
     # Redressement (deskew) applique par le runtime, PDF et images confondus.
     OCR_USE_DOC_ORIENTATION_CLASSIFY: bool = True
+    # Debit max des imports de CV (qui declenchent l'OCR) par utilisateur et par
+    # appareil et par minute (0 = desactive). Applique AVANT toute lecture du
+    # fichier : l'OCR n'a qu'un seul slot, voir OCR-02 dans ocr_audit.html.
+    CV_IMPORT_RATE_LIMIT_PER_MINUTE: int = 3
+    CV_IMPORT_DEVICE_RATE_LIMIT_PER_MINUTE: int = 5
+    # Jobs d'import (POST /api/cv/import/jobs) : echeance globale du pipeline
+    # complet (upload -> JSON en base), threads de traitement, et duree de
+    # conservation du resultat dans MongoDB (index TTL sur expires_at).
+    CV_IMPORT_TIMEOUT_SECONDS: float = 120.0
+    CV_IMPORT_WORKERS: int = 2
+    CV_IMPORT_JOB_TTL_HOURS: int = 24
 
     # --- Fichiers (photo de profil, import de CV) ---
     MAX_IMPORT_FILE_SIZE_MB: int = 10
@@ -208,16 +236,19 @@ class Settings(BaseSettings):
     SCRAPING_BROWSER_FETCH_ENABLED: bool = False
 
     @property
-    def ai_is_configured(self) -> bool:
-        return bool(self.AI_API_KEY.strip())
-
-    @property
-    def baseten_is_configured(self) -> bool:
-        return bool(self.BASETEN_API_KEY.strip() and self.BASETEN_MODEL.strip())
-
-    @property
     def gemini_is_configured(self) -> bool:
-        return bool(self.GEMINI_API_KEY.strip() and self.GEMINI_MODEL.strip())
+        return bool(self.gemini_api_keys and self.GEMINI_MODEL.strip())
+
+    @property
+    def gemini_api_keys(self) -> List[str]:
+        """Cle principale, pool CSV et cles numerotees, sans doublon ni vide."""
+        return _unique_csv([self.GEMINI_API_KEY, *self.GEMINI_API_KEYS.split(","),
+                            self.GEMINI_API_KEY_1, self.GEMINI_API_KEY_2, self.GEMINI_API_KEY_3])
+
+    @property
+    def gemini_models(self) -> List[str]:
+        """GEMINI_MODEL puis les replis, sans doublon ni entree vide."""
+        return _unique_csv([self.GEMINI_MODEL, *self.GEMINI_FALLBACK_MODELS.split(",")])
 
     @property
     def is_production(self) -> bool:

@@ -1,24 +1,25 @@
-"""Import d'un ancien CV (PDF/DOCX/PNG/JPG/JPEG) : extraction de texte puis structuration IA.
+"""Import d'un ancien CV (PDF/DOC/DOCX/PNG/JPG/JPEG) : extraction de texte puis structuration IA.
 
-Le fichier n'est jamais ecrit sur disque : le texte est extrait en memoire
-(y compris via OCR pour les PDF scannes et les images) puis le contenu binaire
-est jete (confidentialite). Si le service IA est indisponible, le texte brut
+Le fichier n'est jamais conserve : le texte est extrait en memoire (y compris
+via OCR pour les PDF scannes et les images) puis le contenu binaire est jete
+(confidentialite). Seule exception technique : au-dela de 1 Mo, le serveur web
+(Starlette) transite le corps de la requete par un fichier temporaire, supprime
+en fin de requete. Si le service IA est indisponible, le texte brut
 est tout de meme renvoye pour que le candidat puisse reprendre la main plutot
 que de bloquer completement l'import.
 
-Choix DOCX / PDF natif / OCR :
-- `.docx`                    -> extraction native (python-docx), jamais d'OCR.
-- `.pdf` editable            -> extraction native (pypdf), jamais d'OCR.
-- `.pdf` scanne              -> pipeline OCR complet (reconstruction de mise en page incluse).
-- `.png` / `.jpg` / `.jpeg`  -> pipeline OCR complet.
-
-La distinction PDF editable / scanne se fait sur la couche texte extraite
-par pypdf (voir `_is_native_pdf`) : un PDF dont chaque page porte
-suffisamment de texte est considere editable et ne mobilise jamais le
-service OCR (latence, cout, disponibilite). Seul un PDF sans couche texte
-exploitable part en OCR, avec secours natif si l'OCR echoue.
+Routage par format : DOCX (python-docx, zones de texte comprises) et DOC (piece
+table, legacy_doc.py) sont lus nativement ; un PDF est analyse page par page
+(PyMuPDF) et seules les pages sans couche texte exploitable (scans, texte
+vectorise) partent a l'OCR ; les images, et un DOCX reduit a des images collees,
+passent toujours par l'OCR. L'OCR est fait par la vision Gemini (vision_ocr.py),
+avec le runtime PaddleOCR local en repli (`_recognize`). Les pages natives sont
+remises dans l'ordre de lecture (colonnes) par ocr_layout et produisent les memes
+blocs balises `[pN:bNN|label=...]` que l'OCR, pour que la validation de
+provenance s'applique de la meme facon.
 """
 
+import dataclasses
 import io
 import logging
 import re
@@ -31,8 +32,9 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 from urllib.parse import urlparse
 
-import pypdf
+import fitz  # PyMuPDF
 from docx import Document
+from docx.oxml.ns import qn
 from email_validator import EmailNotValidError, validate_email
 from fastapi import UploadFile
 
@@ -51,7 +53,15 @@ from app.schemas.cv_import import (
     CvImportProject,
     CvImportSkill,
 )
-from app.services import cv_condense, ocr_service
+from app.services import (
+    cv_condense,
+    cv_photo_extraction,
+    legacy_doc,
+    ocr_layout,
+    ocr_service,
+    pipeline_timing,
+    vision_ocr,
+)
 from app.services.ai import service as ai_service
 
 try:  # Dependance legere; un fallback conservateur garde les tests autonomes.
@@ -66,6 +76,7 @@ DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessin
 
 class DocumentType(str, Enum):
     DOCX = "docx"
+    DOC = "doc"
     PDF = "pdf"
     IMAGE = "image"
 
@@ -73,6 +84,7 @@ class DocumentType(str, Enum):
 _EXTENSION_TYPES: Dict[str, DocumentType] = {
     ".pdf": DocumentType.PDF,
     ".docx": DocumentType.DOCX,
+    ".doc": DocumentType.DOC,
     ".png": DocumentType.IMAGE,
     ".jpg": DocumentType.IMAGE,
     ".jpeg": DocumentType.IMAGE,
@@ -81,6 +93,7 @@ _EXTENSION_TYPES: Dict[str, DocumentType] = {
 _CONTENT_TYPE_TYPES: Dict[str, DocumentType] = {
     "application/pdf": DocumentType.PDF,
     DOCX_CONTENT_TYPE: DocumentType.DOCX,
+    "application/msword": DocumentType.DOC,
     "image/png": DocumentType.IMAGE,
     "image/jpeg": DocumentType.IMAGE,
     "image/jpg": DocumentType.IMAGE,
@@ -93,26 +106,40 @@ _CONTENT_TYPE_TYPES: Dict[str, DocumentType] = {
 _SIGNATURES: Dict[DocumentType, tuple] = {
     DocumentType.PDF: (b"%PDF",),
     DocumentType.DOCX: (b"PK\x03\x04",),  # .docx est une archive ZIP (OOXML)
+    DocumentType.DOC: (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),  # conteneur OLE2 (Word 97-2003)
     DocumentType.IMAGE: (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"),  # PNG, JPEG
 }
 
-# --- Heuristique PDF editable vs scanne -------------------------------------
-# Un PDF scanne (page blanche + image) donne 0 caractere via pypdf, tandis
-# qu'un CV editable meme court depasse largement ces seuils. Le seuil est
-# volontairement bas sur le total mais exigeant par page pour eviter le
-# faux-natif (pire que le faux-OCR) : un PDF dont une seule page est une
-# image (hybride) doit partir en OCR pour ne pas perdre cette page.
-# Un artefact type "Created by scanner" (< 50 caracteres) ne doit pas faire
-# basculer un scanne en natif.
-_PDF_MIN_NATIVE_CHARS_TOTAL = 200
-_PDF_MIN_NATIVE_CHARS_PER_PAGE = 50
+# --- Routage des pages PDF ---------------------------------------------------
+# Une page part a l'OCR si sa couche texte est absente ou inexploitable :
+# moins de _NATIVE_MIN_ALNUM caracteres alphanumeriques (scan, texte vectorise
+# en contours), plus de _NATIVE_MAX_GARBAGE_RATIO de caracteres illisibles
+# (police sans table Unicode), ou une grande image (scan) accompagnee de peu de
+# texte (en-tete natif + corps scanne). Une page blanche part aussi a l'OCR :
+# rare, et preferable a la perte silencieuse d'un contenu dessine.
+_NATIVE_MIN_ALNUM = 30
+_NATIVE_MAX_GARBAGE_RATIO = 0.10
+_SCAN_IMAGE_COVERAGE = 0.5
+_NATIVE_MIN_ALNUM_WITH_SCAN = 200
+# ocr_layout raisonne en pixels a ~200 DPI (seuils de fosse de colonnes) : les
+# coordonnees PDF (points, 72/pouce) y sont converties puis reconverties.
+_LAYOUT_SCALE = 200 / 72
 
-# --- Garde-fous images -------------------------------------------------------
+# --- DOCX ---------------------------------------------------------------------
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+# Une image plus petite (logo, photo d'identite) ne contient pas le texte du CV.
+_DOCX_PAGE_IMAGE_MIN_PX = 800
+_DOCX_PAGE_IMAGE_FORMATS = {"PNG", "JPEG", "GIF", "BMP", "TIFF"}  # EMF/WMF : non lisibles par PyMuPDF
+_A4_WIDTH_PT = 595.0
+
+# --- Garde-fous images et PDF ------------------------------------------------
 # Une image < 10 Mo compressee peut representer des dizaines de megapixels
 # decompresses (bombe de decompression) et faire exploser le runtime OCR
-# (rasterisation + base64). On rejette avant tout envoi reseau.
-_IMAGE_MAX_PIXELS = 25_000_000  # ~5000x5000
-_IMAGE_MAX_DIMENSION_PX = 8000
+# (rasterisation + base64). Un PDF de quelques Ko peut de meme declarer une
+# page geante. On rejette avant tout envoi reseau, avec les plafonds
+# OCR_MAX_PAGE_PIXELS / OCR_MAX_PAGE_DIMENSION_PX (memes valeurs que le runtime).
+# Pour un PDF, la page est rasterisee a 72 DPI au minimum : c'est cette taille
+# (1 point = 1 pixel) qui doit tenir dans les plafonds.
 
 
 class CvImportError(Exception):
@@ -124,16 +151,12 @@ class UnsupportedFileTypeError(CvImportError):
 
 
 class LegacyDocFormatError(CvImportError):
-    """Fichier .doc (Word 97-2003, format binaire OLE) : reconnu mais refuse explicitement.
+    """Fichier .doc (Word 97-2003) illisible : chiffre, anterieur a Word 97 ou corrompu.
 
-    Aucune bibliotheque Python leger/sans binaire externe ne permet d'extraire
-    ce format de facon fiable (contrairement a .docx, une simple archive ZIP) :
-    une extraction "best effort" du flux binaire produirait un texte partiellement
-    corrompu (bytes de mise en forme, codes de champ), ce qui contournerait
-    silencieusement les garde-fous de precision du reste du pipeline (confiance,
-    validation de preuve). On demande explicitement une conversion cote candidat
-    plutot que de risquer une extraction de mauvaise qualite non signalee comme
-    telle.
+    Les .doc Word 97-2003 standards sont lus via leur piece table (voir
+    legacy_doc.py), jamais par un balayage approximatif du binaire. Seuls les
+    cas hors de cette structure aboutissent ici, avec un message invitant a
+    convertir le fichier.
     """
 
 
@@ -165,6 +188,10 @@ class OcrTimeoutError(CvImportError):
     """Le delai maximal du service OCR a ete depasse."""
 
 
+class DocumentTooLargeError(CvImportError):
+    """Une page depasse le plafond de pixels/dimensions de l'OCR (page geante)."""
+
+
 class TooManyPagesError(CvImportError):
     """Le document depasse le nombre maximal de pages OCR."""
 
@@ -180,25 +207,19 @@ class ExtractedDocument:
     raw_text: str
     ocr_document: Optional[ocr_service.OcrDocument] = None
     warnings: Tuple[str, ...] = ()
-
-
-_LEGACY_DOC_CONTENT_TYPE = "application/msword"
+    # Photo d'identite trouvee dans le document (JPEG), voir cv_photo_extraction.py.
+    photo_jpeg: Optional[bytes] = None
 
 
 def detect_document_type(upload: UploadFile) -> DocumentType:
     """Determine le type de document a partir du Content-Type puis, a defaut, de l'extension.
 
     Rejette tout fichier dont ni l'un ni l'autre ne correspond a un format
-    accepte (PDF, DOCX, PNG, JPG, JPEG). Le .doc legacy (Word binaire) est
-    reconnu explicitement pour renvoyer un message actionnable plutot que le
-    message generique "format non supporte" (voir `LegacyDocFormatError`).
+    accepte (PDF, DOC, DOCX, PNG, JPG, JPEG).
     """
     content_type = (upload.content_type or "").lower().split(";")[0].strip()
     filename = (upload.filename or "").lower()
     extension = Path(filename).suffix
-
-    if content_type == _LEGACY_DOC_CONTENT_TYPE or extension == ".doc":
-        raise LegacyDocFormatError()
 
     doc_type = _CONTENT_TYPE_TYPES.get(content_type)
     if doc_type is None:
@@ -215,102 +236,193 @@ def _verify_signature(doc_type: DocumentType, content: bytes) -> None:
         raise UnsupportedFileTypeError(doc_type.value)
 
 
-def _is_native_pdf(pages_text: Sequence[str], native_text: str) -> bool:
-    """Decide si un PDF est editable (texte natif suffisant) ou scanne.
+def _page_fits_ocr_limits(width: float, height: float) -> bool:
+    """Vrai si une page `width` x `height` (pixels ou points a 72 DPI) respecte les plafonds OCR."""
+    if not (width > 0 and height > 0):
+        return False
+    return (
+        width * height <= settings.OCR_MAX_PAGE_PIXELS
+        and max(width, height) <= settings.OCR_MAX_PAGE_DIMENSION_PX
+    )
 
-    Retourne True uniquement si le total depasse `_PDF_MIN_NATIVE_CHARS_TOTAL`
-    ET que chaque page porte au moins `_PDF_MIN_NATIVE_CHARS_PER_PAGE`
-    caracteres. Exiger toutes les pages evite de perdre une page scannee
-    dans un PDF hybride (p.1 texte + p.2 image) : dans le doute, on prefere
-    payer un OCR inutile (lent) plutot que de perdre du contenu (grave).
-    """
-    if len(native_text.strip()) < _PDF_MIN_NATIVE_CHARS_TOTAL:
-        return False
-    if not pages_text:
-        return False
-    return all(len((page or "").strip()) >= _PDF_MIN_NATIVE_CHARS_PER_PAGE for page in pages_text)
+
+def _check_pdf_page_geometry(document: "fitz.Document") -> None:
+    """Rejette un PDF dont une page declare une taille deraisonnable (avant tout envoi au runtime)."""
+    for page in document:
+        if not _page_fits_ocr_limits(page.rect.width, page.rect.height):
+            logger.warning("cv_import pdf_rejected reason=page_too_large")
+            raise DocumentTooLargeError()
+
+
+def _native_lines(page: "fitz.Page") -> List[ocr_layout.OcrLine]:
+    """Lignes de la couche texte, en coordonnees ~200 DPI pour ocr_layout."""
+    lines: List[ocr_layout.OcrLine] = []
+    try:
+        blocks = page.get_text("dict")["blocks"]
+    except Exception:  # pragma: no cover - couches texte PDF tres variees
+        return lines
+    for block in blocks:
+        for line in block.get("lines", []):
+            text = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
+            if not text:
+                continue
+            x0, y0, x1, y1 = (value * _LAYOUT_SCALE for value in line["bbox"])
+            lines.append(ocr_layout.OcrLine(text=text, confidence=None, bbox=(x0, y0, x1, y1)))
+    return lines
+
+
+def _page_needs_ocr(page: "fitz.Page", lines: Sequence[ocr_layout.OcrLine]) -> bool:
+    text = "".join(line.text for line in lines)
+    alnum = sum(char.isalnum() for char in text)
+    if alnum < _NATIVE_MIN_ALNUM:
+        return True
+    garbage = sum(char == "�" or 0xE000 <= ord(char) <= 0xF8FF for char in text)
+    if garbage > _NATIVE_MAX_GARBAGE_RATIO * len(text):
+        return True
+    page_area = page.rect.width * page.rect.height
+    try:
+        image_area = sum(fitz.Rect(info["bbox"]).intersect(page.rect).get_area() for info in page.get_image_info())
+    except Exception:  # pragma: no cover
+        image_area = 0.0
+    return page_area > 0 and image_area / page_area >= _SCAN_IMAGE_COVERAGE and alnum < _NATIVE_MIN_ALNUM_WITH_SCAN
+
+
+def _native_page(page_number: int, lines: Sequence[ocr_layout.OcrLine], width_pt: float) -> ocr_service.OcrPage:
+    """Page native remise dans l'ordre de lecture (colonnes) comme une page OCR."""
+    layout_blocks = ocr_layout.reconstruct_blocks(lines, width_pt * _LAYOUT_SCALE)
+    blocks = tuple(
+        ocr_service.OcrBlock(
+            block_id=f"p{page_number}:b{ordinal:02d}",
+            order=ordinal,
+            label="heading" if layout_block.is_heading else "text",
+            text=layout_block.text,
+            bbox=tuple(round(value / _LAYOUT_SCALE, 1) for value in layout_block.bbox),
+            coordinate_space="pdf_points",
+        )
+        for ordinal, layout_block in enumerate(layout_blocks, start=1)
+    )
+    return ocr_service.OcrPage(page_number=page_number, blocks=blocks)
+
+
+def _renumber_ocr_pages(
+    ocr_document: ocr_service.OcrDocument, original_numbers: Sequence[int]
+) -> List[ocr_service.OcrPage]:
+    """Rend aux pages OCR (envoyees seules, numerotees 1..k) leur numero d'origine."""
+    pages = []
+    for page in ocr_document.pages:
+        if not 1 <= page.page_number <= len(original_numbers):
+            continue
+        number = original_numbers[page.page_number - 1]
+        blocks = tuple(
+            dataclasses.replace(block, block_id=f"p{number}:b{block.order:02d}") for block in page.blocks
+        )
+        pages.append(dataclasses.replace(page, page_number=number, blocks=blocks))
+    return pages
+
+
+def _pdf_subset(document: "fitz.Document", page_indexes: Sequence[int]) -> bytes:
+    subset = fitz.open()
+    try:
+        for index in page_indexes:
+            subset.insert_pdf(document, from_page=index, to_page=index)
+        return subset.tobytes(garbage=1, deflate=True)
+    finally:
+        subset.close()
+
+
+def _recognize(content: bytes, file_type: str) -> ocr_service.OcrDocument:
+    """OCR des pages image : vision Gemini d'abord, runtime PaddleOCR local en repli."""
+    if vision_ocr.is_enabled():
+        try:
+            return vision_ocr.extract_document(content, file_type)
+        except vision_ocr.VisionOcrError as exc:
+            logger.warning(
+                "cv_import strategy=vision_fallback reason=%s rid=%s", exc, ocr_service.current_request_id()
+            )
+    return ocr_service.extract_document(content, file_type)
 
 
 def _extract_pdf_document(content: bytes) -> ExtractedDocument:
-    """Extrait un PDF : natif si editable, OCR uniquement si scanne.
+    """Texte natif pour les pages qui en ont un, OCR uniquement pour les autres."""
 
-    Ordre cible : DOCX -> natif direct ; PDF editable -> natif direct (pypdf) ;
-    PDF scanne / image -> OCR. Le comptage de pages et la limite
-    `OCR_MAX_PAGES` ne s'appliquent qu'au chemin OCR (un PDF natif de
-    6+ pages ne coute rien et reste accepte, la limite IA de 60 000
-    caracteres s'appliquant ensuite dans `build_draft`).
-    """
-
-    try:
-        reader = pypdf.PdfReader(io.BytesIO(content))
-        page_count = len(reader.pages)
-    except Exception as exc:  # pragma: no cover - depend de la variete des PDF malformes
-        raise CorruptedFileError() from exc
-
-    pages: List[str] = []
-    for page in reader.pages:
+    with pipeline_timing.stage("router"):
         try:
-            pages.append(page.extract_text() or "")
-        except Exception:  # pragma: no cover - structures texte PDF tres variees
-            pages.append("")
+            document = fitz.open(stream=content, filetype="pdf")
+        except Exception as exc:  # depend de la variete des PDF malformes
+            raise CorruptedFileError() from exc
+    with document:
+        page_count = document.page_count
+        if page_count == 0:
+            raise CorruptedFileError()
+        # Nombre de pages d'abord (peu couteux), puis geometrie de chaque page.
+        if page_count > settings.OCR_MAX_PAGES:
+            raise TooManyPagesError(page_count)
+        _check_pdf_page_geometry(document)
 
-    native_text = "\n".join(pages).strip()
-    native_len = len(native_text)
-    useful_pages = sum(1 for text in pages if len(text.strip()) >= _PDF_MIN_NATIVE_CHARS_PER_PAGE)
-
-    # Cas nominal : PDF editable -> retour immediat, sans mobiliser l'OCR.
-    if _is_native_pdf(pages, native_text):
+        native_pages: List[ocr_service.OcrPage] = []
+        ocr_indexes: List[int] = []
+        with pipeline_timing.stage("native_text"):
+            for index, page in enumerate(document):
+                lines = _native_lines(page)
+                if _page_needs_ocr(page, lines):
+                    ocr_indexes.append(index)
+                else:
+                    native_pages.append(_native_page(index + 1, lines, page.rect.width))
         logger.info(
-            "cv_import strategy=pdf_native pages=%d native_len=%d useful_pages=%d",
-            page_count,
-            native_len,
-            useful_pages,
+            "cv_import strategy=pdf_routed pages=%d native=%d ocr=%d rid=%s",
+            page_count, len(native_pages), len(ocr_indexes), ocr_service.current_request_id(),
         )
-        return ExtractedDocument(raw_text=native_text)
+        if not ocr_indexes:
+            return _pdf_result(native_pages, [], engine="PyMuPDF")
 
-    # Ici seulement : PDF scanne, hybride ou a couche texte inexploitable.
-    if page_count > settings.OCR_MAX_PAGES:
-        raise TooManyPagesError(page_count)
+        ocr_content = content if len(ocr_indexes) == page_count else _pdf_subset(document, ocr_indexes)
 
-    logger.info(
-        "cv_import strategy=pdf_ocr pages=%d native_len=%d useful_pages=%d",
-        page_count,
-        native_len,
-        useful_pages,
-    )
     t0 = time.monotonic()
     try:
-        document = ocr_service.extract_document(content, "pdf")
+        with ocr_service.expected_pages(len(ocr_indexes)):
+            ocr_document = _recognize(ocr_content, "pdf")
     except (ocr_service.OCRBusyError, ocr_service.OCRTimeoutError):
         # Saturation et timeout ont des statuts HTTP dedies (503/504). Les
         # masquer par un repli natif rendrait ces garanties dependantes de la
-        # presence accidentelle d'une couche texte dans le PDF.
+        # presence accidentelle de pages natives dans le PDF.
         raise
-    except ocr_service.OCRUnavailableError:
-        if not native_text:
+    except (ocr_service.OCRUnavailableError, ocr_service.OCRExecutionError):
+        # Panne d'infrastructure ou erreur du moteur : les pages natives restent
+        # exploitables. Un refus du document (`OCRRejectedError`) ne declenche pas ce repli.
+        if not native_pages:
             raise
-        logger.warning("cv_import strategy=pdf_native_fallback reason=ocr_failed pages=%d", page_count)
-        return ExtractedDocument(
-            raw_text=native_text,
-            warnings=(
-                "Le service OCR était indisponible : la couche texte du PDF a été utilisée sans analyse de mise en page.",
-            ),
-        )
+        logger.warning("cv_import strategy=pdf_native_fallback reason=ocr_failed ocr_pages=%d", len(ocr_indexes))
+        return _pdf_result(native_pages, [], engine="PyMuPDF", warnings=(
+            "Le service OCR était indisponible : seule la couche texte du PDF a été utilisée "
+            "({0} page(s) sans texte n'ont pas pu être lues).".format(len(ocr_indexes)),
+        ))
 
     logger.info(
-        "cv_import ocr_done pages=%d ocr_ms=%d",
-        len(document.pages),
+        "cv_import ocr_done pages=%d ocr_ms=%d rid=%s",
+        len(ocr_document.pages),
         int((time.monotonic() - t0) * 1000),
+        ocr_service.current_request_id(),
     )
-    if not document.raw_text and native_text:
-        logger.warning("cv_import strategy=pdf_native_fallback reason=ocr_empty pages=%d", page_count)
-        return ExtractedDocument(
-            raw_text=native_text,
-            warnings=(
-                "Le service OCR n'a détecté aucun bloc : la couche texte du PDF a été utilisée sans analyse de mise en page.",
-            ),
-        )
-    return ExtractedDocument(raw_text=document.raw_text, ocr_document=document)
+    with pipeline_timing.stage("normalize"):
+        ocr_pages = _renumber_ocr_pages(ocr_document, [index + 1 for index in ocr_indexes])
+        engine = ocr_document.engine if not native_pages else f"{ocr_document.engine}+PyMuPDF"
+        return _pdf_result(native_pages, ocr_pages, engine=engine, version=ocr_document.version)
+
+
+def _pdf_result(
+    native_pages: Sequence[ocr_service.OcrPage],
+    ocr_pages: Sequence[ocr_service.OcrPage],
+    *,
+    engine: str,
+    version: str = fitz.VersionBind,
+    warnings: Tuple[str, ...] = (),
+) -> ExtractedDocument:
+    pages = tuple(sorted([*native_pages, *ocr_pages], key=lambda page: page.page_number))
+    raw_text = ocr_service.document_markdown(pages)
+    if not raw_text:
+        return ExtractedDocument(raw_text="", warnings=warnings)
+    document = ocr_service.OcrDocument(engine=engine, version=version, raw_text=raw_text, pages=pages)
+    return ExtractedDocument(raw_text=raw_text, ocr_document=document, warnings=warnings)
 
 
 def _iter_block_text(container) -> "list":
@@ -332,14 +444,34 @@ def _iter_block_text(container) -> "list":
     return parts
 
 
+def _textbox_text(element) -> "list":
+    """Texte des zones de texte, absentes de `paragraphs` : nombreux modeles de CV Word.
+
+    Word enregistre chaque zone deux fois (DrawingML puis repli VML dans
+    `mc:Fallback`) : le repli est ignore pour ne pas dupliquer le texte.
+    """
+    parts = []
+    for box in element.iter(qn("w:txbxContent")):
+        if any(ancestor.tag == _MC_FALLBACK for ancestor in box.iterancestors()):
+            continue
+        for paragraph in box.iter(qn("w:p")):
+            text = "".join(node.text or "" for node in paragraph.iter(qn("w:t")))
+            if text.strip():
+                parts.append(text)
+    return parts
+
+
 def _extract_docx_text(content: bytes) -> str:
     try:
         document = Document(io.BytesIO(content))
         parts = _iter_block_text(document)
+        parts.extend(_textbox_text(document.element))
         # En-tetes/pieds de page : certains CV y placent les coordonnees.
         for section in document.sections:
             parts.extend(_iter_block_text(section.header))
+            parts.extend(_textbox_text(section.header._element))
             parts.extend(_iter_block_text(section.footer))
+            parts.extend(_textbox_text(section.footer._element))
     except Exception as exc:  # pragma: no cover - depend de la variete des DOCX malformes
         raise CorruptedFileError() from exc
 
@@ -350,17 +482,76 @@ def _extract_docx_text(content: bytes) -> str:
     return "\n".join(deduped).strip()
 
 
+def _docx_images_as_pdf(content: bytes) -> Optional[bytes]:
+    """PDF d'une page par grande image du DOCX (logos et petites photos exclus), ou None."""
+    from PIL import Image
+
+    output = fitz.open()
+    try:
+        document = Document(io.BytesIO(content))
+        for part in document.part.related_parts.values():
+            if not str(getattr(part, "content_type", "")).startswith("image/"):
+                continue
+            if output.page_count >= settings.OCR_MAX_PAGES:
+                break
+            try:
+                with Image.open(io.BytesIO(part.blob)) as image:
+                    width, height, image_format = image.width, image.height, image.format
+            except Exception:  # image illisible : ignoree
+                continue
+            if image_format in _DOCX_PAGE_IMAGE_FORMATS and max(width, height) >= _DOCX_PAGE_IMAGE_MIN_PX:
+                page = output.new_page(width=_A4_WIDTH_PT, height=_A4_WIDTH_PT * height / width)
+                page.insert_image(page.rect, stream=part.blob)
+        return output.tobytes() if output.page_count else None
+    finally:
+        output.close()
+
+
+def _extract_docx_document(content: bytes) -> ExtractedDocument:
+    """Texte natif ; OCR des images seulement si le DOCX n'est qu'un scan ou une maquette collee."""
+    with pipeline_timing.stage("native_text"):
+        text = _extract_docx_text(content)
+        images_pdf = None if sum(char.isalnum() for char in text) >= _NATIVE_MIN_ALNUM else _docx_images_as_pdf(content)
+    if images_pdf is None:
+        return ExtractedDocument(raw_text=text)
+    logger.info("cv_import strategy=docx_images_ocr")
+    document = _recognize(images_pdf, "pdf")
+    return ExtractedDocument(raw_text=document.raw_text, ocr_document=document)
+
+
+def _extract_doc_text(content: bytes) -> str:
+    try:
+        text = legacy_doc.extract_text(content)
+    except legacy_doc.LegacyDocError as exc:
+        # Raison technique seulement (jamais de contenu) : chiffre, Word 6/95, OLE corrompu.
+        logger.warning("cv_import doc_unreadable reason=%s", exc)
+        raise LegacyDocFormatError() from exc
+    logger.info("cv_import strategy=doc_native")
+    return text
+
+
 def _extract_image_document(content: bytes) -> ExtractedDocument:
+    with pipeline_timing.stage("router"):
+        _check_image(content)
+    logger.info("cv_import strategy=image_ocr")
+    t0 = time.monotonic()
+    document = _recognize(content, "image")
+    logger.info(
+        "cv_import ocr_done pages=%d ocr_ms=%d rid=%s",
+        len(document.pages),
+        int((time.monotonic() - t0) * 1000),
+        ocr_service.current_request_id(),
+    )
+    return ExtractedDocument(raw_text=document.raw_text, ocr_document=document)
+
+
+def _check_image(content: bytes) -> None:
     from PIL import Image
 
     try:
         with Image.open(io.BytesIO(content)) as image:
             width, height = image.size
-            pixels = width * height
-            if (
-                pixels > _IMAGE_MAX_PIXELS
-                or max(width, height) > _IMAGE_MAX_DIMENSION_PX
-            ):
+            if not _page_fits_ocr_limits(width, height):
                 logger.warning(
                     "cv_import image_rejected reason=too_many_pixels width=%d height=%d",
                     width,
@@ -380,23 +571,13 @@ def _extract_image_document(content: bytes) -> ExtractedDocument:
         # de lecture d'image devient un 422 controle, jamais un 500.
         raise CorruptedFileError() from exc
 
-    logger.info("cv_import strategy=image_ocr")
-    t0 = time.monotonic()
-    document = ocr_service.extract_document(content, "image")
-    logger.info(
-        "cv_import ocr_done pages=%d ocr_ms=%d",
-        len(document.pages),
-        int((time.monotonic() - t0) * 1000),
-    )
-    return ExtractedDocument(raw_text=document.raw_text, ocr_document=document)
 
-
-def extract_document(upload: UploadFile, content: bytes) -> ExtractedDocument:
-    """Valide le fichier et retourne le texte ainsi que le layout OCR eventuel."""
+def validate_upload(upload: UploadFile, content: bytes) -> DocumentType:
+    """Controles rapides (taille, type, signature), sans extraction : 4xx immediat possible."""
 
     max_bytes = settings.MAX_IMPORT_FILE_SIZE_MB * 1024 * 1024
     size = len(content)
-    logger.info("cv_import request content_type=%r size_bytes=%d", upload.content_type, size)
+    logger.info("cv_import request content_type=%r size_bytes=%d rid=%s", upload.content_type, size, ocr_service.current_request_id())
 
     if size > max_bytes:
         raise FileTooLargeError(size)
@@ -407,23 +588,50 @@ def extract_document(upload: UploadFile, content: bytes) -> ExtractedDocument:
         raise EmptyExtractionError()
 
     _verify_signature(doc_type, content)
+    return doc_type
+
+
+def extract_document(upload: UploadFile, content: bytes) -> ExtractedDocument:
+    """Valide le fichier et retourne le texte ainsi que le layout OCR eventuel."""
+
+    with pipeline_timing.stage("router"):
+        doc_type = validate_upload(upload, content)
+    size = len(content)
 
     t0 = time.monotonic()
     try:
         if doc_type is DocumentType.DOCX:
-            extracted = ExtractedDocument(raw_text=_extract_docx_text(content))
+            extracted = _extract_docx_document(content)
+        elif doc_type is DocumentType.DOC:
+            with pipeline_timing.stage("native_text"):
+                extracted = ExtractedDocument(raw_text=_extract_doc_text(content))
         elif doc_type is DocumentType.IMAGE:
             extracted = _extract_image_document(content)
         else:
             extracted = _extract_pdf_document(content)
     except ocr_service.OCRBusyError as exc:
-        logger.warning("cv_import ocr_failed kind=busy")
+        logger.warning("cv_import ocr_failed kind=busy rid=%s", ocr_service.current_request_id())
         raise OcrBusyError() from exc
     except ocr_service.OCRTimeoutError as exc:
-        logger.warning("cv_import ocr_failed kind=timeout")
+        logger.warning("cv_import ocr_failed kind=timeout rid=%s", ocr_service.current_request_id())
         raise OcrTimeoutError() from exc
+    except ocr_service.OCRRejectedError as exc:
+        # Refus du runtime = probleme de document (pas d'infrastructure) : on
+        # restitue la cause reelle plutot qu'un 503 « OCR a echoue ».
+        logger.warning(
+            "cv_import ocr_failed kind=rejected reason=%s rid=%s", exc.reason, ocr_service.current_request_id()
+        )
+        if exc.reason == "too_many_pages":
+            raise TooManyPagesError(0) from exc
+        if exc.reason == "page_too_large":
+            raise DocumentTooLargeError() from exc
+        if exc.reason == "input_too_large":
+            raise FileTooLargeError(size) from exc
+        if exc.reason in {"unreadable", "invalid_base64", "invalid_file_type"}:
+            raise CorruptedFileError() from exc
+        raise OcrUnavailableError() from exc
     except ocr_service.OCRError as exc:
-        logger.warning("cv_import ocr_failed kind=unavailable")
+        logger.warning("cv_import ocr_failed kind=unavailable rid=%s", ocr_service.current_request_id())
         raise OcrUnavailableError() from exc
     elapsed_ms = int((time.monotonic() - t0) * 1000)
 
@@ -431,8 +639,15 @@ def extract_document(upload: UploadFile, content: bytes) -> ExtractedDocument:
         logger.info("cv_import extraction_empty total_ms=%d", elapsed_ms)
         raise EmptyExtractionError()
 
-    logger.info("cv_import extraction_done total_ms=%d text_len=%d", elapsed_ms, len(extracted.raw_text))
-    return extracted
+    logger.info(
+        "cv_import extraction_done total_ms=%d text_len=%d rid=%s",
+        elapsed_ms,
+        len(extracted.raw_text),
+        ocr_service.current_request_id(),
+    )
+    with pipeline_timing.stage("photo"):
+        photo = cv_photo_extraction.extract(doc_type.value, content, extracted.ocr_document)
+    return dataclasses.replace(extracted, photo_jpeg=photo)
 
 
 def extract_text(upload: UploadFile, content: bytes) -> str:
@@ -462,6 +677,17 @@ def _strings(value: Any) -> List[str]:
     return [item.strip() for item in value if isinstance(item, str) and item.strip()]
 
 
+_MONTH_NUMBERS = {
+    "janvier": 1, "january": 1, "jan": 1, "fevrier": 2, "february": 2, "feb": 2,
+    "mars": 3, "march": 3, "mar": 3, "avril": 4, "april": 4, "apr": 4,
+    "mai": 5, "may": 5, "juin": 6, "june": 6, "jun": 6,
+    "juillet": 7, "july": 7, "jul": 7, "aout": 8, "august": 8, "aug": 8,
+    "septembre": 9, "september": 9, "sept": 9, "sep": 9,
+    "octobre": 10, "october": 10, "oct": 10, "novembre": 11,
+    "november": 11, "nov": 11, "decembre": 12, "december": 12, "dec": 12,
+}
+
+
 def _normalize_partial_date(value: Any, declared_precision: Any = None) -> Tuple[Optional[str], Optional[str]]:
     """Normalise une date partielle sans perdre l'information de precision.
 
@@ -471,6 +697,18 @@ def _normalize_partial_date(value: Any, declared_precision: Any = None) -> Tuple
     if not isinstance(value, str) or not value.strip():
         return None, None
     cleaned = value.strip()
+    # Accept explicit French/English month names and common numeric formats.
+    month_names = _MONTH_NUMBERS
+    folded = unicodedata.normalize("NFKD", cleaned).encode("ascii", "ignore").decode().lower()
+    folded = re.sub(r"^(?:depuis|since)\s+", "", folded)
+    named = re.fullmatch(r"([a-z]+)\.?\s+(\d{4})", folded)
+    numeric = re.fullmatch(r"(\d{1,2})/(\d{4})", folded)
+    if named and named[1] in month_names:
+        cleaned = f"{named[2]}-{month_names[named[1]]:02d}"
+    elif numeric:
+        cleaned = f"{numeric[2]}-{int(numeric[1]):02d}"
+    elif _DATE_YEAR_RE.fullmatch(folded):
+        cleaned = folded
     precision = declared_precision if declared_precision in _DATE_PRECISIONS else None
     if _DATE_DAY_RE.match(cleaned):
         normalized, inferred = cleaned, "day"
@@ -536,6 +774,7 @@ def _experiences_from(structured: Dict[str, Any]) -> list:
                 end_date=end_date,
                 end_date_precision=end_precision,
                 is_current=is_current,
+                duration_months=_duration_months(start_date, start_precision, end_date, end_precision, is_current),
                 description=description or None,
                 missions=missions,
                 achievements=achievements,
@@ -1196,6 +1435,53 @@ def _prune_evidence_for_final_values(
     }
 
 
+_ISO_DATE_VALUE_RE = re.compile(r"(\d{4})(?:-(\d{2})(?:-\d{2})?)?")
+_URL_PREFIX_RE = re.compile(r"^(?:https?://)?(?:www\.)?", re.IGNORECASE)
+# Sous ce nombre de mots, une valeur doit se retrouver entierement dans le bloc ;
+# au-dela (description, puce), une correction OCR ponctuelle du LLM est toleree.
+_SHORT_VALUE_WORDS = 4
+_LONG_VALUE_MIN_COVERAGE = 0.85
+
+
+def _source_tokens(text: str) -> Set[str]:
+    """Mots d'un texte sans casse ni accents ; les ecritures non latines (arabe) sont conservees."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    folded = "".join(char for char in decomposed if not unicodedata.combining(char)).casefold()
+    return set(re.findall(r"\w+", folded))
+
+
+def _supporting_block(value: Any, blocks: Sequence[Tuple[Any, Any, Set[str]]]) -> Optional[Tuple[Any, Any]]:
+    """Bloc source dont le texte contient reellement `value`, ou None (valeur introuvable)."""
+    text = str(value).strip()
+    date_match = _ISO_DATE_VALUE_RE.fullmatch(text)
+    if date_match:
+        # "2022-03" normalise par le LLM depuis "Mars 2022" ou "03/2022".
+        year, month = date_match.group(1), date_match.group(2)
+        month_tokens: Set[str] = set()
+        if month:
+            month_tokens = {month, str(int(month))}
+            month_tokens.update(name for name, number in _MONTH_NUMBERS.items() if number == int(month))
+        for page, block, tokens in blocks:
+            if year in tokens and (not month_tokens or month_tokens & tokens):
+                return page, block
+        return None
+
+    digits = re.sub(r"\D", "", text)
+    if len(digits) >= 6 and len(digits) >= 0.6 * len(re.sub(r"\s", "", text)):
+        # Telephone ou identifiant reformate : seuls les chiffres font foi.
+        for page, block, _tokens in blocks:
+            if digits in re.sub(r"\D", "", block.text):
+                return page, block
+        return None
+
+    words = _source_tokens(_URL_PREFIX_RE.sub("", text))
+    if not words or not blocks:
+        return None
+    page, block, tokens = max(blocks, key=lambda item: len(words & item[2]))
+    required = len(words) if len(words) <= _SHORT_VALUE_WORDS else _LONG_VALUE_MIN_COVERAGE * len(words)
+    return (page, block) if len(words & tokens) >= required else None
+
+
 def _validated_evidence(
     structured: Dict[str, Any],
     ocr_document: Optional[ocr_service.OcrDocument],
@@ -1253,9 +1539,38 @@ def _validated_evidence(
         if score < UNCERTAIN_CONFIDENCE_THRESHOLD:
             uncertain_paths.add(path)
 
-    missing_paths = set(_iter_evidenced_leaf_paths(structured)) - set(validated)
-    for path in missing_paths:
-        _json_path_null(structured, path)
+    # Le modele oublie par moments une grande partie de `field_evidence` alors que
+    # ses valeurs sont justes (mesure : 13 preuves pour 63 valeurs, sur un CV par
+    # ailleurs complet). Une valeur sans preuve n'est donc effacee que si elle est
+    # reellement introuvable dans le document : le controle se fait sur le texte
+    # source, plus sur la seule declaration du modele. Sa confiance reste vide.
+    searchable = [
+        (page, block, _source_tokens(block.text)) for page, block in block_index.values()
+    ]
+    missing_paths: Set[str] = set()
+    recovered = 0
+    for path in set(_iter_evidenced_leaf_paths(structured)) - set(validated):
+        value = _json_path_get(structured, path)
+        if isinstance(value, bool):
+            continue  # is_current, is_visible : deduits, ce ne sont pas des citations du document
+        support = _supporting_block(value, searchable)
+        if support is None:
+            _json_path_null(structured, path)
+            missing_paths.add(path)
+            continue
+        page, block = support
+        recovered += 1
+        validated[path] = CvImportFieldEvidence(
+            source_text=block.text,
+            page=page.page_number,
+            bbox=list(block.bbox) if block.bbox is not None else None,
+            block_id=block.block_id,
+            coordinate_space=block.coordinate_space,
+            layout_confidence=block.layout_confidence,
+            ocr_confidence=block.ocr_confidence,
+        )
+    if recovered:
+        logger.info("cv_import evidence_recovered count=%d missing=%d", recovered, len(missing_paths))
     if missing_paths:
         warnings.append(
             f"{len(missing_paths)} valeur(s) sans bloc source vérifiable ont été laissées vides."
@@ -1269,6 +1584,24 @@ def _validated_evidence(
             f"{len(uncertain_paths)} valeur(s) ont une confiance limitée et doivent être vérifiées."
         )
     return validated
+
+
+def _validation_feedback(error: Optional[Exception]) -> str:
+    """Resume des erreurs de validation pour la relance : emplacements et regles, jamais les valeurs."""
+    errors = getattr(error, "errors", None)
+    if callable(errors):
+        try:
+            items = [
+                "{0}: {1}".format(".".join(str(part) for part in item.get("loc", ())), item.get("msg", ""))
+                for item in errors()[:10]
+            ]
+            if items:
+                return "; ".join(items)
+        except Exception:  # pragma: no cover - forme d'erreur inattendue
+            pass
+    if isinstance(error, ai_service.AIInvalidJSONError):
+        return "la reponse n'etait pas un objet JSON valide"
+    return "structure non conforme au schema ({0})".format(type(error).__name__)
 
 
 def build_draft(
@@ -1289,8 +1622,13 @@ def build_draft(
         )
 
     t0 = time.monotonic()
+    first_error: Optional[Exception] = None
     try:
-        structured = ai_service.parse_cv_text(raw_text)
+        with pipeline_timing.stage("llm"):
+            structured = ai_service.parse_cv_text(raw_text)
+    except ai_service.AIInvalidJSONError as exc:
+        # Reponse non JSON : traitee comme un echec de validation (une relance).
+        structured, first_error = None, exc
     except ai_service.CVTextTooLongError:
         logger.warning("cv_import ai_skipped reason=input_too_long text_len=%d", len(raw_text))
         return CvImportDraft(
@@ -1331,13 +1669,25 @@ def build_draft(
 
     logger.info("cv_import ai_done ai_ms=%d", int((time.monotonic() - t0) * 1000))
 
+    if structured is not None:
+        try:
+            with pipeline_timing.stage("normalize"):
+                return _build_structured_draft(structured, raw_text, ocr_document, extra_warnings)
+        except (AttributeError, TypeError, ValueError) as exc:
+            first_error = exc
+
+    # Une reponse JSON peut etre syntaxiquement valide mais ne pas respecter le
+    # contrat (liste a la place d'un objet, texte trop long, etc.). Une seule
+    # relance, avec les erreurs de validation en consigne ; si elle echoue
+    # aussi, aucun brouillon partiel n'est presente comme complet. Aucun
+    # contenu du CV n'est inclus dans les logs.
+    logger.warning("cv_import ai_retry reason=invalid_structure error_type=%s", type(first_error).__name__)
     try:
-        return _build_structured_draft(structured, raw_text, ocr_document, extra_warnings)
-    except (AttributeError, TypeError, ValueError) as exc:
-        # Une reponse JSON peut etre syntaxiquement valide mais ne pas respecter
-        # le contrat (liste a la place d'un objet, entier a la place d'un texte,
-        # etc.). Elle ne doit jamais devenir un brouillon partiel presente comme
-        # complet. Aucun contenu du CV n'est inclus dans les logs.
+        with pipeline_timing.stage("llm"):
+            structured = ai_service.parse_cv_text(raw_text, correction=_validation_feedback(first_error))
+        with pipeline_timing.stage("normalize"):
+            return _build_structured_draft(structured, raw_text, ocr_document, extra_warnings)
+    except (ai_service.AIError, AttributeError, TypeError, ValueError) as exc:
         logger.warning("cv_import ai_failed reason=invalid_structure error_type=%s", type(exc).__name__)
         return CvImportDraft(
             raw_text=raw_text,
@@ -1373,6 +1723,7 @@ def _build_structured_draft(
     if isinstance(ai_warnings, list):
         warnings.extend(str(item) for item in ai_warnings if item)
 
+    structured = _normalise_extracted_strings(structured)
     field_evidence = _validated_evidence(structured, ocr_document, warnings)
     field_evidence = _remap_evidence_paths(field_evidence, _evidence_index_maps(structured))
     personal = _apply_field_confidence(structured.get("personal_info") or {}, warnings)
@@ -1466,6 +1817,7 @@ def _build_structured_draft(
         ai_structured=True,
         warnings=list(dict.fromkeys(warnings)),
     )
+    draft, field_evidence = _deduplicate_draft(draft, field_evidence)
     pruned_evidence = _prune_evidence_for_final_values(field_evidence, draft)
     if len(pruned_evidence) < len(field_evidence):
         draft.warnings.append(
@@ -1473,3 +1825,58 @@ def _build_structured_draft(
         )
     draft.field_evidence = pruned_evidence
     return draft
+
+
+def _normalise_extracted_strings(value: Any) -> Any:
+    """Clean unambiguous OCR artifacts while preserving list positions."""
+    if isinstance(value, str):
+        value = value.replace("\u200b", "").replace("\ufeff", "").replace("\u00ad", "")
+        return "\n".join(re.sub(r"[^\S\n]+", " ", line).strip() for line in value.splitlines()).strip()
+    if isinstance(value, list):
+        return [_normalise_extracted_strings(item) for item in value]
+    if isinstance(value, dict):
+        return {key: item if key in {"field_evidence", "field_confidence"} else _normalise_extracted_strings(item)
+                for key, item in value.items()}
+    return value
+
+
+def _deduplicate_draft(draft: CvImportDraft, evidence: Dict[str, CvImportFieldEvidence]):
+    """Remove only identical rows/strings, then remap every retained evidence path."""
+    data = draft.model_dump()
+    maps = {}
+    def visit(value, path):
+        if isinstance(value, dict):
+            return {key: visit(item, f"{path}.{key}") for key, item in value.items()}
+        if not isinstance(value, list):
+            return value
+        kept, seen, index_map = [], set(), {}
+        for index, item in enumerate(value):
+            # Distinct experiences must never be merged on title/company alone.
+            key = item.casefold() if isinstance(item, str) else repr(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            index_map[index] = len(kept)
+            kept.append(visit(item, f"{path}[{len(kept)}]"))
+        maps[path] = index_map
+        return kept
+    for name in ("personal_info", "experiences", "education", "skills", "skill_details",
+                 "languages", "certifications", "projects", "custom_sections"):
+        data[name] = visit(data[name], f"$.{name}")
+    return CvImportDraft.model_validate(data), _remap_evidence_paths(evidence, maps)
+
+
+def _duration_months(start, start_precision, end, end_precision, is_current):
+    """Calendar-month duration, absent when only years are known."""
+    if not start or start_precision not in {"month", "day"}:
+        return None
+    if not is_current and (not end or end_precision not in {"month", "day"}):
+        return None
+    start_date = _date.fromisoformat(start)
+    end_date = _date.today() if is_current else _date.fromisoformat(end)
+    if end_date < start_date:
+        return None
+    months = (end_date.year - start_date.year) * 12 + end_date.month - start_date.month
+    if start_precision == "day" and (is_current or end_precision == "day") and end_date.day < start_date.day:
+        months -= 1
+    return max(0, min(1440, months))

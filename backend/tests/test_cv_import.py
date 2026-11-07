@@ -89,9 +89,7 @@ def ai_configured(monkeypatch):
         def __init__(self):
             self.chat = _FakeChat()
 
-    monkeypatch.setattr(ai_service, "get_client", lambda: _FakeClient())
-
-
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (_FakeClient(),))
 @pytest.fixture
 def ai_response(monkeypatch):
     """Comme `ai_configured`, mais permet a un test de choisir le JSON renvoye.
@@ -129,8 +127,7 @@ def ai_response(monkeypatch):
             self.chat = _FakeChat()
 
     fake_client = _FakeClient()
-    monkeypatch.setattr(ai_service, "get_client", lambda: fake_client)
-
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (fake_client,))
     def _set(content: str) -> None:
         fake_client.chat.completions.content = content
 
@@ -181,14 +178,14 @@ def ai_rate_limited_then_recovers(monkeypatch):
             self.chat = _FakeChat()
 
     fake_client = _FakeClient()
-    monkeypatch.setattr(ai_service, "get_baseten_client", lambda: fake_client)
-    monkeypatch.setattr(ai_service, "get_client", lambda: fake_client)
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODELS", "gemini-3.5-flash")
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: (fake_client,))
     return fake_client
 
 
 @pytest.fixture
 def ai_unavailable(monkeypatch):
-    monkeypatch.setattr(ai_service, "get_client", lambda: None)
+    monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: ())
 
 
 @pytest.fixture
@@ -296,8 +293,8 @@ def test_import_survives_rate_limit_via_fallback_model(client, valid_payload, ai
     assert body["ai_structured"] is True
     assert body["personal_info"]["first_name"] == "Camille"
     assert ai_rate_limited_then_recovers.chat.completions.calls_by_model == [
-        settings.BASETEN_MODEL,
-        settings.AI_MODEL,
+        settings.GEMINI_MODEL,
+        "gemini-3.5-flash",
     ]
     assert any("secours" in warning.lower() for warning in body["warnings"])
 
@@ -686,23 +683,17 @@ def test_import_pdf_native_fallback_warning_reaches_response(client, valid_paylo
     """
     _register_and_login(client, valid_payload)
 
-    class _Page:
-        def extract_text(self):
-            return "Camille Moreau\nDéveloppeuse chez Acme"
-
-    class _Reader:
-        pages = [_Page()]
-
-    monkeypatch.setattr(cv_import_service.pypdf, "PdfReader", lambda stream: _Reader())
     monkeypatch.setattr(
         cv_import_service.ocr_service,
         "extract_document",
         lambda content, file_type: (_ for _ in ()).throw(cv_import_service.ocr_service.OCRUnavailableError()),
     )
+    # Page 1 avec couche texte, page 2 sans texte (partirait a l'OCR, indisponible).
+    pdf_bytes = _build_text_pdf_bytes([[LONG_LINE, LONG_LINE], []])
 
     response = client.post(
         "/api/cv/import",
-        files={"file": ("cv.pdf", _build_scanned_pdf_bytes(), "application/pdf")},
+        files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
     )
 
     assert response.status_code == 200
@@ -774,29 +765,19 @@ LONG_LINE = (
 )
 
 
-def test_import_editable_pdf_uses_native_without_ocr(client, valid_payload, ai_unavailable, monkeypatch):
-    """Un PDF editable ne doit jamais mobiliser l'OCR (cout, latence, qualite)."""
+def test_import_editable_pdf_uses_native_text_without_ocr(client, valid_payload, ai_unavailable, monkeypatch):
+    """Un PDF a couche texte est lu nativement (blocs balises identiques a l'OCR), sans appel OCR."""
     _register_and_login(client, valid_payload)
 
-    pdf_bytes = _build_text_pdf_bytes(
-        [[LONG_LINE, LONG_LINE, LONG_LINE, "Master Informatique Universite Paris Python React"]]
-    )
-
     def _fail_if_called(content, file_type):
-        raise AssertionError("OCR should NOT be called for editable PDF")
+        raise AssertionError("un PDF natif ne doit pas passer par l'OCR")
 
     monkeypatch.setattr(cv_import_service.ocr_service, "extract_document", _fail_if_called)
-
-    response = client.post(
-        "/api/cv/import",
-        files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
-    )
-
+    pdf_bytes = _build_text_pdf_bytes([[LONG_LINE, LONG_LINE, LONG_LINE]])
+    response = client.post("/api/cv/import", files={"file": ("cv.pdf", pdf_bytes, "application/pdf")})
     assert response.status_code == 200
-    body = response.json()
-    assert "Camille Moreau" in body["raw_text"]
-    # Pas de document OCR : pas de preuves par blocs, mais texte natif conserve.
-    assert body["field_evidence"] == {}
+    assert "[p1:b01|label=text]" in response.json()["raw_text"]
+    assert "Camille Moreau" in response.json()["raw_text"]
 
 
 def test_import_hybrid_pdf_uses_ocr(client, valid_payload, ai_unavailable, mock_ocr):
@@ -815,8 +796,8 @@ def test_import_hybrid_pdf_uses_ocr(client, valid_payload, ai_unavailable, mock_
     assert "Camille Moreau" in response.json()["raw_text"]
 
 
-def test_import_native_pdf_over_page_limit_allowed(client, valid_payload, ai_unavailable, monkeypatch):
-    """La limite OCR_MAX_PAGES ne s'applique qu'au chemin OCR, pas au natif."""
+def test_import_native_pdf_over_page_limit_rejected(client, valid_payload, ai_unavailable, monkeypatch):
+    """La limite VL s'applique aussi aux PDF natifs."""
     _register_and_login(client, valid_payload)
 
     pages = [[LONG_LINE, LONG_LINE, LONG_LINE] for _ in range(settings.OCR_MAX_PAGES + 1)]
@@ -832,8 +813,7 @@ def test_import_native_pdf_over_page_limit_allowed(client, valid_payload, ai_una
         files={"file": ("cv.pdf", pdf_bytes, "application/pdf")},
     )
 
-    assert response.status_code == 200
-    assert "Camille Moreau" in response.json()["raw_text"]
+    assert response.status_code == 422
 
 
 def test_import_rejects_image_with_too_many_pixels(client, valid_payload, ai_configured, monkeypatch):
@@ -864,3 +844,158 @@ def test_import_rejects_image_with_too_many_pixels(client, valid_payload, ai_con
     )
 
     assert response.status_code == 422
+
+
+# --- Admission avant l'OCR (OCR-02) -----------------------------------------
+
+
+def _count_extract_calls(monkeypatch):
+    calls = []
+    real = cv_import_service.extract_document
+
+    def _spy(upload, content):
+        calls.append(1)
+        return real(upload, content)
+
+    monkeypatch.setattr(cv_import_service, "extract_document", _spy)
+    return calls
+
+
+def _post_docx(client):
+    return client.post(
+        "/api/cv/import",
+        files={"file": ("cv.docx", _build_docx_bytes(["Jean Dupont"]), DOCX_CONTENT_TYPE)},
+    )
+
+
+def test_import_rate_limit_blocks_before_extraction(client, valid_payload, ai_unavailable, monkeypatch):
+    monkeypatch.setattr(settings, "CV_IMPORT_RATE_LIMIT_PER_MINUTE", 1)
+    calls = _count_extract_calls(monkeypatch)
+    _register_and_login(client, valid_payload)
+
+    assert _post_docx(client).status_code == 200
+    second = _post_docx(client)
+
+    assert second.status_code == 429
+    assert second.headers.get("Retry-After") == "60"
+    assert len(calls) == 1
+
+
+def test_import_rate_limit_can_be_disabled(client, valid_payload, ai_unavailable, monkeypatch):
+    monkeypatch.setattr(settings, "CV_IMPORT_RATE_LIMIT_PER_MINUTE", 0)
+    monkeypatch.setattr(settings, "CV_IMPORT_DEVICE_RATE_LIMIT_PER_MINUTE", 0)
+    _register_and_login(client, valid_payload)
+
+    assert all(_post_docx(client).status_code == 200 for _ in range(5))
+
+
+def test_import_with_exhausted_quota_is_refused_before_ocr(client, valid_payload, ai_configured, monkeypatch):
+    from app.services import ai_quota_service
+
+    monkeypatch.setattr(
+        ai_quota_service,
+        "peek_quota",
+        lambda db, user_id, device_hash, endpoint=None: ai_quota_service.QuotaState(
+            limit=3, remaining=0, next_available_at=None
+        ),
+    )
+    calls = _count_extract_calls(monkeypatch)
+    _register_and_login(client, valid_payload)
+
+    response = _post_docx(client)
+
+    assert response.status_code == 429
+    assert response.json()["reason"] == "RATE_LIMIT_REACHED"
+    assert calls == []
+
+
+def test_import_with_exhausted_quota_still_works_when_ai_is_not_configured(
+    client, valid_payload, ai_unavailable, monkeypatch
+):
+    from app.services import ai_quota_service
+
+    monkeypatch.setattr(
+        ai_quota_service,
+        "peek_quota",
+        lambda db, user_id, device_hash, endpoint=None: ai_quota_service.QuotaState(
+            limit=3, remaining=0, next_available_at=None
+        ),
+    )
+    _register_and_login(client, valid_payload)
+
+    assert _post_docx(client).status_code == 200
+
+
+# --- Plafond de geometrie des PDF (OCR-01) ----------------------------------
+
+
+def _build_pdf_bytes(width, height, pages=1) -> bytes:
+    writer = pypdf.PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=width, height=height)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+def test_import_rejects_pdf_with_giant_page_without_calling_ocr(client, valid_payload, ai_unavailable, monkeypatch):
+    def _ocr_must_not_run(content, file_type):
+        raise AssertionError("l'OCR ne doit pas etre appele pour une page geante")
+
+    monkeypatch.setattr(cv_import_service.ocr_service, "extract_document", _ocr_must_not_run)
+    _register_and_login(client, valid_payload)
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.pdf", _build_pdf_bytes(14400, 14400), "application/pdf")},
+    )
+
+    assert response.status_code == 422
+    assert "trop grandes" in response.json()["message"]
+
+
+def test_import_regular_a4_pdf_passes_the_geometry_guard(client, valid_payload, ai_unavailable, monkeypatch):
+    """Un A4 normal n'est pas rejete par le garde de geometrie."""
+    seen = []
+
+    def _fake_ocr(content, file_type):
+        seen.append(file_type)
+        raise cv_import_service.ocr_service.OCRUnavailableError("simule")
+
+    monkeypatch.setattr(cv_import_service.ocr_service, "extract_document", _fake_ocr)
+    _register_and_login(client, valid_payload)
+
+    response = client.post(
+        "/api/cv/import",
+        files={"file": ("cv.pdf", _build_pdf_bytes(595, 842), "application/pdf")},
+    )
+
+    assert seen == ["pdf"]
+    assert response.status_code == 503
+
+
+# --- Deconnexion du client pendant l'OCR (OCR-03) ---------------------------
+
+
+def test_import_skips_quota_and_ai_when_client_disconnected(client, valid_payload, ai_configured, monkeypatch):
+    from starlette.requests import Request
+
+    from app.services import ai_quota_service
+
+    async def _gone(self):
+        return True
+
+    reserved = []
+    monkeypatch.setattr(Request, "is_disconnected", _gone)
+    monkeypatch.setattr(
+        ai_quota_service, "reserve_attempt", lambda *args, **kwargs: reserved.append(1)
+    )
+    monkeypatch.setattr(
+        cv_import_service, "build_draft", lambda *args, **kwargs: pytest.fail("build_draft ne doit pas etre appele")
+    )
+    _register_and_login(client, valid_payload)
+
+    response = _post_docx(client)
+
+    assert response.status_code == 408
+    assert reserved == []

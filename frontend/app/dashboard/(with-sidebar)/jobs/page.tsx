@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Container } from "@/components/layout/Container";
-import { Tabs } from "@/components/ui/Tabs";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Alert } from "@/components/ui/Alert";
@@ -15,17 +14,7 @@ import { jobsService } from "@/services/jobs";
 import { ApiError } from "@/types";
 import type { CvListItem } from "@/types/cv";
 import type { RecommendedJob } from "@/types/jobs";
-import { getMatchLevel, type MatchLevel } from "@/utils/jobMatch";
 import styles from "./page.module.css";
-
-type LevelFilter = "all" | MatchLevel;
-
-const LEVEL_FILTER_OPTIONS: { value: LevelFilter; label: string }[] = [
-  { value: "all", label: "Toutes" },
-  { value: "excellent", label: "Excellent match" },
-  { value: "very-good", label: "Très bon match" },
-  { value: "good", label: "Bon match" },
-];
 
 function genericErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Une erreur est survenue. Merci de réessayer.";
@@ -51,7 +40,6 @@ export default function RecommendedJobsPage() {
   const [jobsLoadError, setJobsLoadError] = useState<string | null>(null);
   const [isLoadingJobs, setIsLoadingJobs] = useState(false);
 
-  const [levelFilter, setLevelFilter] = useState<LevelFilter>("all");
   const [minScore, setMinScore] = useState(0);
 
   useEffect(() => {
@@ -99,12 +87,8 @@ export default function RecommendedJobsPage() {
 
   const filteredJobs = useMemo(() => {
     if (!jobs) return [];
-    return jobs.filter((job) => {
-      if (job.score < minScore) return false;
-      if (levelFilter !== "all" && getMatchLevel(job.score).level !== levelFilter) return false;
-      return true;
-    });
-  }, [jobs, levelFilter, minScore]);
+    return jobs.filter((job) => job.score >= minScore);
+  }, [jobs, minScore]);
 
   return (
     <Container className={styles.page}>
@@ -166,11 +150,6 @@ export default function RecommendedJobsPage() {
       ) : (
         <>
           <div className={styles.filters}>
-            <Tabs
-              options={LEVEL_FILTER_OPTIONS}
-              value={levelFilter}
-              onChange={(value) => setLevelFilter(value as LevelFilter)}
-            />
             <label className={styles.scoreFilter}>
               Score minimum : {minScore}%
               <input

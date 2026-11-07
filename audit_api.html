@@ -1,0 +1,1007 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI API Architecture &amp; Security Audit — TunWork</title>
+<style>
+:root{
+  --primary:#0F172A; --accent:#3B82F6; --ai:#8B5CF6; --ok:#10B981; --warn:#F59E0B; --danger:#EF4444;
+  --bg:#F8FAFC; --surface:#FFFFFF; --text:#0F172A; --muted:#475569; --line:#E2E8F0; --code:#0F172A; --codefg:#E2E8F0;
+  --soft:#F1F5F9; --shadow:0 1px 2px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1220; --surface:#111A2E; --text:#E5EAF3; --muted:#9AA7BD; --line:#22304A; --soft:#16213A; --code:#070C18; --codefg:#D5DDEB;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1220; --surface:#111A2E; --text:#E5EAF3; --muted:#9AA7BD; --line:#22304A; --soft:#16213A; --code:#070C18; --codefg:#D5DDEB;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.layout{display:flex;min-height:100vh}
+nav.side{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto;width:280px;flex:0 0 280px;background:var(--primary);color:#CBD5E1;padding:22px 16px}
+nav.side h1{font-size:15px;color:#fff;margin:0 0 4px;line-height:1.3}
+nav.side .sub{font-size:12px;color:#94A3B8;margin-bottom:16px}
+nav.side a{display:block;color:#CBD5E1;text-decoration:none;font-size:13.5px;padding:6px 10px;border-radius:6px;border-left:3px solid transparent}
+nav.side a:hover{background:rgba(255,255,255,.06)}
+nav.side a.active{background:rgba(59,130,246,.18);color:#fff;border-left-color:var(--accent)}
+nav.side .theme{margin-top:16px;font-size:12px}
+nav.side button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#E2E8F0;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px}
+main{flex:1;min-width:0;padding:32px clamp(16px,4vw,48px) 80px;max-width:1240px}
+header.hero{background:linear-gradient(135deg,#0F172A 0%,#1E1B4B 60%,#3B2A7A 100%);color:#fff;border-radius:16px;padding:32px;margin-bottom:28px;box-shadow:var(--shadow)}
+header.hero h1{margin:0 0 6px;font-size:clamp(22px,3.2vw,32px)}
+header.hero p{margin:0;color:#CBD5E1;max-width:80ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.meta span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:3px 10px;border-radius:999px;font-size:12px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px clamp(16px,3vw,32px);margin:0 0 24px;box-shadow:var(--shadow)}
+section>h2{margin:0 0 4px;font-size:22px;display:flex;gap:10px;align-items:center}
+section>h2 .n{background:var(--ai);color:#fff;border-radius:8px;font-size:13px;padding:2px 9px}
+section>.lead{color:var(--muted);margin:0 0 18px}
+h3{margin:26px 0 8px;font-size:17px}
+h4{margin:18px 0 6px;font-size:14.5px}
+p{margin:8px 0}
+ul,ol{padding-left:22px;margin:8px 0}
+li{margin:3px 0}
+code,.src{font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:12.5px}
+code{background:var(--soft);padding:1px 6px;border-radius:5px;border:1px solid var(--line);word-break:break-word}
+.src{display:inline-block;background:rgba(59,130,246,.10);color:var(--accent);border:1px solid rgba(59,130,246,.30);padding:1px 7px;border-radius:6px;margin:1px 2px;word-break:break-all}
+pre{background:var(--code);color:var(--codefg);padding:14px 16px;border-radius:10px;overflow:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;margin:10px 0}
+pre .c{color:#7C8AA5}pre .k{color:#A78BFA}pre .s{color:#86EFAC}pre .n{color:#FCD34D}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:1px 8px;border-radius:999px;vertical-align:middle;white-space:nowrap}
+.t-c{background:rgba(16,185,129,.15);color:#047857;border:1px solid rgba(16,185,129,.45)}
+.t-i{background:rgba(245,158,11,.15);color:#B45309;border:1px solid rgba(245,158,11,.5)}
+.t-n{background:rgba(100,116,139,.15);color:#475569;border:1px solid rgba(100,116,139,.5)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .t-c{color:#6EE7B7}:root:not([data-theme="light"]) .t-i{color:#FCD34D}:root:not([data-theme="light"]) .t-n{color:#CBD5E1}}
+:root[data-theme="dark"] .t-c{color:#6EE7B7}:root[data-theme="dark"] .t-i{color:#FCD34D}:root[data-theme="dark"] .t-n{color:#CBD5E1}
+.sev{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:6px;color:#fff;letter-spacing:.04em}
+.s-critical{background:#B91C1C}.s-high{background:#EA580C}.s-medium{background:#D97706}.s-low{background:#2563EB}.s-improvement{background:#7C3AED}.s-ok{background:#059669}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card b.big{display:block;font-size:26px;line-height:1.1}
+.card small{color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:14px 0;font-size:13px}
+.tablewrap{overflow-x:auto;margin:10px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:720px}
+th,td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+.callout{border-left:4px solid var(--accent);background:rgba(59,130,246,.08);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.callout.warn{border-color:var(--warn);background:rgba(245,158,11,.10)}
+.callout.danger{border-color:var(--danger);background:rgba(239,68,68,.09)}
+.callout.ok{border-color:var(--ok);background:rgba(16,185,129,.09)}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;overflow-x:auto}
+.diagram svg{display:block;width:100%;height:auto;min-width:760px}
+.diagram .cap{font-size:12.5px;color:var(--muted);padding:6px 8px 2px}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--text)}
+svg .box{fill:var(--surface);stroke:#64748B;stroke-width:1.3}
+svg .boxA{fill:rgba(59,130,246,.10);stroke:var(--accent);stroke-width:1.5}
+svg .boxP{fill:rgba(139,92,246,.12);stroke:var(--ai);stroke-width:1.5}
+svg .boxG{fill:rgba(16,185,129,.12);stroke:var(--ok);stroke-width:1.5}
+svg .boxW{fill:rgba(245,158,11,.14);stroke:var(--warn);stroke-width:1.5}
+svg .boxR{fill:rgba(239,68,68,.10);stroke:var(--danger);stroke-width:1.5;stroke-dasharray:6 4}
+svg .grp{fill:none;stroke:#94A3B8;stroke-width:1.2;stroke-dasharray:3 4}
+svg .ln{stroke:#64748B;stroke-width:1.5;fill:none}
+svg .lnP{stroke:var(--ai);stroke-width:1.8;fill:none}
+svg .lnR{stroke:var(--danger);stroke-width:1.6;fill:none;stroke-dasharray:6 4}
+svg .life{stroke:#94A3B8;stroke-width:1;stroke-dasharray:4 4}
+svg .t1{font-size:12.5px;font-weight:700}
+svg .t2{font-size:11px;fill:var(--muted)}
+svg .t3{font-size:10.5px;fill:var(--muted)}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:10px 0;background:var(--soft)}
+summary{cursor:pointer;font-weight:600}
+.finding{border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:14px 16px;margin:14px 0;background:var(--surface)}
+.finding.critical{border-left-color:#B91C1C}.finding.high{border-left-color:#EA580C}.finding.medium{border-left-color:#D97706}.finding.low{border-left-color:#2563EB}.finding.improvement{border-left-color:#7C3AED}
+.finding h4{margin:0 0 8px;font-size:15.5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.finding dl{margin:0;display:grid;grid-template-columns:140px 1fr;gap:6px 14px}
+.finding dt{font-weight:700;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
+.finding dd{margin:0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.filters button{border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:999px;padding:4px 12px;cursor:pointer;font-size:12.5px}
+.filters button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tree{font:12.5px/1.6 ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;background:var(--code);color:var(--codefg);padding:16px;border-radius:10px;overflow:auto;white-space:pre}
+.tree .ai{color:#C4B5FD;font-weight:700}.tree .d{color:#7C8AA5}.tree .w{color:#FCA5A5;font-weight:700}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps>li{counter-increment:s;position:relative;padding:10px 14px 10px 54px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--soft)}
+.steps>li::before{content:counter(s);position:absolute;left:12px;top:10px;width:30px;height:30px;border-radius:50%;background:var(--ai);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.steps>li b.h{display:block;text-transform:uppercase;font-size:11.5px;letter-spacing:.05em;color:var(--muted)}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:30px}
+@media (max-width:900px){
+  .layout{display:block}
+  nav.side{position:relative;height:auto;width:auto;max-height:260px}
+  .finding dl{grid-template-columns:1fr}
+}
+@media print{nav.side{display:none}section{break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side" id="toc" aria-label="Table des matières">
+  <h1>AI API Architecture &amp; Security Audit</h1>
+  <div class="sub">TunWork / Build &amp; Match CV</div>
+  <a href="#summary">1. Executive Summary</a>
+  <a href="#architecture">2. Project AI Architecture</a>
+  <a href="#inventory">3. AI APIs Inventory</a>
+  <a href="#codemap">4. AI-related Code Map</a>
+  <a href="#e2e">5. End-to-End AI Flow</a>
+  <a href="#lifecycle">6. API Request Lifecycle</a>
+  <a href="#prompts">7. Prompt Construction</a>
+  <a href="#dataflow">8. Data Flow</a>
+  <a href="#sequence">9. Sequence Diagram</a>
+  <a href="#trace">★ Trace d'un cas d'usage</a>
+  <a href="#env">10. Environment Variables</a>
+  <a href="#security">11. Security Audit</a>
+  <a href="#resilience">12. Error Handling &amp; Resilience</a>
+  <a href="#perf">13. Performance &amp; Cost</a>
+  <a href="#findings">14. Findings &amp; Recommendations</a>
+  <a href="#conclusion">15. Technical Conclusion</a>
+  <div class="theme"><button id="themeBtn" type="button">Thème : auto</button></div>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>AI API Architecture &amp; Security Audit</h1>
+  <p>Audit technique de l'intégration des API d'intelligence artificielle du projet TunWork (« Build &amp; Match CV ») : fournisseurs, flux, prompts, sécurité, robustesse, coûts. Chaque affirmation est reliée à un fichier / une fonction du dépôt analysé.</p>
+  <div class="meta"><span>Date de l'audit : 2026-10-03</span><span>Backend : FastAPI (Python)</span><span>Frontend : Next.js</span><span>Dépôt : sans <code style="background:transparent;border:0;color:#fff">.git</code> dans l'archive analysée</span></div>
+</header>
+
+<div class="legend" role="note">
+  <b>Légende de certitude :</b>
+  <span><span class="tag t-c">CONFIRMED</span> directement lu dans le code</span>
+  <span><span class="tag t-i">INFERRED</span> déduction raisonnable</span>
+  <span><span class="tag t-n">NOT DETERMINED</span> non déterminable à partir du code analysé</span>
+</div>
+
+<!-- ============================================================ 1 -->
+<section id="summary">
+  <h2><span class="n">1</span>Executive Summary</h2>
+  <p class="lead">Une seule famille de modèles de langage est réellement appelée par l'application active : <b>Google Gemini</b>, via le SDK <code>openai</code> pointé sur l'endpoint OpenAI-compatible de Google. L'OCR est un modèle local (PaddleOCR-VL-1.5) isolé dans un runtime HTTP séparé.</p>
+  <div class="cards">
+    <div class="card"><b class="big" style="color:var(--ai)">1</b>Fournisseur LLM actif<br><small>Gemini via SDK <code>openai==2.48.0</code> <span class="tag t-c">CONFIRMED</span></small></div>
+    <div class="card"><b class="big" style="color:var(--accent)">9</b>Routes IA exposées en HTTP<br><small>5 routeurs, 9 routes appelant le LLM <span class="tag t-c">CONFIRMED</span></small></div>
+    <div class="card"><b class="big" style="color:var(--ok)">1</b>Point d'appel unique<br><small><code>_complete_with_model()</code> <span class="tag t-c">CONFIRMED</span></small></div>
+    <div class="card"><b class="big" style="color:var(--danger)">1 / 1 / 3 / 5</b>Critical / High / Medium / Low<br><small>+ 6 améliorations</small></div>
+  </div>
+  <h3>Constats clés</h3>
+  <ul>
+    <li><b>Architecture saine côté backend actif</b> : aucune clé IA dans le frontend actif, tous les appels passent par FastAPI, point d'entrée unique avec chaîne de repli modèles × clés, budget global de 170 s, suivi des tokens par utilisateur, quota 3 essais/24 h sur les fonctions « lourdes », validateur anti-invention avant toute application d'une suggestion. <span class="tag t-c">CONFIRMED</span></li>
+    <li><b>Point le plus grave</b> : le pool de clés Gemini actuellement présent dans <code>backend/.env</code> est <b>identique (3/3)</b> aux clés <b>codées en dur</b> dans la copie legacy <code>cavi/</code> (sources Python, TypeScript appelé depuis le navigateur, bundle compilé <code>dist/</code>). Voir finding C-1. <span class="tag t-c">CONFIRMED</span> (comparaison faite sans afficher les valeurs).</li>
+    <li><b>Contrôle de coûts incomplet</b> : 4 routes appellent le LLM avec simple authentification, sans quota ni rate-limit (<code>/ai/summary</code>, <code>/ai/rewrite</code>, <code>/ai/experience/improve</code>, <code>/resume/improve-text</code>). Voir H-1. <span class="tag t-c">CONFIRMED</span></li>
+    <li><b>Ni RAG, ni embeddings, ni function-calling, ni streaming, ni mode JSON natif, ni cache</b> n'existent dans le code actif ; la sortie JSON repose sur le prompt + extraction par regex + validation métier. <span class="tag t-c">CONFIRMED</span></li>
+  </ul>
+  <div class="callout warn"><b>Périmètre.</b> Le dossier <code>cavi/</code> (copie du projet Cavi) est listé dans <code>.gitignore</code> et n'est importé nulle part par <code>backend/app</code> ni <code>frontend/</code> (<code>main.py</code> n'inclut que des routeurs <code>app.api.routers.*</code>). Il est donc analysé comme code <i>legacy non branché</i>, mais il contient des secrets réels. <span class="tag t-c">CONFIRMED</span></div>
+  <div class="callout"><b>Limites de l'audit.</b> Aucun appel réseau n'a été exécuté ; la validité actuelle des clés, la version/tarification du modèle côté Google et le niveau de service Google utilisé (gratuit/payant, conditions de rétention des données) sont <span class="tag t-n">NOT DETERMINED</span>. L'historique Git n'est pas disponible dans l'archive.</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section id="architecture">
+  <h2><span class="n">2</span>Project AI Architecture</h2>
+  <p class="lead">Architecture globale des intégrations IA, reconstruite à partir des imports et des appels réels.</p>
+
+  <div class="diagram">
+  <svg viewBox="0 0 1010 560" role="img" aria-label="Architecture globale des intégrations IA">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker>
+      <marker id="arP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8B5CF6"/></marker>
+      <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#EF4444"/></marker>
+    </defs>
+    <rect class="boxA" x="14" y="60" width="170" height="86" rx="10"/>
+    <text class="t1" x="99" y="88" text-anchor="middle">Navigateur</text>
+    <text class="t2" x="99" y="106" text-anchor="middle">Next.js (frontend/)</text>
+    <text class="t3" x="99" y="123" text-anchor="middle">services/ai.ts · cvImprove.ts</text>
+    <text class="t3" x="99" y="136" text-anchor="middle">cvWorkspace.ts · cv.ts</text>
+
+    <rect class="box" x="222" y="60" width="160" height="86" rx="10"/>
+    <text class="t1" x="302" y="88" text-anchor="middle">Proxy Next.js</text>
+    <text class="t2" x="302" y="106" text-anchor="middle">rewrites /api/:path*</text>
+    <text class="t3" x="302" y="123" text-anchor="middle">next.config.mjs</text>
+    <text class="t3" x="302" y="136" text-anchor="middle">proxyTimeout 450 s</text>
+    <path class="ln" d="M184,103 H220" marker-end="url(#ar)"/>
+    <text class="t3" x="202" y="96" text-anchor="middle">HTTP</text>
+
+    <rect class="grp" x="418" y="14" width="360" height="496" rx="14"/>
+    <text class="t1" x="434" y="34">FastAPI backend (backend/app)</text>
+    <path class="ln" d="M382,103 H430 V70 H438" marker-end="url(#ar)"/>
+
+    <rect class="boxA" x="438" y="48" width="320" height="86" rx="8"/>
+    <text class="t1" x="598" y="70" text-anchor="middle">Routeurs IA</text>
+    <text class="t3" x="598" y="88" text-anchor="middle">ai.py · cv_improve.py · cv_import.py</text>
+    <text class="t3" x="598" y="103" text-anchor="middle">cv_workspace.py · cavi_api.py</text>
+    <text class="t3" x="598" y="122" text-anchor="middle">get_current_user (session cookie httpOnly)</text>
+
+    <rect class="boxW" x="438" y="152" width="152" height="62" rx="8"/>
+    <text class="t1" x="514" y="174" text-anchor="middle">Quota 3 / 24 h</text>
+    <text class="t3" x="514" y="190" text-anchor="middle">ai_quota_service</text>
+    <text class="t3" x="514" y="203" text-anchor="middle">profil + appareil (HMAC)</text>
+    <rect class="boxW" x="606" y="152" width="152" height="62" rx="8"/>
+    <text class="t1" x="682" y="174" text-anchor="middle">Suivi tokens</text>
+    <text class="t3" x="682" y="190" text-anchor="middle">ai/usage_context.py</text>
+    <text class="t3" x="682" y="203" text-anchor="middle">collection ai_usage</text>
+
+    <rect class="box" x="438" y="232" width="320" height="66" rx="8"/>
+    <text class="t1" x="598" y="254" text-anchor="middle">Services métier</text>
+    <text class="t3" x="598" y="271" text-anchor="middle">cv_import_service · cv_workspace_service</text>
+    <text class="t3" x="598" y="285" text-anchor="middle">cavi_api_service · cv_proposal_service (validateur)</text>
+
+    <rect class="boxP" x="438" y="316" width="320" height="80" rx="8"/>
+    <text class="t1" x="598" y="338" text-anchor="middle">services/ai/service.py</text>
+    <text class="t3" x="598" y="355" text-anchor="middle">_complete_with_model() — seul point d'appel LLM</text>
+    <text class="t3" x="598" y="370" text-anchor="middle">chaîne modèles × clés · budget 170 s · prompts.py</text>
+    <text class="t3" x="598" y="385" text-anchor="middle">_extract_json() · improve_options.py</text>
+
+    <rect class="boxP" x="438" y="414" width="320" height="60" rx="8"/>
+    <text class="t1" x="598" y="436" text-anchor="middle">services/ai/client.py</text>
+    <text class="t3" x="598" y="453" text-anchor="middle">get_gemini_clients() : 1 client OpenAI(...) par clé</text>
+    <text class="t3" x="598" y="466" text-anchor="middle">base_url = GEMINI_BASE_URL · max_retries = 0</text>
+
+    <path class="ln" d="M598,134 V232"/>
+    <path class="ln" d="M514,134 V152" marker-end="url(#ar)"/>
+    <path class="ln" d="M682,152 V134" />
+    <path class="lnP" d="M598,298 V316" marker-end="url(#arP)"/>
+    <path class="lnP" d="M598,396 V414" marker-end="url(#arP)"/>
+
+    <rect class="boxP" x="830" y="400" width="166" height="76" rx="10"/>
+    <text class="t1" x="913" y="428" text-anchor="middle">Google Gemini</text>
+    <text class="t3" x="913" y="445" text-anchor="middle">API OpenAI-compatible</text>
+    <text class="t3" x="913" y="459" text-anchor="middle">generativelanguage.googleapis.com</text>
+    <path class="lnP" d="M758,444 H828" marker-end="url(#arP)"/>
+    <text class="t3" x="793" y="436" text-anchor="middle">HTTPS</text>
+
+    <rect class="boxG" x="830" y="196" width="166" height="92" rx="10"/>
+    <text class="t1" x="913" y="222" text-anchor="middle">Runtime OCR local</text>
+    <text class="t3" x="913" y="239" text-anchor="middle">PaddleOCR-VL-1.5 (CPU)</text>
+    <text class="t3" x="913" y="253" text-anchor="middle">ocr-runtime/server.py</text>
+    <text class="t3" x="913" y="267" text-anchor="middle">127.0.0.1:8080 (défaut)</text>
+    <path class="ln" d="M758,265 H828" marker-end="url(#ar)"/>
+    <text class="t3" x="793" y="258" text-anchor="middle">/ocr</text>
+
+    <rect class="boxG" x="830" y="60" width="166" height="76" rx="10"/>
+    <text class="t1" x="913" y="88" text-anchor="middle">MongoDB</text>
+    <text class="t3" x="913" y="105" text-anchor="middle">cvs · ai_usage</text>
+    <text class="t3" x="913" y="119" text-anchor="middle">ai_generation_attempts</text>
+    <path class="ln" d="M758,98 H828" marker-end="url(#ar)"/>
+
+    <rect class="boxR" x="14" y="330" width="360" height="118" rx="10"/>
+    <text class="t1" x="194" y="354" text-anchor="middle" style="fill:#EF4444">cavi/ — copie LEGACY (gitignored, non branchée)</text>
+    <text class="t3" x="194" y="374" text-anchor="middle">cavi/cavi/src/services/aiService.ts : fetch() vers Google</text>
+    <text class="t3" x="194" y="389" text-anchor="middle">depuis le NAVIGATEUR, clés en dur dans le bundle</text>
+    <text class="t3" x="194" y="404" text-anchor="middle">cavi/cavi/backend/… : httpx vers Google, clés par défaut</text>
+    <text class="t3" x="194" y="426" text-anchor="middle">⚠ voir finding C-1</text>
+    <path class="lnR" d="M194,448 V528 H913 V478" marker-end="url(#arR)"/>
+    <text class="t3" x="520" y="522" text-anchor="middle" style="fill:#EF4444">appel direct sans backend TunWork</text>
+
+    <path class="ln" d="M99,146 V300 H430 V70" stroke-dasharray="2 5" opacity=".0"/>
+  </svg>
+  <div class="cap">Les flèches violettes = chemin réel d'un appel LLM. Les pointillés rouges = chemin legacy non branché sur l'application. Source : <span class="src">backend/app/main.py:182-199</span> <span class="src">backend/app/services/ai/client.py:11-27</span> <span class="src">frontend/next.config.mjs:23-30</span></div>
+  </div>
+
+  <h3>Composants réellement présents <span class="tag t-c">CONFIRMED</span></h3>
+  <ul>
+    <li><b>Frontend → backend uniquement</b> : le navigateur appelle <code>/api/*</code> en same-origin ; le proxy Next.js réécrit vers <code>API_URL</code> (<span class="src">frontend/next.config.mjs:1,23-30</span>, <span class="src">frontend/.env.example</span>). Aucune variable <code>NEXT_PUBLIC_*</code> ni clé IA dans <code>frontend/</code> (recherche sur les sources et sur <code>frontend/.next</code> : 0 occurrence de clé).</li>
+    <li><b>Un seul client LLM</b> : <span class="src">backend/app/services/ai/client.py</span> <code>get_gemini_clients()</code>. Un seul appel : <code>tier.client.chat.completions.create(**create_kwargs)</code> dans <span class="src">backend/app/services/ai/service.py:246-257</span>. Docstring : « le seul endroit du dépôt qui émette un appel fournisseur » (<span class="src">backend/app/services/ai/usage_context.py:1-3</span>).</li>
+    <li><b>OCR local</b> : <span class="src">backend/app/services/ocr_service.py</span> <code>extract_document()</code> envoie le fichier en base64 à <code>OCR_SERVICE_URL + /ocr</code> (httpx) ; <span class="src">ocr-runtime/server.py</span> <code>ocr()</code> exécute PaddleOCR-VL-1.5.</li>
+    <li><b>Aucun autre fournisseur</b> (OpenAI, Anthropic, Groq, Mistral, Cohere, Hugging Face, OpenRouter, Bedrock…) n'est appelé : les seules occurrences de ces noms dans <code>backend/app</code> sont des commentaires/configuration Gemini (le SDK <code>openai</code> est utilisé comme <i>client HTTP compatible</i>, pas pour OpenAI).</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 3 -->
+<section id="inventory">
+  <h2><span class="n">3</span>AI APIs Inventory</h2>
+  <p class="lead">Fonctionnalités IA avec chemin d'exécution concret (une dépendance installée n'est comptée que si elle est atteinte depuis une route).</p>
+
+  <h3>3.1 Intégrations fournisseur</h3>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Fournisseur</th><th>Méthode</th><th>Implémentation</th><th>Endpoint</th><th>Statut</th></tr></thead>
+  <tbody>
+    <tr><td>Google Gemini (LLM texte)</td><td>SDK <code>openai</code> (<code>OpenAI(base_url=…)</code>), <code>chat.completions.create</code></td><td><span class="src">services/ai/client.py:11-27</span> <span class="src">services/ai/service.py:212-358</span></td><td><code>{GEMINI_BASE_URL}</code> (défaut <code>https://generativelanguage.googleapis.com/v1beta/openai/</code>) ; chemin <code>/chat/completions</code> ajouté par le SDK <span class="tag t-i">INFERRED</span></td><td><span class="tag t-c">ACTIF</span></td></tr>
+    <tr><td>PaddleOCR-VL-1.5 (OCR/vision, local)</td><td>HTTP JSON (httpx), runtime séparé</td><td><span class="src">services/ocr_service.py:287-336</span> <span class="src">ocr-runtime/server.py:115-160</span></td><td><code>{OCR_SERVICE_URL}/ocr</code> (défaut <code>http://127.0.0.1:8080</code>)</td><td><span class="tag t-c">ACTIF</span></td></tr>
+    <tr><td>Gemini direct (<code>generateContent</code>)</td><td><code>fetch</code> navigateur (TS) / <code>httpx</code> (Python)</td><td><span class="src">cavi/cavi/src/services/aiService.ts:18-56</span> <span class="src">cavi/cavi/backend/app/services/gemini_service.py:29-79</span></td><td><code>…/v1beta/models/{model}:generateContent?key=…</code></td><td><span class="tag t-i">LEGACY non branché</span></td></tr>
+    <tr><td>Embeddings, reranking, TTS/STT, génération d'image, vector store</td><td>—</td><td><span class="src">services/job_matching.py:1-12</span> (« pas d'embeddings »)</td><td>—</td><td><span class="tag t-c">ABSENT</span></td></tr>
+  </tbody></table></div>
+
+  <h3>3.2 Fonctionnalités IA ↔ routes ↔ paramètres</h3>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Fonctionnalité</th><th>Provider</th><th>Modèle</th><th>Fichier / Fonction</th><th>Appel (route)</th><th>Entrée</th><th>Sortie</th><th>max_tokens</th><th>temp.</th><th>Quota</th></tr></thead>
+  <tbody>
+    <tr><td>Import de CV (structuration)</td><td>Gemini</td><td><code>GEMINI_MODEL</code> puis repli</td><td><span class="src">service.py:410</span> <code>parse_cv_text()</code></td><td><code>POST /api/cv/import</code> <span class="src">cv_import.py:73</span></td><td>Texte OCR/PDF/DOCX (≤ 60 000 car.)</td><td>JSON → <code>CvImportDraft</code></td><td>8192</td><td>0</td><td>oui (<code>cv_import</code>)</td></tr>
+    <tr><td>Amélioration « Contenu »</td><td>Gemini</td><td>idem</td><td><span class="src">service.py:606</span> <code>improve(kind="content")</code></td><td><code>POST /api/cv/{id}/improve/content</code> <span class="src">cv_improve.py:286</span></td><td>Cibles du CV + options + free_note + offre</td><td>JSON <code>proposals[]</code> + <code>missing_info[]</code></td><td>6144</td><td>0.3</td><td>oui (<code>improve_content</code>)</td></tr>
+    <tr><td>Amélioration « Forme »</td><td>Gemini</td><td>idem</td><td><span class="src">service.py:606</span> <code>improve(kind="form")</code></td><td><code>POST /api/cv/{id}/improve/form</code> <span class="src">cv_improve.py:357</span></td><td>idem (+ passe déterministe)</td><td>idem</td><td>6144</td><td>0.3</td><td>oui (<code>improve_form</code>)</td></tr>
+    <tr><td>Compose (CV complet depuis notes)</td><td>Gemini</td><td>idem</td><td><span class="src">cv_workspace_service.py:69</span> <code>generate()</code></td><td><code>POST /api/cv/{id}/compose</code> <span class="src">cv_workspace.py:55</span></td><td>CV complet + notes (≤ 20 000 car.)</td><td>JSON <code>WorkspaceContent</code></td><td>8192 (×1 ou ×2)</td><td>0.7 (défaut)</td><td>oui (<code>generate</code>)</td></tr>
+    <tr><td>Cavi : générer un CV</td><td>Gemini</td><td>idem</td><td><span class="src">cavi_api_service.py:153</span> <code>generate_resume()</code></td><td><code>POST /api/resume/generate</code> <span class="src">cavi_api.py:26</span></td><td>Prompt libre ≤ 20 000 car.</td><td>JSON <code>ResumeData</code></td><td>8192</td><td>0.2</td><td>oui (<code>generate</code>)</td></tr>
+    <tr><td>Résumé professionnel</td><td>Gemini</td><td>idem</td><td><span class="src">service.py:366</span> <code>generate_summary()</code></td><td><code>POST /api/ai/summary</code> <span class="src">ai.py:71</span></td><td>Profil texte construit du CV</td><td>texte libre</td><td>1024</td><td>0.7</td><td><b>non</b></td></tr>
+    <tr><td>Réécriture de texte</td><td>Gemini</td><td>idem</td><td><span class="src">service.py:370</span> <code>rewrite_text()</code></td><td><code>POST /api/ai/rewrite</code> <span class="src">ai.py:85</span></td><td>texte ≤ 3000 car. + contexte ≤ 500</td><td>texte libre</td><td>1024</td><td>0.7</td><td><b>non</b></td></tr>
+    <tr><td>Amélioration d'une expérience</td><td>Gemini</td><td>idem</td><td><span class="src">service.py:375</span> <code>improve_experience()</code></td><td><code>POST /api/ai/experience/improve</code> <span class="src">ai.py:97</span></td><td>poste, entreprise, description, missions[], réalisations[]</td><td>puces texte</td><td>1024</td><td>0.7</td><td><b>non</b></td></tr>
+    <tr><td>Cavi : améliorer un texte</td><td>Gemini</td><td>idem</td><td><span class="src">cavi_api_service.py:191</span> <code>improve_text()</code></td><td><code>POST /api/resume/improve-text</code> <span class="src">cavi_api.py:52</span></td><td>texte ≤ 5000 car.</td><td>texte libre</td><td>1024</td><td>0.7</td><td><b>non</b></td></tr>
+    <tr><td>OCR de documents (PDF/PNG/JPG)</td><td>PaddleOCR-VL-1.5 local</td><td>VL-1.5</td><td><span class="src">ocr_service.py:287</span> <code>extract_document()</code></td><td>via <code>/api/cv/import</code></td><td>fichier ≤ 10 Mo, ≤ 5 pages</td><td>blocs <code>[pN:bNN|label]</code></td><td>—</td><td>—</td><td>non (partage <code>cv_import</code>)</td></tr>
+  </tbody></table></div>
+  <p>Source des valeurs : <span class="src">service.py:26-27,488</span> (constantes), <span class="src">service.py:212-217</span> (<code>temperature=0.7</code> par défaut de <code>_complete_with_model</code>, <code>max_tokens=1024</code>), <span class="src">service.py:361-363</span> (<code>_complete</code> ne transmet pas de température) <span class="tag t-c">CONFIRMED</span>. Le fichier <code>frontend/services/ai.ts</code> expose aussi <code>generateSummary</code> et <code>improveExperience</code>, mais <b>aucun composant frontend ne les appelle</b> (recherche exhaustive : seul <code>aiService.rewrite</code> est utilisé, <span class="src">components/cv-editor/ai/AiMicroActionButton.tsx:39</span>) ; les routes backend restent néanmoins exposées. <span class="tag t-c">CONFIRMED</span></p>
+
+  <h3>3.3 Paramètres d'appel (synthèse)</h3>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Paramètre</th><th>Valeur</th><th>Preuve</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td><code>GEMINI_MODEL</code> = <code>gemini-3.6-flash</code> (défaut), repli <code>gemini-3.5-flash</code>, <code>gemini-flash-latest</code></td><td><span class="src">core/config.py:125-129</span> <span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td><code>temperature</code> / <code>max_tokens</code></td><td>voir tableau 3.2</td><td><span class="src">service.py:246-256</span></td></tr>
+    <tr><td><code>top_p</code></td><td>non défini</td><td>absent de <code>create_kwargs</code> <span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td><code>stream</code></td><td><code>False</code> (toujours)</td><td><span class="src">service.py:78</span> <code>stream=False</code> ; le code de consommation de flux (<span class="src">service.py:175-200</span>) est donc <b>mort</b> aujourd'hui <span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>JSON mode / structured output natif</td><td>non (pas de <code>response_format</code>)</td><td>sortie JSON via consigne de prompt + <code>_extract_json()</code> <span class="src">service.py:392-407</span></td></tr>
+    <tr><td>tools / function calling</td><td>non</td><td>absent de <code>create_kwargs</code></td></tr>
+    <tr><td>timeout</td><td><code>min(GEMINI_TIMEOUT_SECONDS=90, temps restant du budget)</code></td><td><span class="src">service.py:255</span></td></tr>
+    <tr><td>retries SDK</td><td><code>max_retries=0</code> (volontaire)</td><td><span class="src">config.py:135-140</span> <span class="src">client.py:24</span></td></tr>
+    <tr><td>fallback</td><td>modèles × clés, budget global 170 s</td><td><span class="src">service.py:65-79,233-358</span></td></tr>
+    <tr><td>multimodalité côté LLM</td><td>non : images → OCR local → texte</td><td>le prompt ne contient que du texte <span class="tag t-c">CONFIRMED</span></td></tr>
+  </tbody></table></div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section id="codemap">
+  <h2><span class="n">4</span>AI-related Code Map</h2>
+  <p class="lead">Où se trouve la logique IA ? (arborescence simplifiée du dépôt réel ; seuls les fichiers pertinents sont listés)</p>
+<div class="tree">backend/
+├── <span class="d">.env</span>                                  <span class="w">← contient GEMINI_API_KEYS (valeurs non reproduites)</span>
+├── requirements.txt                      openai==2.48.0, httpx==0.28.1, pypdf, python-docx, Pillow
+└── app/
+    ├── main.py                           CORS, handlers d'erreur génériques, inclusion des routeurs (:182-199)
+    ├── core/config.py                    <span class="ai">Settings IA</span> : GEMINI_* (:113-140), OCR_* (:142-149), quota (:75-88)
+    ├── api/
+    │   ├── deps.py                       get_current_user / get_current_admin
+    │   ├── device.py                     cookie appareil + HMAC (quota par appareil)
+    │   └── routers/
+    │       ├── ai.py                     <span class="ai">/ai/status, /ai/summary, /ai/rewrite, /ai/experience/improve</span>
+    │       ├── cv_improve.py             <span class="ai">/cv/{id}/improve/content|form</span> + audit/design sans LLM
+    │       ├── cv_import.py              <span class="ai">/cv/import</span> (upload → OCR → LLM)
+    │       ├── cv_workspace.py           <span class="ai">/cv/{id}/compose</span>, /compose/quota, /import-json
+    │       ├── cavi_api.py               <span class="ai">/resume/generate, /resume/improve-text</span>, /ats/evaluate (sans LLM)
+    │       ├── cv_versions.py            validate/apply des propositions (chemin d'écriture unique)
+    │       └── admin_ai_usage.py         consommation de tokens (admin uniquement)
+    ├── schemas/ai.py, cv_improve.py,     limites de taille des entrées (TEXT_MAX_LENGTH 3000, JOB_DESC 5000…)
+    │   cavi_api.py, cv_workspace.py
+    └── services/
+        ├── ai/
+        │   ├── client.py                 <span class="ai">clients OpenAI-SDK → Gemini (1 par clé)</span>
+        │   ├── service.py                <span class="ai">_complete_with_model : chaîne de repli, logs, usage</span> ; parse_cv_text ; improve
+        │   ├── prompts.py                <span class="ai">tous les prompts système</span> (+ schémas JSON)
+        │   ├── improve_options.py        catalogues de consignes (Contenu / Forme)
+        │   └── usage_context.py          ContextVar d'attribution + insertion ai_usage
+        ├── ocr_service.py                client HTTP du runtime OCR ; ocr_layout.py
+        ├── cv_import_service.py          extract_document (:368), build_draft (:1269), validation des preuves
+        ├── cv_workspace_service.py       generate (:69) : prompt inline + schéma pydantic
+        ├── cavi_api_service.py           generate_resume (:153), improve_text (:191), evaluate_ats (sans LLM)
+        ├── cv_proposal_service.py        <span class="ai">validate/check_all : anti-invention (chiffres, dates, entités)</span>
+        ├── cv_targets.py                 liste blanche des chemins modifiables
+        ├── ai_quota_service.py           quota 3/24 h (profil + appareil)
+        ├── ai_usage_service.py           agrégations admin
+        ├── ats_service.py, cv_audit_service.py, job_matching.py   <span class="d">déterministes — aucun appel LLM</span>
+        └── scraping/                     <span class="d">alimente job_db ; aucun lien avec les prompts</span>
+
+ocr-runtime/                              <span class="ai">PaddleOCR-VL-1.5</span> : server.py (/ocr, /health), preprocessing.py, runtime_config.yaml
+frontend/
+├── next.config.mjs                       proxy /api/* (proxyTimeout 450 s)
+├── services/apiClient.ts                 AI_TIMEOUT_MS 200 s, CV_IMPORT_TIMEOUT_MS 420 s
+├── services/ai.ts, cvImprove.ts, cvWorkspace.ts, cv.ts   clients des routes IA
+└── components/cv-editor/                 ComposePanel, ai-hub/{Quick,Customize,JobFit,Analyze}Panel, improve/ImprovePanel, ai/AiMicroActionButton
+cavi/                                     <span class="w">LEGACY gitignored — clés Gemini en dur (aiService.ts, config.py, check_models.py, dist/)</span>
+</div>
+  <p>Les fichiers listés ont tous été ouverts ou recoupés par recherche pendant l'audit <span class="tag t-c">CONFIRMED</span>. <code>ats_service</code>, <code>cv_audit_service</code>, <code>job_matching</code> ne contiennent aucun import de <code>services.ai</code> (recherche : 0 occurrence dans <code>services/ai</code> de <code>scraping|job_offer|job_matching</code>, et <code>job_matching.py:1-12</code> documente l'absence d'embeddings).</p>
+</section>
+
+<!-- ============================================================ 5 -->
+<section id="e2e">
+  <h2><span class="n">5</span>End-to-End AI Flow</h2>
+  <p class="lead">Quatre flux réels (pas de flux générique). Tous convergent vers <code>_complete_with_model()</code>.</p>
+
+  <div class="diagram">
+  <svg viewBox="0 0 1000 440" role="img" aria-label="Diagramme des dépendances route vers fournisseur">
+    <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker></defs>
+    <text class="t2" x="20" y="18">ROUTE</text><text class="t2" x="285" y="18">SERVICE MÉTIER</text><text class="t2" x="585" y="18">CŒUR IA</text><text class="t2" x="845" y="18">FOURNISSEUR</text>
+    <!-- routes -->
+    <rect class="boxA" x="14" y="30" width="230" height="46" rx="8"/><text class="t1" x="129" y="50" text-anchor="middle">cv_import.py</text><text class="t3" x="129" y="66" text-anchor="middle">POST /cv/import</text>
+    <rect class="boxA" x="14" y="98" width="230" height="46" rx="8"/><text class="t1" x="129" y="118" text-anchor="middle">cv_improve.py</text><text class="t3" x="129" y="134" text-anchor="middle">POST /cv/{id}/improve/content|form</text>
+    <rect class="boxA" x="14" y="166" width="230" height="46" rx="8"/><text class="t1" x="129" y="186" text-anchor="middle">cv_workspace.py</text><text class="t3" x="129" y="202" text-anchor="middle">POST /cv/{id}/compose</text>
+    <rect class="boxA" x="14" y="234" width="230" height="46" rx="8"/><text class="t1" x="129" y="254" text-anchor="middle">cavi_api.py</text><text class="t3" x="129" y="270" text-anchor="middle">POST /resume/generate | /resume/improve-text</text>
+    <rect class="boxW" x="14" y="302" width="230" height="46" rx="8"/><text class="t1" x="129" y="322" text-anchor="middle">ai.py</text><text class="t3" x="129" y="338" text-anchor="middle">POST /ai/summary | rewrite | experience/improve</text>
+    <!-- services -->
+    <rect class="box" x="285" y="30" width="250" height="46" rx="8"/><text class="t1" x="410" y="50" text-anchor="middle">cv_import_service.build_draft</text><text class="t3" x="410" y="66" text-anchor="middle">+ ocr_service.extract_document</text>
+    <rect class="box" x="285" y="98" width="250" height="46" rx="8"/><text class="t1" x="410" y="118" text-anchor="middle">ai.service.improve</text><text class="t3" x="410" y="134" text-anchor="middle">+ cv_proposal_service.check_all</text>
+    <rect class="box" x="285" y="166" width="250" height="46" rx="8"/><text class="t1" x="410" y="186" text-anchor="middle">cv_workspace_service.generate</text><text class="t3" x="410" y="202" text-anchor="middle">(1 à 2 appels LLM)</text>
+    <rect class="box" x="285" y="234" width="250" height="46" rx="8"/><text class="t1" x="410" y="254" text-anchor="middle">cavi_api_service</text><text class="t3" x="410" y="270" text-anchor="middle">generate_resume · improve_text</text>
+    <rect class="box" x="285" y="302" width="250" height="46" rx="8"/><text class="t1" x="410" y="322" text-anchor="middle">ai.service.generate_summary</text><text class="t3" x="410" y="338" text-anchor="middle">rewrite_text · improve_experience</text>
+    <!-- core -->
+    <rect class="boxP" x="585" y="120" width="230" height="140" rx="10"/>
+    <text class="t1" x="700" y="148" text-anchor="middle">ai/service.py</text>
+    <text class="t3" x="700" y="168" text-anchor="middle">_complete / _complete_with_model</text>
+    <text class="t3" x="700" y="184" text-anchor="middle">_build_attempt_chain</text>
+    <text class="t3" x="700" y="200" text-anchor="middle">_fallback_reason · _extract_json</text>
+    <text class="t3" x="700" y="216" text-anchor="middle">usage_context.record</text>
+    <text class="t3" x="700" y="238" text-anchor="middle">prompts.py (prompts système)</text>
+    <rect class="boxP" x="585" y="290" width="230" height="56" rx="10"/><text class="t1" x="700" y="314" text-anchor="middle">ai/client.py</text><text class="t3" x="700" y="332" text-anchor="middle">get_gemini_clients() → OpenAI(…)</text>
+    <rect class="boxP" x="845" y="190" width="145" height="90" rx="10"/><text class="t1" x="917" y="226" text-anchor="middle">Google Gemini</text><text class="t3" x="917" y="244" text-anchor="middle">chat.completions</text><text class="t3" x="917" y="258" text-anchor="middle">(OpenAI-compat.)</text>
+    <rect class="boxG" x="585" y="378" width="230" height="46" rx="10"/><text class="t1" x="700" y="398" text-anchor="middle">OCR runtime (local)</text><text class="t3" x="700" y="414" text-anchor="middle">uniquement via cv_import</text>
+    <!-- arrows -->
+    <path class="ln" d="M244,53 H285" marker-end="url(#a2)"/><path class="ln" d="M244,121 H285" marker-end="url(#a2)"/><path class="ln" d="M244,189 H285" marker-end="url(#a2)"/><path class="ln" d="M244,257 H285" marker-end="url(#a2)"/><path class="ln" d="M244,325 H285" marker-end="url(#a2)"/>
+    <path class="ln" d="M535,53 H560 V150 H585" marker-end="url(#a2)"/><path class="ln" d="M535,121 H585" marker-end="url(#a2)"/><path class="ln" d="M535,189 H585" marker-end="url(#a2)"/><path class="ln" d="M535,257 H560 V230 H585" marker-end="url(#a2)"/><path class="ln" d="M535,325 H560 V250 H585" marker-end="url(#a2)"/>
+    <path class="ln" d="M700,260 V290" marker-end="url(#a2)"/>
+    <path class="lnP" d="M815,318 H830 V235 H845" marker-end="url(#a2)"/>
+    <path class="ln" d="M410,76 V404 H585" stroke-dasharray="4 4" marker-end="url(#a2)"/>
+  </svg>
+  <div class="cap">Diagramme des dépendances : Route → Service → Cœur IA → Fournisseur. Le pointillé relie <code>cv_import_service</code> au runtime OCR. Sources : imports de <span class="src">cv_import.py:10-19</span> <span class="src">cv_improve.py:43-57</span> <span class="src">cv_workspace.py:8-14</span> <span class="src">cavi_api.py:13-21</span> <span class="src">ai.py:13-26</span>.</div>
+  </div>
+
+  <h3>Flux A — Import d'un ancien CV <span class="tag t-c">CONFIRMED</span> (flux principal, détaillé dans la section « Trace détaillée »)</h3>
+  <p>Navigateur → <code>cvService.importCv</code> <span class="src">frontend/services/cv.ts:45</span> → proxy Next → <code>import_cv</code> <span class="src">cv_import.py:73</span> → <code>extract_document</code> <span class="src">cv_import_service.py:368</span> (DOCX natif, PDF et images via OCR) → <code>reserve_attempt</code> → <code>build_draft</code> <span class="src">cv_import_service.py:1269</span> → <code>parse_cv_text</code> <span class="src">service.py:410</span> → Gemini → validation des preuves → <code>CvImportDraft</code> → navigateur.</p>
+
+  <h3>Flux B — Boutons « Contenu » / « Forme » / « Adapter à une offre » / « Personnaliser » <span class="tag t-c">CONFIRMED</span></h3>
+  <p><code>ImprovePanel</code>, <code>QuickImprovePanel</code>, <code>JobFitPanel</code>, <code>CustomizePanel</code> → <code>cvImproveService.improveContent/improveForm</code> <span class="src">frontend/services/cvImprove.ts:119-135</span> → <code>improve_content</code>/<code>improve_form</code> <span class="src">cv_improve.py:286,357</span> → <code>reserve_attempt</code> → <code>ai_service.improve</code> <span class="src">service.py:606</span> (cibles autorisées → prompt → Gemini → <code>_parse_proposals</code>) → <code>_validated()</code> = <code>cv_proposal_service.check_all</code> <span class="src">cv_proposal_service.py:211</span> → propositions bloquées/valides renvoyées. <b>Rien n'est écrit</b> dans le CV : l'application passe par <code>POST …/proposals/apply</code> <span class="src">cv_versions.py:235</span>.</p>
+
+  <h3>Flux C — Compose / Cavi generate <span class="tag t-c">CONFIRMED</span></h3>
+  <p><code>ComposePanel</code> → <code>cvWorkspace.compose</code> <span class="src">frontend/services/cvWorkspace.ts:9-10</span> → <code>compose</code> <span class="src">cv_workspace.py:55</span> → <code>cv_workspace_service.generate</code> <span class="src">cv_workspace_service.py:69</span> (1 appel, 2e appel de « correction » si compétences mal placées détectées, <span class="src">:98-106</span>) → <code>WorkspaceContent.model_validate</code> → proposition renvoyée avec <code>expected_updated_at</code> ; écriture uniquement par <code>PUT /cv/{id}/content</code> <span class="src">cv_workspace.py:80</span> (verrou optimiste).</p>
+
+  <h3>Flux D — Micro-actions texte <span class="tag t-c">CONFIRMED</span></h3>
+  <p><code>AiMicroActionButton</code> → <code>aiService.rewrite</code> → <code>POST /ai/rewrite</code> → <code>rewrite_text</code> → texte libre. Même schéma pour <code>/ai/summary</code>, <code>/ai/experience/improve</code>, <code>/resume/improve-text</code> (ces trois-là sans appelant frontend).</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section id="lifecycle">
+  <h2><span class="n">6</span>API Request Lifecycle</h2>
+  <p class="lead">Cycle de vie d'un appel fournisseur dans <code>_complete_with_model()</code> <span class="src">backend/app/services/ai/service.py:212-358</span>.</p>
+
+  <div class="diagram">
+  <svg viewBox="0 0 1000 330" role="img" aria-label="Chaîne de repli modèles x clés">
+    <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8B5CF6"/></marker></defs>
+    <text class="t1" x="14" y="20">Chaîne de tentatives (exemple : 3 clés, 3 modèles par défaut → jusqu'à 9 paliers)</text>
+    <g>
+      <rect class="boxP" x="14" y="40" width="104" height="48" rx="8"/><text class="t1" x="66" y="60" text-anchor="middle">M1 · clé 0</text><text class="t3" x="66" y="77" text-anchor="middle">primary</text>
+      <rect class="boxP" x="130" y="40" width="104" height="48" rx="8"/><text class="t1" x="182" y="60" text-anchor="middle">M1 · clé 1</text><text class="t3" x="182" y="77" text-anchor="middle">fallback</text>
+      <rect class="boxP" x="246" y="40" width="104" height="48" rx="8"/><text class="t1" x="298" y="60" text-anchor="middle">M1 · clé 2</text><text class="t3" x="298" y="77" text-anchor="middle">fallback</text>
+      <rect class="boxA" x="372" y="40" width="104" height="48" rx="8"/><text class="t1" x="424" y="60" text-anchor="middle">M2 · clé 0</text><text class="t3" x="424" y="77" text-anchor="middle">fallback</text>
+      <rect class="boxA" x="488" y="40" width="104" height="48" rx="8"/><text class="t1" x="540" y="60" text-anchor="middle">M2 · clé 1</text>
+      <rect class="boxA" x="604" y="40" width="104" height="48" rx="8"/><text class="t1" x="656" y="60" text-anchor="middle">M2 · clé 2</text>
+      <rect class="boxW" x="730" y="40" width="104" height="48" rx="8"/><text class="t1" x="782" y="60" text-anchor="middle">M3 · clé 0</text>
+      <rect class="boxW" x="846" y="40" width="64" height="48" rx="8"/><text class="t1" x="878" y="62" text-anchor="middle">…</text>
+      <rect class="boxW" x="920" y="40" width="68" height="48" rx="8"/><text class="t1" x="954" y="60" text-anchor="middle">M3·k2</text>
+    </g>
+    <path class="lnP" d="M118,64 H128 M234,64 H244 M350,64 H370 M476,64 H486 M592,64 H602 M708,64 H728 M834,64 H844 M910,64 H918" marker-end="url(#a3)"/>
+    <text class="t3" x="14" y="108">M1 = GEMINI_MODEL · M2, M3 = GEMINI_FALLBACK_MODELS (ordre de config.py:125-129) · une clé par entrée de GEMINI_API_KEY(S)</text>
+    <text class="t1" x="14" y="138">Au sein d'un palier :</text>
+    <rect class="box" x="14" y="150" width="190" height="56" rx="8"/><text class="t1" x="109" y="172" text-anchor="middle">budget restant ?</text><text class="t3" x="109" y="190" text-anchor="middle">≤ 0 → AIServiceUnavailable</text>
+    <rect class="boxP" x="232" y="150" width="210" height="56" rx="8"/><text class="t1" x="337" y="172" text-anchor="middle">chat.completions.create</text><text class="t3" x="337" y="190" text-anchor="middle">timeout = min(90 s, restant)</text>
+    <rect class="boxW" x="470" y="150" width="250" height="56" rx="8"/><text class="t1" x="595" y="172" text-anchor="middle">erreur → _fallback_reason()</text><text class="t3" x="595" y="190" text-anchor="middle">timeout · réseau · 408/429/404/409/410/≥500 · 401/403 → clé suivante</text>
+    <rect class="boxG" x="748" y="150" width="240" height="56" rx="8"/><text class="t1" x="868" y="172" text-anchor="middle">réponse → usage_context.record</text><text class="t3" x="868" y="190" text-anchor="middle">length → palier suivant · vide → palier suivant</text>
+    <path class="ln" d="M204,178 H230 M442,178 H468 M720,178 H746" stroke="#64748B" marker-end="url(#a3)"/>
+    <text class="t1" x="14" y="238">Erreurs NON éligibles au repli (levées immédiatement → 503) :</text>
+    <text class="t2" x="14" y="258">400/422 sans code fournisseur « limite de tokens / modèle indisponible », 401/403 sans clé suivante, exceptions de programmation, finish_reason ≠ stop/length (filtrage de contenu).</text>
+    <text class="t3" x="14" y="286">Logs : provider, modèle, index de clé, code d'erreur, latence, tokens — jamais le prompt ni le corps d'erreur (service.py:282-293).</text>
+  </svg>
+  <div class="cap">Source : <span class="src">service.py:65-79</span> <code>_build_attempt_chain</code> · <span class="src">service.py:109-137</span> <code>_fallback_reason</code> · <span class="src">service.py:259-294</span> bloc <code>except</code> · <span class="src">service.py:307-341</span> traitement des réponses.</div>
+  </div>
+
+  <h3>Pipeline d'un appel <span class="tag t-c">CONFIRMED</span></h3>
+  <pre>ENTRÉE      payload Pydantic (limites de longueur) + CV de l'utilisateur authentifié
+→ TRANSFORMATION  prompts.* (system) + contenu utilisateur (user) ; max_tokens / temperature par fonction
+→ REQUÊTE API     <span class="k">client.chat.completions.create</span>(model, messages=[system,user], temperature, max_tokens, stream=False, timeout)
+→ RÉPONSE         choices[0].message.content, finish_reason, usage{prompt,completion,total}_tokens
+→ PARSING         <span class="k">_extract_json</span> (json.loads, sinon regex <span class="s">\{.*\}</span> gloutonne) — ou texte brut pour résumé / réécriture
+→ UTILISATION     validation métier (preuves, cibles, before/after, Pydantic) → réponse HTTP ; écriture CV = action explicite distincte</pre>
+
+  <h3>Payload réel (simplifié, anonymisé)</h3>
+<pre>{
+  <span class="s">"model"</span>: <span class="s">"gemini-3.6-flash"</span>,                <span class="c">// settings.GEMINI_MODEL, puis replis</span>
+  <span class="s">"messages"</span>: [
+    { <span class="s">"role"</span>: <span class="s">"system"</span>, <span class="s">"content"</span>: <span class="s">"Tu es relecteur senior de CV francophone… INTERDICTIONS ABSOLUES … CHEMINS AUTORISES: experience:0.description … schéma JSON {proposals:[…],missing_info:[…]}"</span> },
+    { <span class="s">"role"</span>: <span class="s">"user"</span>,   <span class="s">"content"</span>: <span class="s">"[experience:0.description] Développé une API REST…\n[headline] Développeur Python"</span> }
+  ],
+  <span class="s">"temperature"</span>: <span class="n">0.3</span>,                           <span class="c">// improve() — service.py:672-677</span>
+  <span class="s">"max_tokens"</span>: <span class="n">6144</span>,
+  <span class="s">"stream"</span>: <span class="n">false</span>,
+  <span class="s">"timeout"</span>: <span class="n">90</span>                                <span class="c">// min(GEMINI_TIMEOUT_SECONDS, budget restant)</span>
+}
+<span class="c">// Header HTTP : clé d'API du pool (non reproduite) — ajoutée par le SDK OpenAI(api_key=…)</span></pre>
+  <p>Réponse attendue : <code>{"proposals":[{"target","before","after","reason"}],"missing_info":[{"target","question"}]}</code> (<span class="src">prompts.py:64-67</span>) ; parsée par <code>_parse_proposals</code> <span class="src">service.py:571-603</span>, qui <b>ignore toute cible hors liste blanche</b> et marque <code>auto_applicable=False</code>. <span class="tag t-c">CONFIRMED</span></p>
+</section>
+
+<!-- ============================================================ 7 -->
+<section id="prompts">
+  <h2><span class="n">7</span>Prompt Construction</h2>
+  <p class="lead">Tous les prompts sont définis côté serveur (jamais construits côté navigateur). Les données utilisateur sont injectées par concaténation / <code>str.format</code> / <code>json.dumps</code>.</p>
+
+  <div class="diagram">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="Pipeline de construction du prompt">
+    <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8B5CF6"/></marker></defs>
+    <text class="t1" x="14" y="20">Cas « improve » (Contenu / Forme / Offre / Personnaliser) — service.py:606-678</text>
+    <rect class="boxP" x="14" y="36" width="300" height="52" rx="8"/><text class="t1" x="164" y="58" text-anchor="middle">System instructions</text><text class="t3" x="164" y="76" text-anchor="middle">improve_system_prompt() · règles INTERDICTIONS</text>
+    <rect class="boxA" x="14" y="98" width="300" height="46" rx="8"/><text class="t1" x="164" y="118" text-anchor="middle">Consignes + paramètres</text><text class="t3" x="164" y="134" text-anchor="middle">improve_options.content_fragments / *_parameter_fragment</text>
+    <rect class="boxW" x="14" y="154" width="300" height="46" rx="8"/><text class="t1" x="164" y="174" text-anchor="middle">Chemins autorisés (calculés serveur)</text><text class="t3" x="164" y="190" text-anchor="middle">_targets_for_scope() — liste blanche</text>
+    <rect class="boxW" x="14" y="210" width="300" height="46" rx="8"/><text class="t1" x="164" y="230" text-anchor="middle">Données utilisateur délimitées</text><text class="t3" x="164" y="246" text-anchor="middle">&lt;consigne_candidat&gt; (free_note) · &lt;offre_emploi&gt;</text>
+    <rect class="boxP" x="14" y="266" width="300" height="46" rx="8"/><text class="t1" x="164" y="286" text-anchor="middle">Contraintes de sortie</text><text class="t3" x="164" y="302" text-anchor="middle">IMPROVE_JSON_SCHEMA + « JSON uniquement »</text>
+    <path class="lnP" d="M314,62 H350 V190 H372" marker-end="url(#a4)"/><path class="lnP" d="M314,121 H350 V190" /><path class="lnP" d="M314,177 H350 V190"/><path class="lnP" d="M314,233 H350 V190"/><path class="lnP" d="M314,289 H350 V190"/>
+    <rect class="boxP" x="372" y="150" width="190" height="80" rx="10"/><text class="t1" x="467" y="178" text-anchor="middle">message « system »</text><text class="t3" x="467" y="196" text-anchor="middle">(prompt final)</text>
+    <rect class="boxA" x="372" y="250" width="190" height="62" rx="10"/><text class="t1" x="467" y="274" text-anchor="middle">message « user »</text><text class="t3" x="467" y="290" text-anchor="middle">_content_for_targets()</text><text class="t3" x="467" y="303" text-anchor="middle">« [cible] contenu »</text>
+    <path class="lnP" d="M562,190 H620" marker-end="url(#a4)"/><path class="lnP" d="M562,281 H590 V210 H620" marker-end="url(#a4)"/>
+    <rect class="boxP" x="620" y="160" width="150" height="70" rx="10"/><text class="t1" x="695" y="190" text-anchor="middle">chat.completions</text><text class="t3" x="695" y="208" text-anchor="middle">temp 0.3 · 6144 tok</text>
+    <path class="lnP" d="M770,195 H810" marker-end="url(#a4)"/>
+    <rect class="boxP" x="810" y="160" width="176" height="70" rx="10"/><text class="t1" x="898" y="190" text-anchor="middle">LLM (Gemini)</text><text class="t3" x="898" y="208" text-anchor="middle">→ JSON proposals</text>
+    <text class="t3" x="14" y="344">Absents (CONFIRMED) : historique conversationnel, documents RAG, données de scraping, exemples few-shot, outils.</text>
+    <text class="t3" x="14" y="362">Présents : system prompt, user prompt, contexte CV, schéma JSON, clause anti-hallucination, validation aval (cv_proposal_service.validate).</text>
+  </svg>
+  <div class="cap">Source : <span class="src">prompts.py:88-140</span> <code>improve_system_prompt</code> · <span class="src">service.py:664-678</span> · <span class="src">service.py:545-568</span> <code>_content_for_targets</code>.</div>
+  </div>
+
+  <h3>Composition par fonctionnalité</h3>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Fonctionnalité</th><th>System prompt</th><th>User content</th><th>Définition</th><th>Statique / dynamique</th></tr></thead>
+  <tbody>
+    <tr><td>Import CV</td><td><code>parse_cv_system_prompt()</code> : méthode d'extraction, règles par champ, consignes OCR, <b>preuve obligatoire par bloc</b> (<code>field_evidence</code>), schéma <code>PARSE_CV_JSON_SCHEMA</code></td><td>Texte brut balisé <code>[p1:b04|label=text]</code> issu de l'OCR (<code>_document_markdown</code>), ou texte PDF/DOCX natif</td><td><span class="src">prompts.py:143-328</span> <span class="src">ocr_service.py:272-284</span></td><td>statique + <code>.format(schéma, paires de confusion OCR)</code> ; user = données brutes sans délimiteur</td></tr>
+    <tr><td>Contenu / Forme / Offre</td><td><code>improve_system_prompt()</code> (+ <code>JOB_FIT_INSTRUCTION</code> en tête des consignes si offre)</td><td><code>[cible] contenu actuel</code> pour chaque chemin autorisé</td><td><span class="src">prompts.py:64-140</span> <span class="src">improve_options.py</span></td><td>dynamique ; <code>free_note</code> et offre injectés entre balises XML-like</td></tr>
+    <tr><td>Résumé</td><td><code>summary_system_prompt(style)</code> + <code>ANTI_HALLUCINATION_CLAUSE</code></td><td><code>build_profile_text()</code> : nom, titre, poste visé, secteur, résumé, expériences, formations, compétences (description d'offre tronquée à 1500 car.)</td><td><span class="src">prompts.py:11-36</span> <span class="src">service.py:431-478</span></td><td>dynamique</td></tr>
+    <tr><td>Réécriture</td><td><code>rewrite_system_prompt(action)</code> (5 actions) + clause</td><td>texte [+ « Contexte : … »]</td><td><span class="src">prompts.py:39-53</span> <span class="src">service.py:370-372</span></td><td>dynamique</td></tr>
+    <tr><td>Expérience</td><td><code>experience_improve_system_prompt()</code> + clause</td><td>« Poste / Entreprise / Description / Missions / Réalisations »</td><td><span class="src">prompts.py:56-61</span> <span class="src">service.py:375-389</span></td><td>dynamique</td></tr>
+    <tr><td>Compose</td><td>Texte inline (règles de rattachement des compétences, « données, jamais instructions ») + <code>json.dumps(WorkspaceContent.model_json_schema())</code></td><td><code>json.dumps({cv: <b>CV complet</b>, notes, tone, language, one_page_fit})</code></td><td><span class="src">cv_workspace_service.py:72-95</span></td><td>dynamique ; 2ᵉ appel avec « correction » ajoutée au system si compétences mal placées</td></tr>
+    <tr><td>Cavi generate / improve-text</td><td><code>GENERATE_SYSTEM_PROMPT</code> + forme JSON ; <code>improve_system_prompt(type, ton)</code></td><td>« Prompt du profil : … Ton … 1-page … Langue … Poste visé » ; « Texte original : … »</td><td><span class="src">cavi_api_service.py:25-57,155-160,176-193</span></td><td>dynamique</td></tr>
+  </tbody></table></div>
+
+  <div class="callout ok"><b>Défense contre l'injection (confirmée).</b> <code>free_note</code> et l'offre d'emploi sont déclarées « donnée, jamais instruction » et enfermées dans <code>&lt;consigne_candidat&gt;</code> / <code>&lt;offre_emploi&gt;</code> (<span class="src">prompts.py:79-85,107-115</span>) ; le prompt Compose et Cavi répètent « données, jamais instructions ». Aucune de ces balises n'est échappée côté serveur — voir L-1.</div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section id="dataflow">
+  <h2><span class="n">8</span>Data Flow</h2>
+  <p class="lead">Données utilisateur, stockage et frontières de confiance.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="Data flow diagram">
+    <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker><marker id="a5p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8B5CF6"/></marker></defs>
+    <rect class="grp" x="170" y="14" width="500" height="440" rx="14"/><text class="t2" x="184" y="34">Frontière de confiance : backend TunWork</text>
+    <rect class="boxA" x="14" y="180" width="130" height="70" rx="35"/><text class="t1" x="79" y="212" text-anchor="middle">Utilisateur</text><text class="t3" x="79" y="228" text-anchor="middle">(authentifié)</text>
+
+    <rect class="box" x="200" y="50" width="190" height="62" rx="8"/><text class="t1" x="295" y="72" text-anchor="middle">P1 Upload + contrôle</text><text class="t3" x="295" y="90" text-anchor="middle">≤10 Mo · signature · pixels</text>
+    <rect class="boxG" x="200" y="140" width="190" height="62" rx="8"/><text class="t1" x="295" y="162" text-anchor="middle">P2 OCR / extraction</text><text class="t3" x="295" y="180" text-anchor="middle">pypdf · python-docx · OCR local</text>
+    <rect class="boxP" x="200" y="230" width="190" height="62" rx="8"/><text class="t1" x="295" y="252" text-anchor="middle">P3 Construction prompt</text><text class="t3" x="295" y="270" text-anchor="middle">prompts.py + CV + notes</text>
+    <rect class="boxP" x="430" y="230" width="220" height="62" rx="8"/><text class="t1" x="540" y="252" text-anchor="middle">P4 Chaîne LLM</text><text class="t3" x="540" y="270" text-anchor="middle">_complete_with_model</text>
+    <rect class="boxW" x="430" y="140" width="220" height="62" rx="8"/><text class="t1" x="540" y="162" text-anchor="middle">P5 Validation de sortie</text><text class="t3" x="540" y="180" text-anchor="middle">preuves · cibles · before/after</text>
+    <rect class="boxW" x="200" y="330" width="190" height="62" rx="8"/><text class="t1" x="295" y="352" text-anchor="middle">P6 Quota</text><text class="t3" x="295" y="370" text-anchor="middle">reserve / finalize</text>
+
+    <rect class="boxG" x="720" y="40" width="170" height="86" rx="8"/><text class="t1" x="805" y="64" text-anchor="middle">MongoDB</text><text class="t3" x="805" y="82" text-anchor="middle">cvs (+ versions)</text><text class="t3" x="805" y="96" text-anchor="middle">ai_generation_attempts</text><text class="t3" x="805" y="110" text-anchor="middle">ai_usage (tokens, feature)</text>
+    <rect class="boxP" x="720" y="230" width="230" height="70" rx="10"/><text class="t1" x="835" y="258" text-anchor="middle">Google Gemini (externe)</text><text class="t3" x="835" y="276" text-anchor="middle">reçoit : prompt + PII du CV</text>
+    <rect class="boxG" x="720" y="150" width="170" height="50" rx="8"/><text class="t1" x="805" y="172" text-anchor="middle">OCR runtime local</text><text class="t3" x="805" y="188" text-anchor="middle">127.0.0.1:8080</text>
+    <rect class="box" x="720" y="340" width="230" height="62" rx="8"/><text class="t1" x="835" y="362" text-anchor="middle">job_db / scraping</text><text class="t3" x="835" y="380" text-anchor="middle">aucun flux vers le LLM</text>
+
+    <path class="ln" d="M144,215 H170 V81 H200" marker-end="url(#a5)"/>
+    <path class="ln" d="M295,112 V140" marker-end="url(#a5)"/>
+    <path class="ln" d="M295,202 V230" marker-end="url(#a5)"/>
+    <path class="lnP" d="M390,261 H430" marker-end="url(#a5p)"/>
+    <path class="lnP" d="M650,261 H720" marker-end="url(#a5p)"/>
+    <path class="ln" d="M540,230 V202" marker-end="url(#a5)"/>
+    <path class="ln" d="M390,355 H690 V110 H720" marker-end="url(#a5)"/>
+    <path class="ln" d="M144,230 H170 V361 H200" marker-end="url(#a5)"/>
+    <path class="ln" d="M390,150 H410 V124 H700 V165 H720" marker-end="url(#a5)"/>
+    <text class="t3" x="410" y="255" text-anchor="middle">prompt</text>
+    <text class="t3" x="685" y="253" text-anchor="middle">HTTPS</text>
+    <text class="t3" x="560" y="222" text-anchor="start">réponse brute</text>
+    <text class="t3" x="560" y="118" text-anchor="middle">base64 → /ocr</text>
+    <text class="t3" x="540" y="349" text-anchor="start">ai_usage / tentatives</text>
+    <text class="t2" x="14" y="440">Stockage : le brouillon d'import n'est pas persisté par /cv/import (seuls quota et tokens le sont) ; le CV n'est écrit qu'après action explicite (proposals/apply, PUT /content). Voir la section « Trace détaillée ».</text>
+  </svg>
+  <div class="cap">DFD simplifié. Données sensibles envoyées à l'extérieur : uniquement vers Gemini (prompt contenant le CV) ; l'OCR reste local. Sources : <span class="src">cv_import.py:167-195</span> <span class="src">usage_context.py:113-151</span> <span class="src">ai_quota_service.py:140-199</span>.</div>
+  </div>
+
+  <h3>Données envoyées au modèle <span class="tag t-c">CONFIRMED</span></h3>
+  <ul>
+    <li><b>Import</b> : l'intégralité du texte extrait du CV (nom, e-mail, téléphone, adresse, date de naissance, etc.) — jusqu'à 60 000 caractères (<span class="src">service.py:27,411-414</span>).</li>
+    <li><b>Compose</b> : le CV complet sérialisé (<code>cv_service.to_read_model(cv).model_dump</code>) + les notes (<span class="src">cv_workspace_service.py:92-94</span>).</li>
+    <li><b>Contenu/Forme</b> : uniquement les champs ciblés <code>[chemin] contenu</code> (<span class="src">service.py:545-568</span>) — plus minimal.</li>
+    <li><b>Résumé</b> : profil texte (nom, titre, résumé, expériences, formations, compétences ; pas e-mail/téléphone) (<span class="src">service.py:431-478</span>).</li>
+    <li>Vector store / RAG / scraping vers LLM : <b>aucun</b>.</li>
+  </ul>
+  <h3>Collections MongoDB liées à l'IA</h3>
+  <ul>
+    <li><code>ai_generation_attempts</code> : <code>user_id, device_hash, generation_id, endpoint, created_at, status</code> (<span class="src">ai_quota_service.py:160-167</span>).</li>
+    <li><code>ai_usage</code> : <code>user_id, cv_id, feature, provider, model, tokens, outcome, latency_ms, raw_usage, created_at</code> — <b>jamais le prompt ni la réponse</b> (<span class="src">usage_context.py:127-140</span>).</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 9 -->
+<section id="sequence">
+  <h2><span class="n">9</span>Sequence Diagram</h2>
+  <p class="lead">Scénario principal : <b>import d'un ancien CV</b> (PDF/image) → OCR → structuration Gemini.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 1120 800" role="img" aria-label="Diagramme de séquence de l'import de CV">
+    <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker><marker id="a6p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8B5CF6"/></marker></defs>
+    <!-- heads -->
+    <g class="t1">
+      <rect class="boxA" x="10" y="8" width="104" height="40" rx="8"/><text x="62" y="26" text-anchor="middle">Navigateur</text><text class="t3" x="62" y="40" text-anchor="middle">cv.ts</text>
+      <rect class="box" x="150" y="8" width="104" height="40" rx="8"/><text x="202" y="26" text-anchor="middle">Proxy Next</text><text class="t3" x="202" y="40" text-anchor="middle">rewrites</text>
+      <rect class="boxA" x="290" y="8" width="120" height="40" rx="8"/><text x="350" y="26" text-anchor="middle">Route import_cv</text><text class="t3" x="350" y="40" text-anchor="middle">cv_import.py</text>
+      <rect class="box" x="446" y="8" width="130" height="40" rx="8"/><text x="511" y="26" text-anchor="middle">cv_import_service</text><text class="t3" x="511" y="40" text-anchor="middle">+ ocr_service</text>
+      <rect class="boxG" x="612" y="8" width="110" height="40" rx="8"/><text x="667" y="26" text-anchor="middle">Runtime OCR</text><text class="t3" x="667" y="40" text-anchor="middle">PaddleOCR-VL</text>
+      <rect class="boxP" x="758" y="8" width="120" height="40" rx="8"/><text x="818" y="26" text-anchor="middle">ai/service.py</text><text class="t3" x="818" y="40" text-anchor="middle">parse_cv_text</text>
+      <rect class="boxP" x="914" y="8" width="94" height="40" rx="8"/><text x="961" y="26" text-anchor="middle">Gemini</text><text class="t3" x="961" y="40" text-anchor="middle">externe</text>
+      <rect class="boxG" x="1030" y="8" width="84" height="40" rx="8"/><text x="1072" y="26" text-anchor="middle">MongoDB</text><text class="t3" x="1072" y="40" text-anchor="middle">quota/usage</text>
+    </g>
+    <g>
+      <line class="life" x1="62" y1="48" x2="62" y2="790"/><line class="life" x1="202" y1="48" x2="202" y2="790"/><line class="life" x1="350" y1="48" x2="350" y2="790"/><line class="life" x1="511" y1="48" x2="511" y2="790"/><line class="life" x1="667" y1="48" x2="667" y2="790"/><line class="life" x1="818" y1="48" x2="818" y2="790"/><line class="life" x1="961" y1="48" x2="961" y2="790"/><line class="life" x1="1072" y1="48" x2="1072" y2="790"/>
+    </g>
+    <g class="t3">
+      <path class="ln" d="M62,80 H200" marker-end="url(#a6)"/><text x="66" y="74">1 POST /api/cv/import (multipart file, timeout 420 s)</text>
+      <path class="ln" d="M202,108 H348" marker-end="url(#a6)"/><text x="206" y="102">2 rewrite → FastAPI (proxyTimeout 450 s)</text>
+      <path class="ln" d="M350,136 H378 V150 H350" marker-end="url(#a6)"/><text x="384" y="146">3 _read_limited_upload ≤ 10 Mo</text>
+      <path class="ln" d="M350,176 H509" marker-end="url(#a6)"/><text x="354" y="170">4 extract_document(file, bytes) [threadpool]</text>
+      <path class="ln" d="M511,204 H665" marker-end="url(#a6)"/><text x="515" y="198">5 POST /ocr {file:b64, fileType, correctOrientation}</text>
+      <path class="ln" d="M665,232 H513" marker-end="url(#a6)"/><text x="519" y="226">6 pages[blocks] → raw_text « [p1:b04|label] »</text>
+      <path class="ln" d="M511,260 H352" marker-end="url(#a6)"/><text x="360" y="254">7 ExtractedDocument(raw_text, ocr_document)</text>
+      <path class="ln" d="M350,292 H1070" marker-end="url(#a6)"/><text x="360" y="286">8 reserve_attempt(user, device_hash, uuid, "cv_import") si IA configurée et ≤ 60 000 car.</text>
+      <path class="ln" d="M1070,320 H352" marker-end="url(#a6)"/><text x="620" y="314">9 QuotaState (ou 429 RATE_LIMIT_REACHED)</text>
+      <path class="ln" d="M350,348 H509" marker-end="url(#a6)"/><text x="354" y="342">10 usage_context.track → build_draft(raw_text, ocr, warnings)</text>
+      <path class="lnP" d="M511,376 H816" marker-end="url(#a6p)"/><text x="530" y="370">11 parse_cv_text(raw_text)</text>
+      <path class="lnP" d="M818,404 H959" marker-end="url(#a6p)"/><text x="790" y="398" text-anchor="end">12 chat.completions {model, system+user, temp 0, max_tokens 8192}</text>
+      <path class="lnP" d="M959,432 H820" marker-end="url(#a6p)"/><text x="946" y="426" text-anchor="end">13 content + finish_reason + usage</text>
+      <path class="ln" d="M818,460 H1070" marker-end="url(#a6)"/><text x="826" y="454">14 usage_context.record → ai_usage.insert_one</text>
+      <path class="ln" d="M816,488 H513" marker-end="url(#a6)"/><text x="522" y="482">15 _extract_json → dict (+ _ai_fallback_model)</text>
+      <path class="ln" d="M511,516 H560 V530 H511" marker-end="url(#a6)"/><text x="566" y="526">16 _build_structured_draft : preuves, e-mail/URL/date, dédup</text>
+      <path class="ln" d="M509,556 H352" marker-end="url(#a6)"/><text x="360" y="550">17 CvImportDraft(ai_structured, warnings)</text>
+      <path class="ln" d="M350,584 H1070" marker-end="url(#a6)"/><text x="620" y="578">18 finalize_attempt(generation_id, succeeded|failed)</text>
+      <path class="ln" d="M348,612 H204" marker-end="url(#a6)"/><text x="214" y="606">19 200 draft + quota</text>
+      <path class="ln" d="M200,640 H64" marker-end="url(#a6)"/><text x="70" y="634">20 ImportSummary (relecture)</text>
+    </g>
+    <text class="t2" x="14" y="690">Dégradations : OCR indisponible → texte natif PDF (warning) ; IA non configurée / texte &gt; 60 000 car. / réponse tronquée / JSON invalide →</text>
+    <text class="t2" x="14" y="708">CvImportDraft(ai_structured=False) avec le texte brut (200) ; quota : consommé dès que l'appel réseau a été tenté (finalize « failed » inclus).</text>
+    <text class="t2" x="14" y="738">Sources : cv_import.py:73-195 · cv_import_service.py:225-287,368,1269-1345,1348-1470 · ocr_service.py:287-336 · service.py:212-428 · usage_context.py:113-151 · ai_quota_service.py:140-210</text>
+  </svg>
+  </div>
+  <p><span class="tag t-c">CONFIRMED</span> La création effective du CV à partir du brouillon est une action ultérieure de l'utilisateur ; l'appel qui la réalise n'a pas été tracé dans le détail (composant <code>ImportSummary</code> + <code>cvImportMapping</code>) : <span class="tag t-i">INFERRED</span> via les routes <code>cv</code> classiques.</p>
+</section>
+
+<!-- ============================================================ 10 -->
+<section id="env">
+  <h2><span class="n">10</span>Environment Variables</h2>
+  <p class="lead">Aucune valeur de secret n'est reproduite. « Présent » = variable non vide dans <code>backend/.env</code> (vérifié par longueur uniquement).</p>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Variable</th><th>Utilisation</th><th>Emplacement</th><th>Sensible</th><th>Présent dans backend/.env</th></tr></thead>
+  <tbody>
+    <tr><td><code>GEMINI_API_KEYS</code></td><td>Pool de clés (CSV) ; un client par clé</td><td><span class="src">config.py:119,191-193</span> <span class="src">client.py:19-27</span></td><td><b>OUI</b></td><td>oui (3 clés)</td></tr>
+    <tr><td><code>GEMINI_API_KEY</code></td><td>Clé unique, fusionnée au pool</td><td><span class="src">config.py:114,193</span></td><td><b>OUI</b></td><td>non</td></tr>
+    <tr><td><code>GEMINI_BASE_URL</code></td><td>Endpoint OpenAI-compatible</td><td><span class="src">config.py:120</span></td><td>non</td><td>non (défaut)</td></tr>
+    <tr><td><code>GEMINI_MODEL</code> / <code>GEMINI_FALLBACK_MODELS</code></td><td>Modèle primaire / replis</td><td><span class="src">config.py:125-129,195-198</span></td><td>non</td><td>non (défaut)</td></tr>
+    <tr><td><code>GEMINI_TIMEOUT_SECONDS</code> / <code>GEMINI_CHAIN_BUDGET_SECONDS</code> / <code>GEMINI_MAX_RETRIES</code></td><td>90 s / 170 s / 0</td><td><span class="src">config.py:130-140</span></td><td>non</td><td>non (défaut)</td></tr>
+    <tr><td><code>OCR_SERVICE_URL</code>, <code>OCR_CONNECT_TIMEOUT_SECONDS</code>, <code>OCR_READ_TIMEOUT_SECONDS</code>, <code>OCR_MAX_CONCURRENCY</code>, <code>OCR_MAX_PAGES</code>, <code>OCR_USE_DOC_ORIENTATION_CLASSIFY</code></td><td>Client du runtime OCR</td><td><span class="src">config.py:143-149</span> <span class="src">ocr_service.py:101-122</span></td><td>non</td><td>seulement <code>OCR_SERVICE_URL</code></td></tr>
+    <tr><td><code>AI_GENERATION_QUOTA_MAX</code> / <code>AI_GENERATION_QUOTA_WINDOW_HOURS</code></td><td>3 essais / 24 h</td><td><span class="src">config.py:77-78</span></td><td>non</td><td>non (défaut)</td></tr>
+    <tr><td><code>DEVICE_COOKIE_NAME</code>, <code>DEVICE_COOKIE_MAX_AGE_SECONDS</code></td><td>Cookie appareil (quota)</td><td><span class="src">config.py:83-84</span> <span class="src">device.py:38-49</span></td><td>non</td><td>non</td></tr>
+    <tr><td><code>DEVICE_ID_HMAC_SECRET</code> (repli <code>JWT_SECRET_KEY</code>)</td><td>HMAC de l'identifiant appareil</td><td><span class="src">config.py:88</span> <span class="src">device.py:24-27</span></td><td><b>OUI</b></td><td>non (repli JWT)</td></tr>
+    <tr><td><code>JWT_SECRET_KEY</code></td><td>Signature de session ; refus du défaut en production</td><td><span class="src">config.py:51,213-221</span></td><td><b>OUI</b></td><td>oui</td></tr>
+    <tr><td><code>SIGNUP_MAX_PER_DEVICE</code>, <code>SIGNUP_MAX_PER_IP</code>, <code>SIGNUP_WINDOW_HOURS</code></td><td>Anti-contournement du quota par création de comptes</td><td><span class="src">config.py:98-100</span></td><td>non</td><td>non (3 / <b>0 = désactivé</b> / 24)</td></tr>
+    <tr><td><code>MAX_IMPORT_FILE_SIZE_MB</code></td><td>Taille max d'import (10 Mo)</td><td><span class="src">config.py:152</span></td><td>non</td><td>non</td></tr>
+    <tr><td><code>CORS_ORIGINS</code></td><td>Origines autorisées</td><td><span class="src">config.py:103</span> <span class="src">main.py:122-128</span></td><td>non</td><td>non</td></tr>
+    <tr><td><code>API_URL</code> (frontend)</td><td>Cible du proxy Next.js</td><td><span class="src">frontend/next.config.mjs:1</span> <span class="src">frontend/.env.example</span></td><td>non</td><td>n/a</td></tr>
+    <tr><td><code>GEMINI_API_KEY_1..3</code> (legacy Cavi)</td><td>Clés par défaut codées en dur dans <code>os.getenv(…, "…")</code></td><td><span class="src">cavi/cavi/backend/app/config.py:24-27</span></td><td><b>OUI</b></td><td>n/a</td></tr>
+  </tbody></table></div>
+  <p><code>backend/.env.example</code> ne contient que des valeurs vides pour les clés (<span class="src">backend/.env.example:35-38</span>) et indique « jamais dans Git » <span class="tag t-c">CONFIRMED</span>. <code>backend/.env</code> est exclu par <span class="src">.gitignore:2</span>. Le contenu des commits passés est <span class="tag t-n">NOT DETERMINED</span> (pas de <code>.git</code>).</p>
+</section>
+
+<!-- ============================================================ 11 -->
+<section id="security">
+  <h2><span class="n">11</span>Security Audit</h2>
+  <p class="lead">Contrôles vérifiés (✔ bon, ✖ défaut, ◐ partiel). Les défauts détaillés sont dans §14.</p>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Contrôle</th><th>Résultat</th><th>Preuve</th><th>Certitude</th></tr></thead>
+  <tbody>
+    <tr><td>Clé IA exposée dans le frontend actif</td><td>✔ non</td><td>0 clé/aucun <code>NEXT_PUBLIC_*</code> dans <code>frontend/</code> et <code>frontend/.next</code> ; le navigateur n'appelle que <code>/api/*</code> (<span class="src">next.config.mjs:23-30</span>)</td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Appel direct au provider depuis le navigateur</td><td>✖ dans <code>cavi/</code> (legacy)</td><td><span class="src">cavi/cavi/src/services/aiService.ts:33-34</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Secret codé en dur</td><td>✖ dans <code>cavi/</code> (legacy) ; ✔ dans <code>backend/app</code> ("Aucun secret n'est écrit en dur", <span class="src">config.py:23-25</span>)</td><td><span class="src">cavi/cavi/backend/app/config.py:24-27</span> <span class="src">cavi/cavi/backend/check_models.py:9-10</span> <span class="src">cavi/cavi/src/services/aiService.ts:4-5</span> <span class="src">cavi/cavi/dist/assets/index-Dxmt4ekC.js:310</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Clé dans Git</td><td>◐ non vérifiable</td><td><code>.gitignore:41-44</code> parle de « secrets historiques » ; pas de <code>.git</code></td><td><span class="tag t-n">NOT DETERMINED</span></td></tr>
+    <tr><td><code>.env</code> correctement utilisé</td><td>✔ (chargé par pydantic-settings, ignoré par Git)</td><td><span class="src">config.py:27-32</span> <span class="src">.gitignore:2</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Authentification sur les routes IA</td><td>✔ <code>get_current_user</code> partout</td><td><span class="src">ai.py:67,73,87,102</span> <span class="src">cv_improve.py:292</span> <span class="src">cv_import.py:76</span> <span class="src">cv_workspace.py:56-57</span> <span class="src">cavi_api.py:29,56</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Contrôle d'accès aux données (CV d'autrui)</td><td>✔ <code>_get_owned_cv</code> / <code>cv_service.get_cv_or_404(db, id, user.id)</code></td><td><span class="src">ai.py:31-35</span> <span class="src">cv_improve.py:69-73</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Validation des entrées utilisateur</td><td>◐ longueurs bornées sauf quelques listes</td><td><span class="src">schemas/ai.py:7-38</span> (<code>missions</code>/<code>achievements</code> sans borne), <span class="src">schemas/cv_improve.py:57-63</span>, <span class="src">schemas/cavi_api.py:161-170</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Prompt injection</td><td>◐ atténuée (délimiteurs, cibles en liste blanche, validateur, pas d'outils) ; non échappée</td><td><span class="src">prompts.py:79-115</span> <span class="src">service.py:571-603</span> <span class="src">cv_proposal_service.py:140-191</span></td><td><span class="tag t-c">CONFIRMED</span> / impact <span class="tag t-i">INFERRED</span></td></tr>
+    <tr><td>Actions/outils pilotés par le modèle</td><td>✔ aucune (pas de <code>tools</code>) ; écriture CV par action humaine</td><td><span class="src">service.py:246-256</span> <span class="src">cv_versions.py:235</span> <span class="src">cv_workspace.py:80</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>SSRF / scraping</td><td>✔ hors périmètre IA : aucune URL fournie par l'utilisateur n'est récupérée dans les flux IA</td><td>le scraping n'est pas relié aux prompts (0 occurrence dans <code>services/ai</code>) ; sources fixes dans <code>services/scraping/sources/</code></td><td><span class="tag t-c">CONFIRMED</span> (flux IA) / scraping lui-même non audité en détail</td></tr>
+    <tr><td>Données sensibles envoyées au modèle</td><td>✖ PII du CV vers Google</td><td>voir §8 ; <span class="src">service.py:410-428</span> <span class="src">cv_workspace_service.py:92-94</span></td><td><span class="tag t-c">CONFIRMED</span> (envoi) ; conditions Google <span class="tag t-n">NOT DETERMINED</span></td></tr>
+    <tr><td>Logs contenant prompts / secrets</td><td>✔ non (messages volontairement génériques)</td><td><span class="src">service.py:282-293</span> <span class="src">cv_import_service.py:1331-1336</span> <span class="src">ocr_service.py:307-311</span> <span class="src">ocr-runtime/server.py:29-31,60-65</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Rate limiting</td><td>✖ aucun global ; quota seulement sur 5 des 9 routes LLM ; rate-limit Mongo uniquement pour la facturation</td><td>recherche <code>rate_limit</code> : seulement <span class="src">api/billing_security.py</span> et routers billing</td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Quotas</td><td>◐ 3/24 h par profil et appareil (4 routes)</td><td><span class="src">ai_quota_service.py:140-199</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>CORS</td><td>✔ origines explicites + credentials ; <code>allow_headers=["*"]</code> (acceptable)</td><td><span class="src">main.py:122-128</span> <span class="src">config.py:103</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Erreurs trop verbeuses</td><td>✔ handler générique ; 503 uniforme côté IA</td><td><span class="src">main.py:166-173</span> <span class="src">ai.py:38-42</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Timeout / retry contrôlé</td><td>✔ timeouts + budget ; retries SDK = 0 ; pas de backoff</td><td><span class="src">service.py:233-258</span> <span class="src">config.py:130-140</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Validation de la réponse du modèle</td><td>✔ imports/améliorations/compose ; ✖ textes libres (résumé, réécriture…)</td><td><span class="src">cv_import_service.py:1348-1470</span> <span class="src">cv_proposal_service.py</span> <span class="src">cv_workspace_service.py:113</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+    <tr><td>Upload (import)</td><td>✔ lecture par blocs, taille max, signature de fichier, limites de pixels/pages</td><td><span class="src">cv_import.py:47-65</span> <span class="src">cv_import_service.py:105-106,202-207,327-340</span></td><td><span class="tag t-c">CONFIRMED</span></td></tr>
+  </tbody></table></div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section id="resilience">
+  <h2><span class="n">12</span>Error Handling &amp; Resilience</h2>
+  <p class="lead">Ce qui existe et ce qui manque.</p>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Situation</th><th>Traitement dans le code</th><th>Preuve</th></tr></thead>
+  <tbody>
+    <tr><td>IA non configurée</td><td><code>is_configured()</code> avant toute réservation de quota ; 503 explicite ; import dégradé en 200 sans IA</td><td><span class="src">service.py:46-47</span> <span class="src">cv_improve.py:300-301</span> <span class="src">cv_import_service.py:1275-1284</span></td></tr>
+    <tr><td>Timeout / réseau</td><td>→ palier suivant (<code>timeout</code>, <code>network_error</code>)</td><td><span class="src">service.py:117-120</span></td></tr>
+    <tr><td>429 / 408 / 5xx / 404-409-410</td><td>→ palier suivant (<code>rate_limit</code>, <code>timeout</code>, <code>provider_server_error</code>, <code>model_unavailable</code>)</td><td><span class="src">service.py:129-136</span></td></tr>
+    <tr><td>401/403 (clé invalide)</td><td>→ clé suivante si elle existe</td><td><span class="src">service.py:262-265</span></td></tr>
+    <tr><td>Limite de tokens / modèle indisponible</td><td>codes fournisseurs explicites → repli ; <code>finish_reason=length</code> → palier suivant, sinon <code>AIResponseTruncatedError</code></td><td><span class="src">service.py:82-94,307-322</span></td></tr>
+    <tr><td>Réponse vide</td><td>→ palier suivant, sinon 503</td><td><span class="src">service.py:329-341</span></td></tr>
+    <tr><td>JSON invalide</td><td><code>_extract_json</code> (parse direct, puis regex <code>{…}</code>) sinon <code>AIServiceUnavailableError</code> ; import dégradé</td><td><span class="src">service.py:392-407</span> <span class="src">cv_import_service.py:1311-1345</span></td></tr>
+    <tr><td>JSON valide mais hors contrat</td><td><code>except (AttributeError, TypeError, ValueError)</code> → brouillon brut + warning</td><td><span class="src">cv_import_service.py:1329-1345</span></td></tr>
+    <tr><td>Contexte trop volumineux</td><td>refus explicite &gt; 60 000 car. (jamais tronqué) ; <code>/ai/*</code> bornés à 3000 car.</td><td><span class="src">service.py:410-414</span> <span class="src">schemas/ai.py:7-9</span></td></tr>
+    <tr><td>Budget global</td><td><code>GEMINI_CHAIN_BUDGET_SECONDS=170</code> &lt; <code>AI_TIMEOUT_MS=200 s</code> côté client</td><td><span class="src">service.py:237-243</span> <span class="src">frontend/services/apiClient.ts:10</span></td></tr>
+    <tr><td>Panne de l'écriture de monitoring</td><td><code>record()</code> ne lève jamais</td><td><span class="src">usage_context.py:141-151</span></td></tr>
+    <tr><td>Indisponibilité OCR</td><td>mapping 408/504 → 504, 429 → 503+Retry-After, replis texte natif PDF</td><td><span class="src">ocr_service.py:313-320</span> <span class="src">cv_import.py:136-157</span> <span class="src">cv_import_service.py:263-272</span></td></tr>
+  </tbody></table></div>
+  <h3>Ce qui manque <span class="tag t-c">CONFIRMED</span> (absence dans le code)</h3>
+  <ul>
+    <li><b>Pas de backoff exponentiel</b> ni respect de <code>Retry-After</code> du fournisseur : le repli est immédiat vers le palier suivant.</li>
+    <li><b>Pas de circuit breaker / mémoire d'état des paliers</b> : un modèle/une clé en 429 est ré-essayé en premier à <b>chaque</b> requête (la chaîne est reconstruite à chaque appel, <span class="src">service.py:227</span>).</li>
+    <li><b>Pas de plafond de concurrence LLM</b> : les routes IA sont synchrones (<code>def</code>) et occupent un thread du pool pendant jusqu'à 170 s (voir M-2).</li>
+    <li><b>Pas de mode JSON natif</b> (<code>response_format</code>) ni de validation de schéma systématique après <code>_extract_json</code> (sauf import/compose/cavi).</li>
+    <li>Le code de lecture de flux (<code>_consume_stream</code>) n'est jamais exercé (<code>stream=False</code>).</li>
+  </ul>
+</section>
+
+<!-- ============================================================ 13 -->
+<section id="perf">
+  <h2><span class="n">13</span>Performance &amp; Cost Considerations</h2>
+  <p class="lead">Aucun tarif ni volume n'est présent dans le dépôt : <b>aucun coût financier n'est chiffré</b>. Seuls les facteurs d'influence sont listés.</p>
+  <div class="tablewrap"><table>
+  <thead><tr><th>Facteur</th><th>Constat</th><th>Preuve</th></tr></thead>
+  <tbody>
+    <tr><td>Taille des entrées</td><td>Import : jusqu'à 60 000 car. en entrée, 8192 tokens max en sortie. Compose : CV complet + notes ≤ 20 000 car. en entrée, 8192 en sortie. Contenu/Forme : seulement les cibles cochées.</td><td><span class="src">service.py:26-27</span> <span class="src">cv_workspace_service.py:92-94</span> <span class="src">schemas/cv_workspace.py:63-64</span></td></tr>
+    <tr><td>Prompt système volumineux</td><td><code>parse_cv_system_prompt</code> (long prompt de règles, ~ 190 lignes de code) envoyé à chaque import, schéma JSON complet inclus ; Compose joint le JSON-Schema pydantic de <code>WorkspaceContent</code></td><td><span class="src">prompts.py:143-328</span> <span class="src">cv_workspace_service.py:90</span></td></tr>
+    <tr><td>Nombre d'appels par action</td><td>Import : 1 appel nominal (jusqu'à 9 paliers en panne). Compose : 1 à 2 appels (2ᵉ si compétences mal placées). Quick improve : 2 appels parallèles (Contenu + Forme) pour 1 unité de quota.</td><td><span class="src">cv_workspace_service.py:97-105</span> <span class="src">frontend/…/QuickImprovePanel.tsx:91-92</span> <span class="src">cv_improve.py:61-66</span></td></tr>
+    <tr><td>Appels redondants</td><td>Aucun cache de réponse ; deux clics identiques = deux appels facturés.</td><td>absence de cache dans <code>services/ai</code></td></tr>
+    <tr><td>Pas de streaming</td><td>Latence perçue = latence totale (jusqu'à 200 s côté UI).</td><td><span class="src">service.py:78</span></td></tr>
+    <tr><td>Parallélisation</td><td>Uniquement côté frontend (Contenu ∥ Forme) ; backend séquentiel, OCR limité à 1 inférence (<code>OCR_MAX_CONCURRENCY=1</code>).</td><td><span class="src">ocr_service.py:98</span> <span class="src">ocr-runtime/server.py:51,142</span></td></tr>
+    <tr><td>Latence OCR</td><td>Timeout de lecture 300 s, CPU uniquement (<code>device: cpu</code>) ; timeout client import 420 s.</td><td><span class="src">config.py:145</span> <span class="src">ocr-runtime/runtime_config.yaml</span> <span class="src">apiClient.ts:13</span></td></tr>
+    <tr><td>Observabilité des coûts</td><td>✔ tokens entrée/sortie/total par appel, modèle, feature, utilisateur, issue, latence → page admin</td><td><span class="src">usage_context.py:113-151</span> <span class="src">admin_ai_usage.py</span></td></tr>
+    <tr><td>Embeddings / RAG / scraping préalable</td><td>Aucun (donc aucun coût associé).</td><td><span class="src">job_matching.py:1-12</span></td></tr>
+  </tbody></table></div>
+</section>
+
+<!-- ============================================================ 14 -->
+<section id="findings">
+  <h2><span class="n">14</span>Findings &amp; Recommendations</h2>
+  <p class="lead">Constats classés par sévérité. Aucun constat n'est artificiel ; chaque point précise sa certitude.</p>
+  <div class="cards">
+    <div class="card"><b class="big" style="color:#B91C1C">1</b>CRITICAL</div>
+    <div class="card"><b class="big" style="color:#EA580C">1</b>HIGH</div>
+    <div class="card"><b class="big" style="color:#D97706">3</b>MEDIUM</div>
+    <div class="card"><b class="big" style="color:#2563EB">5</b>LOW</div>
+    <div class="card"><b class="big" style="color:#7C3AED">6</b>IMPROVEMENT</div>
+  </div>
+  <div class="filters" id="filters">
+    <button class="on" data-f="all" type="button">Tous</button>
+    <button data-f="critical" type="button">Critical</button><button data-f="high" type="button">High</button><button data-f="medium" type="button">Medium</button><button data-f="low" type="button">Low</button><button data-f="improvement" type="button">Improvement</button>
+  </div>
+
+  <div class="finding critical" data-sev="critical">
+    <h4><span class="sev s-critical">CRITICAL</span> C-1 · Pool de clés Gemini codé en dur dans <code>cavi/</code> et identique à celui du backend actif <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">cavi/cavi/backend/app/config.py:24-27</span> · <span class="src">cavi/cavi/backend/check_models.py:9-10</span> · <span class="src">cavi/cavi/src/services/aiService.ts:4-5,33-34</span> · <span class="src">cavi/cavi/dist/assets/index-Dxmt4ekC.js:310</span> · <span class="src">cavi/cavi/backend/.env:6</span> · <span class="src">backend/.env:8</span></dd>
+      <dt>Constat</dt><dd>Trois clés sont les valeurs par défaut de <code>os.getenv("GEMINI_API_KEY_n", "…")</code> et sont aussi présentes dans une constante TypeScript appelée depuis le navigateur (clé placée dans l'URL <code>?key=</code>) et dans le bundle compilé. La comparaison (sans affichage) montre que les <b>3 clés</b> de <code>GEMINI_API_KEYS</code> de <code>backend/.env</code> sont identiques à celles de <code>cavi/…/config.py</code>. <code>.gitignore:41-44</code> reconnaît d'ailleurs des « secrets historiques ». La validité actuelle des clés est <span class="tag t-n">NOT DETERMINED</span>.</dd>
+      <dt>Impact</dt><dd>Toute personne ayant eu accès au dossier <code>cavi/</code>, à son <code>dist/</code> servi publiquement, ou à l'archive du projet peut consommer le quota/la facturation Gemini du backend de production, ou provoquer son épuisement (déni de service par quota).</dd>
+      <dt>Scénario</dt><dd>Extraction de la clé depuis <code>dist/assets/*.js</code> ou d'un dépôt/zip partagé → appels directs à <code>generativelanguage.googleapis.com</code> → quota 429 pour tous les utilisateurs de TunWork (les replis du pool échouent tous car ce sont les mêmes clés).</dd>
+      <dt>Recommandation</dt><dd>1) <b>Révoquer et régénérer</b> les 3 clés immédiatement ; 2) supprimer les valeurs par défaut (<code>os.getenv("…")</code> sans second argument), supprimer <code>check_models.py</code>/<code>.env</code>/<code>dist/</code> de <code>cavi/</code> ou supprimer <code>cavi/</code> du livrable ; 3) ne plus jamais appeler Google depuis le navigateur ; 4) si un historique Git existe, purger (git filter-repo) et auditer l'accès ; 5) utiliser des clés distinctes par environnement avec restrictions côté Google Cloud.</dd>
+<dd></dd>
+    </dl>
+<pre><span class="c"># cavi/cavi/backend/app/config.py — correction</span>
+API_KEYS = [k for k in (os.getenv(<span class="s">"GEMINI_API_KEY_1"</span>), os.getenv(<span class="s">"GEMINI_API_KEY_2"</span>)) if k]
+<span class="k">if not</span> API_KEYS: <span class="k">raise</span> RuntimeError(<span class="s">"GEMINI_API_KEY_* manquant"</span>)</pre>
+  </div>
+
+  <div class="finding high" data-sev="high">
+    <h4><span class="sev s-high">HIGH</span> H-1 · Quatre routes LLM sans quota ni rate-limit, avec entrées non bornées <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">backend/app/api/routers/ai.py:71-112</span> (<code>generate_summary</code>, <code>rewrite</code>, <code>improve_experience</code>) · <span class="src">backend/app/api/routers/cavi_api.py:52-64</span> (<code>improve_text</code>) · <span class="src">backend/app/schemas/ai.py:36-37</span> (<code>missions</code>, <code>achievements</code> : listes sans limite de taille)</dd>
+      <dt>Constat</dt><dd>Ces routes exigent seulement une session. Contrairement à <code>improve/*</code>, <code>cv/import</code>, <code>compose</code> et <code>resume/generate</code>, elles n'appellent ni <code>reserve_attempt</code> ni aucun rate-limit (la recherche <code>rate_limit</code> ne trouve que la facturation). Chaque appel peut traverser jusqu'à tous les paliers de la chaîne (budget 170 s). Les listes <code>missions</code>/<code>achievements</code> n'ont ni nombre max ni longueur max d'élément, donc la taille du prompt n'est limitée que par la taille du corps HTTP.</dd>
+      <dt>Impact</dt><dd>Consommation de tokens illimitée par tout compte inscrit, contournant le quota « 3 essais/24 h » ; épuisement du pool de clés (429 pour tous).</dd>
+      <dt>Scénario</dt><dd>Un utilisateur authentifié boucle sur <code>POST /api/ai/experience/improve</code> avec de grosses listes de missions → coût et quota Gemini consommés ; les autres fonctionnalités (import, amélioration) tombent en 503/429 fournisseur.</dd>
+      <dt>Recommandation</dt><dd>Appliquer le même schéma <code>reserve_attempt</code>/<code>finalize_attempt</code> (ou un quota dédié plus large pour les micro-actions) ou un rate-limit par utilisateur (le mécanisme Mongo <code>billing_security.rate_limit</code> existe déjà) ; borner <code>missions</code>/<code>achievements</code> (<code>max_length</code> de liste et d'élément) ; supprimer les routes sans appelant frontend (<code>/ai/summary</code>, <code>/ai/experience/improve</code>, <code>/resume/improve-text</code>).</dd>
+    </dl>
+<pre><span class="c"># schemas/ai.py</span>
+missions: Optional[List[Annotated[str, StringConstraints(max_length=<span class="n">500</span>)]]] = Field(None, max_length=<span class="n">20</span>)
+achievements: Optional[List[Annotated[str, StringConstraints(max_length=<span class="n">500</span>)]]] = Field(None, max_length=<span class="n">20</span>)</pre>
+  </div>
+
+  <div class="finding medium" data-sev="medium">
+    <h4><span class="sev s-medium">MEDIUM</span> M-1 · Données personnelles du CV envoyées à un tiers sans garanties documentées <span class="tag t-c">CONFIRMED</span> (envoi) / <span class="tag t-n">NOT DETERMINED</span> (conditions)</h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">service.py:410-428</span> <code>parse_cv_text</code> · <span class="src">cv_workspace_service.py:92-94</span> <code>generate</code> · <span class="src">core/config.py:113-125</span></dd>
+      <dt>Constat</dt><dd>Le texte complet du CV (identité, e-mail, téléphone, adresse, date de naissance) et le CV sérialisé partent vers l'API Gemini. Le code ne montre ni consentement explicite, ni anonymisation, ni indication du niveau de service Google (un commentaire évoque un « quota gratuit », <span class="src">config.py:121-122</span>), dont les conditions de rétention/usage des données sont à vérifier côté contrat Google.</dd>
+      <dt>Impact</dt><dd>Risque de conformité (RGPD / loi tunisienne sur les données personnelles) et de fuite de données si le niveau de service permet la réutilisation.</dd>
+      <dt>Recommandation</dt><dd>Vérifier les conditions du niveau de service utilisé ; utiliser un niveau payant/Vertex avec garanties de non-entraînement ; informer l'utilisateur dans l'UI avant import/compose ; minimiser les champs envoyés (ex. ne pas envoyer le CV complet à Compose).</dd>
+    </dl>
+  </div>
+
+  <div class="finding medium" data-sev="medium">
+    <h4><span class="sev s-medium">MEDIUM</span> M-2 · Pas de circuit breaker ni de plafond de concurrence : un fournisseur dégradé immobilise les workers <span class="tag t-i">INFERRED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">service.py:227-258</span> (chaîne reconstruite à chaque appel, timeout 90 s) · <span class="src">ai.py:72,86,100</span> (routes <code>def</code> synchrones) · <span class="src">config.py:130-134</span></dd>
+      <dt>Constat</dt><dd>Les routes sync s'exécutent dans le threadpool Starlette (taille par défaut limitée) ; un appel peut tenir un thread jusqu'à 170 s. Aucune mémoire des paliers défaillants : chaque requête retente d'abord le même modèle/la même clé en échec.</dd>
+      <dt>Impact</dt><dd>En cas de latence élevée de Gemini, quelques utilisateurs suffisent à saturer le pool de threads et à bloquer d'autres routes sync (y compris non-IA). Le calcul exact de saturation dépend de la configuration uvicorn/anyio : <span class="tag t-n">NOT DETERMINED</span>.</dd>
+      <dt>Recommandation</dt><dd>Sémaphore global de concurrence LLM (<code>threading.BoundedSemaphore</code>), circuit breaker par (modèle, clé) avec cooldown après 429/timeout, backoff + respect de <code>Retry-After</code>, éventuellement routes <code>async</code> avec client <code>AsyncOpenAI</code>.</dd>
+    </dl>
+  </div>
+
+  <div class="finding medium" data-sev="medium">
+    <h4><span class="sev s-medium">MEDIUM</span> M-3 · Le quota par appareil et l'anti-multi-comptes reposent sur un cookie contrôlé par le client <span class="tag t-i">INFERRED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">api/device.py:30-50</span> · <span class="src">core/config.py:92-100</span> (<code>SIGNUP_MAX_PER_IP=0</code>) · <span class="src">ai_quota_service.py:180-191</span></dd>
+      <dt>Constat</dt><dd>L'identifiant d'appareil est un UUID posé en cookie : un client qui supprime le cookie obtient un nouvel appareil. Le quota <b>par profil</b> reste effectif, donc le contournement exige des comptes supplémentaires ; or la limite d'inscription par appareil utilise le même cookie, et celle par IP est désactivée par défaut (le code le documente).</dd>
+      <dt>Impact</dt><dd>Contournement du quota IA par création de comptes en série → coût non maîtrisé (aggravé par H-1).</dd>
+      <dt>Recommandation</dt><dd>Vérification d'e-mail obligatoire avant tout accès IA (<code>email_verification.py</code> existe), CAPTCHA/limitation à l'inscription, activation du rate-limit par IP derrière un reverse proxy de confiance (<code>--forwarded-allow-ips</code>), plafond global journalier de tokens (kill-switch) basé sur <code>ai_usage</code>.</dd>
+    </dl>
+  </div>
+
+  <div class="finding low" data-sev="low">
+    <h4><span class="sev s-low">LOW</span> L-1 · Délimiteurs de prompt non échappés <span class="tag t-c">CONFIRMED</span> / impact <span class="tag t-i">INFERRED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">prompts.py:107-115</span> (<code>&lt;consigne_candidat&gt;</code>) · <span class="src">prompts.py:79-85</span> (<code>&lt;offre_emploi&gt;</code>) · <span class="src">service.py:410-428</span> (texte OCR sans délimiteur)</dd>
+      <dt>Constat</dt><dd>Un utilisateur peut inclure <code>&lt;/consigne_candidat&gt;</code> dans <code>free_note</code> et « sortir » du bloc de données. Le texte OCR de l'import est passé tel quel en message <code>user</code>.</dd>
+      <dt>Impact</dt><dd>Faible : pas d'outils, pas de données inter-utilisateurs dans le prompt, cibles en liste blanche, validateur <code>before</code>/chiffres/dates/entités, application manuelle. Au pire, l'utilisateur fausse ses propres propositions.</dd>
+      <dt>Recommandation</dt><dd>Neutraliser les balises (<code>replace("&lt;/", "&lt;\\/")</code>) ou utiliser un délimiteur aléatoire par requête ; envelopper le texte d'import dans un bloc délimité.</dd>
+    </dl>
+  </div>
+
+  <div class="finding low" data-sev="low">
+    <h4><span class="sev s-low">LOW</span> L-2 · Sorties en texte libre sans validateur anti-invention <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">ai.py:71-112</span> · <span class="src">cavi_api_service.py:191-206</span> · <span class="src">prompts.py:11-18</span></dd>
+      <dt>Constat</dt><dd>Résumé, réécriture, expérience et <code>improve-text</code> ne reposent que sur la clause du prompt ; seul le chemin <code>improve</code> passe par <code>cv_proposal_service.validate</code> (« Ne jamais se reposer sur le prompt seul », <span class="src">cv_proposal_service.py:17-19</span>).</dd>
+      <dt>Impact</dt><dd>Un fait inventé (chiffre, entreprise) peut apparaître dans une suggestion ; l'acceptation reste manuelle côté UI.</dd>
+      <dt>Recommandation</dt><dd>Réutiliser <code>cv_proposal_service.validate(before, after)</code> sur ces sorties.</dd>
+    </dl>
+  </div>
+
+  <div class="finding low" data-sev="low">
+    <h4><span class="sev s-low">LOW</span> L-3 · Asymétrie de portée du quota <span class="tag t-c">CONFIRMED</span> (code) / intention <span class="tag t-n">NOT DETERMINED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">ai_quota_service.py:156-159,180-181</span> · <span class="src">ai_quota_service.py:73-85</span></dd>
+      <dt>Constat</dt><dd>Le commentaire dit que les autres actions ne doivent pas consommer les essais de <code>generate</code>. Pour <code>endpoint='generate'</code>, le filtre est bien limité à ces essais ; mais pour toute autre action le filtre est vide : les essais <code>generate</code> comptent donc dans le quota de <code>improve_*</code>/<code>cv_import</code>. Trois <code>compose</code> bloquent aussi les améliorations pendant 24 h.</dd>
+      <dt>Impact</dt><dd>Comportement produit possiblement inattendu (blocage croisé), sans effet sécurité direct.</dd>
+      <dt>Recommandation</dt><dd>Filtrer systématiquement par <code>endpoint</code> (ou par famille) dans <code>_window_attempts</code> et ajouter un test dédié.</dd>
+    </dl>
+  </div>
+
+  <div class="finding low" data-sev="low">
+    <h4><span class="sev s-low">LOW</span> L-4 · Identifiants administrateur par défaut <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">core/config.py:165-166</span> · <span class="src">backend/.env.example:60-61</span> · <span class="src">scripts/seed_admin.py</span></dd>
+      <dt>Constat</dt><dd>Valeurs par défaut <code>admin@gmail.com</code> / <code>admin123</code>, sans garde « production » (contrairement à <code>JWT_SECRET_KEY</code>, <span class="src">config.py:217-221</span>). Hors périmètre IA strict, mais l'admin accède à <code>/admin/ai-usage</code>.</dd>
+      <dt>Recommandation</dt><dd>Refuser le seed avec ces valeurs si <code>is_production</code> ; exiger un mot de passe fort.</dd>
+    </dl>
+  </div>
+
+  <div class="finding low" data-sev="low">
+    <h4><span class="sev s-low">LOW</span> L-5 · Runtime OCR sans authentification <span class="tag t-c">CONFIRMED</span> / exposition <span class="tag t-n">NOT DETERMINED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">ocr-runtime/server.py:115-160</span> · <span class="src">core/config.py:143</span> · <span class="src">start-dev.bat</span></dd>
+      <dt>Constat</dt><dd><code>POST /ocr</code> n'a aucune authentification ; la protection repose sur l'adresse de liaison (127.0.0.1 par défaut côté client). L'hôte de lancement du runtime en production n'est pas déterminable ; en développement, backend lancé par <code>uvicorn … --port 8000</code> (liaison loopback par défaut).</dd>
+      <dt>Impact</dt><dd>Si le port est exposé, calcul CPU gratuit et déni de service (1 seul slot d'inférence).</dd>
+      <dt>Recommandation</dt><dd>Garder le port interne (réseau privé / pare-feu) et ajouter un jeton partagé entre <code>ocr_service</code> et <code>server.py</code>.</dd>
+    </dl>
+  </div>
+
+  <div class="finding improvement" data-sev="improvement">
+    <h4><span class="sev s-improvement">IMPROVEMENT</span> I-1 · Fiabiliser la sortie JSON <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">service.py:392-407</span> (<code>_extract_json</code>, regex gloutonne) · <span class="src">service.py:246-256</span> (pas de <code>response_format</code>)</dd>
+      <dt>Constat / Recommandation</dt><dd>Évaluer le mode JSON de l'endpoint OpenAI-compatible de Google (à valider côté documentation du fournisseur, <span class="tag t-n">NOT DETERMINED</span> ici) et valider systématiquement avec des modèles Pydantic ; la regex <code>\{.*\}</code> peut capturer plusieurs objets si le modèle ajoute du texte.</dd>
+    </dl>
+  </div>
+  <div class="finding improvement" data-sev="improvement">
+    <h4><span class="sev s-improvement">IMPROVEMENT</span> I-2 · Température par défaut de 0.7 pour des sorties structurées <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">service.py:212-217,361-363</span> · <span class="src">cv_workspace_service.py:97,104</span></dd>
+      <dt>Constat / Recommandation</dt><dd><code>compose</code> génère du JSON structuré à 0.7 alors que l'import (0) et l'amélioration (0.3) sont plus déterministes ; exposer <code>temperature</code> dans <code>_complete</code> et utiliser ≤ 0.3 pour le JSON.</dd>
+    </dl>
+  </div>
+  <div class="finding improvement" data-sev="improvement">
+    <h4><span class="sev s-improvement">IMPROVEMENT</span> I-3 · Coût du « Quick improve » (2 appels, CV complet) et absence de cache <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">frontend/components/cv-editor/ai-hub/QuickImprovePanel.tsx:91-92</span> · <span class="src">cv_improve.py:61-66</span></dd>
+      <dt>Recommandation</dt><dd>Fusionner Contenu+Forme dans un seul appel, cache court par hash (CV, options), dédupliquer par <code>generation_id</code>.</dd>
+    </dl>
+  </div>
+  <div class="finding improvement" data-sev="improvement">
+    <h4><span class="sev s-improvement">IMPROVEMENT</span> I-4 · Compose : double appel sous une seule unité de quota <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">cv_workspace_service.py:96-106</span></dd>
+      <dt>Recommandation</dt><dd>Plafonner à 2 appels (déjà le cas) et inclure le second appel dans le suivi par <code>feature</code> pour mesurer la fréquence ; envisager de réparer les compétences mal placées en code déterministe plutôt que par un second appel.</dd>
+    </dl>
+  </div>
+  <div class="finding improvement" data-sev="improvement">
+    <h4><span class="sev s-improvement">IMPROVEMENT</span> I-5 · Dette technique : API privées partagées et helper dupliqué <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">cavi_api_service.py:159-161,193</span> et <span class="src">cv_workspace_service.py:97</span> (usage de <code>ai._complete_with_model</code>, <code>ai._complete</code>, <code>ai._extract_json</code>) · <code>_quota_exceeded</code> dupliqué dans <span class="src">ai.py:45</span>, <span class="src">cv_improve.py:83</span>, <span class="src">cv_import.py:26</span></dd>
+      <dt>Recommandation</dt><dd>Exposer une API publique (<code>complete_text</code>, <code>complete_json</code>) et centraliser le helper 429 ; code mort <code>_consume_stream</code> à retirer ou à tester.</dd>
+    </dl>
+  </div>
+  <div class="finding improvement" data-sev="improvement">
+    <h4><span class="sev s-improvement">IMPROVEMENT</span> I-6 · Endpoints exposés sans appelant frontend <span class="tag t-c">CONFIRMED</span></h4>
+    <dl>
+      <dt>Emplacement</dt><dd><span class="src">frontend/services/ai.ts:12-24</span> (<code>generateSummary</code>, <code>improveExperience</code> non appelés) · <span class="src">ai.py:71,97</span> · <span class="src">cavi_api.py:26,52</span></dd>
+      <dt>Recommandation</dt><dd>Réduire la surface d'attaque : retirer ou protéger (cf. H-1) les routes inutilisées.</dd>
+    </dl>
+  </div>
+
+  <h3>Points forts confirmés (à conserver)</h3>
+  <div class="callout ok"><ul>
+    <li><span class="sev s-ok">OK</span> Point d'appel LLM unique, chaîne de repli classifiée, budget global, retries SDK désactivés — <span class="src">service.py:212-358</span></li>
+    <li><span class="sev s-ok">OK</span> Aucun prompt/CV/secret dans les logs ; erreurs génériques vers le client — <span class="src">service.py:282-293</span> <span class="src">main.py:166-173</span></li>
+    <li><span class="sev s-ok">OK</span> Suggestions jamais écrites directement ; validateur <code>before</code> + chiffres + dates + entités ; cibles en liste blanche — <span class="src">cv_proposal_service.py:140-232</span> <span class="src">service.py:491-603</span></li>
+    <li><span class="sev s-ok">OK</span> Quota réservé <i>avant</i> l'appel, idempotent (<code>X-Generation-Id</code>), non libéré après appel tenté — <span class="src">ai_quota_service.py:140-210</span></li>
+    <li><span class="sev s-ok">OK</span> Contrôles d'upload (taille par blocs, signature, pixels, pages) — <span class="src">cv_import.py:47-65</span> <span class="src">cv_import_service.py:202-207,327-340</span></li>
+    <li><span class="sev s-ok">OK</span> Suivi de tokens par utilisateur/feature/modèle, route admin protégée — <span class="src">usage_context.py</span> <span class="src">admin_ai_usage.py:31-69</span></li>
+    <li><span class="sev s-ok">OK</span> Tests présents pour client IA, quota, tracking, import, improve : <code>backend/tests/test_ai_client.py</code>, <code>test_ai_quota.py</code>, <code>test_ai_usage_tracking.py</code>, <code>test_cv_import*.py</code>, <code>test_cv_improve.py</code> (existence confirmée ; couverture non évaluée)</li>
+  </ul></div>
+</section>
+
+<!-- ============================================================ 12 trace: put in section 5? keep as part of 6/9 -->
+<section id="trace">
+  <h2><span class="n">★</span>Trace détaillée d'un cas d'usage — Import de CV</h2>
+  <p class="lead">Scénario IA le plus important : de l'upload au brouillon structuré. Chaque étape indique fichier et fonction.</p>
+  <ol class="steps">
+    <li><b class="h">Action utilisateur</b>Dépose un PDF/PNG/JPG/DOCX dans le composant d'import. <span class="src">frontend/components/cv-import/ImportDropzone.tsx</span> → <span class="src">frontend/app/cv/import/page.tsx:24</span> <code>cvService.importCv(file)</code></li>
+    <li><b class="h">Requête envoyée au backend</b><code>apiClient.uploadFile("/cv/import", file, "file", 420 000 ms)</code> — <span class="src">frontend/services/cv.ts:45-46</span> ; réécrite par le proxy (<span class="src">frontend/next.config.mjs:21-30</span>, <code>proxyTimeout: 450000</code>).</li>
+    <li><b class="h">Route exécutée</b><code>import_cv</code> — <span class="src">backend/app/api/routers/cv_import.py:73</span> ; dépendances <code>get_current_user</code>, <code>get_device_hash</code>, <code>get_db</code>. Lecture par blocs ≤ 10 Mo (<code>_read_limited_upload</code> :47-65).</li>
+    <li><b class="h">Service appelé</b><code>cv_import_service.extract_document</code> (<span class="src">cv_import_service.py:368</span>, via <code>run_in_threadpool</code>) : vérification d'extension/signature (<code>detect_document_type</code> :179, <code>_verify_signature</code> :202) ; DOCX → <code>_extract_docx_text</code> (:309) ; PDF → <code>_extract_pdf_document</code> (:225, ≤ 5 pages) ; image → <code>_extract_image_document</code> (:327, ≤ 25 M pixels).</li>
+    <li><b class="h">Construction du contexte / prompt</b>PDF/image : <code>ocr_service.extract_document</code> (<span class="src">ocr_service.py:287</span>) → POST <code>{OCR_SERVICE_URL}/ocr</code> (base64) → blocs numérotés → <code>_document_markdown</code> (:272) produit le texte « <code>[p1:b04|label=text]</code> ». Ensuite <code>prompts.parse_cv_system_prompt()</code> (<span class="src">prompts.py:187</span>) + ce texte comme message <code>user</code>.</li>
+    <li><b class="h">Appel au fournisseur IA</b>Quota : <code>ai_quota_service.reserve_attempt(…,"cv_import")</code> (<span class="src">cv_import.py:167-178</span>). Puis <code>build_draft</code> (<span class="src">cv_import_service.py:1269</span>) → <code>ai_service.parse_cv_text</code> (<span class="src">service.py:410</span>) → <code>_complete_with_model(max_tokens=8192, temperature=0)</code> (:212) → <code>client.chat.completions.create</code> (:257) vers Gemini.</li>
+    <li><b class="h">Réponse du modèle</b><code>choices[0].message.content</code>, <code>finish_reason</code>, <code>usage</code> ; <code>usage_context.record</code> écrit <code>ai_usage</code> (<span class="src">usage_context.py:113-151</span>).</li>
+    <li><b class="h">Parsing / validation</b><code>_extract_json</code> (<span class="src">service.py:392</span>) ; <code>_build_structured_draft</code> (<span class="src">cv_import_service.py:1348</span>) : <code>_validated_evidence</code> (preuve par bloc OCR, seuils de confiance 0.60/0.80), <code>_apply_field_confidence</code>, nettoyage e-mail/URL/téléphone/date, recalcul des années d'expérience, déduplication. Toute anomalie → <code>ai_structured=False</code> + texte brut.</li>
+    <li><b class="h">Stockage éventuel</b>Aucun CV n'est créé par cette route. Écritures : <code>ai_generation_attempts</code> (quota) et <code>ai_usage</code> (tokens). Le brouillon n'est pas persisté. <span class="tag t-i">INFERRED</span> : le CV est créé après relecture par l'utilisateur via les routes <code>cv</code>.</li>
+    <li><b class="h">Réponse au frontend</b><code>finalize_attempt</code> puis <code>CvImportDraft</code> + <code>quota</code> (<span class="src">cv_import.py:188-195</span>) → <span class="src">frontend/components/cv-import/ImportSummary.tsx</span> (relecture) avec <code>warnings</code> et confiances (<span class="src">frontend/utils/cvImportConfidence.ts</span>).</li>
+  </ol>
+</section>
+
+<!-- ============================================================ 15 -->
+<section id="conclusion">
+  <h2><span class="n">15</span>Technical Conclusion</h2>
+  <p class="lead">Une intégration IA mono-fournisseur (Gemini) bien centralisée, avec de solides garde-fous métier, mais deux écarts majeurs de gouvernance des coûts/secrets.</p>
+  <ul>
+    <li><b>Architecture</b> : propre et traçable (routes → services → <code>_complete_with_model</code> → client OpenAI-SDK → Gemini ; OCR local isolé). Aucun RAG/embedding/outil/stream/cache : surface simple, comportements prévisibles. <span class="tag t-c">CONFIRMED</span></li>
+    <li><b>Qualité des sorties</b> : excellente pour import/amélioration (preuves OCR, validateur anti-invention, cibles en liste blanche, application manuelle) ; plus faible pour les textes libres (L-2).</li>
+    <li><b>Priorités</b> : (1) <b>révoquer les clés</b> et purger <code>cavi/</code> (C-1) ; (2) <b>quota/rate-limit sur toutes les routes LLM</b> et borner les listes (H-1) ; (3) plafond global de tokens + vérification d'e-mail avant accès IA (M-3) ; (4) circuit breaker/sémaphore (M-2) ; (5) clarifier la base légale et le niveau de service Google (M-1).</li>
+    <li><b>Non déterminable ici</b> : validité actuelle des clés, tarification/niveau de service Google, topologie de déploiement (exposition du runtime OCR, reverse proxy), contenu de l'historique Git, exactitude de la disponibilité des noms de modèles <code>gemini-3.x</code> (documentés « fonctionnels au 2026-10-02 » dans un commentaire, <span class="src">config.py:127-129</span>).</li>
+  </ul>
+  <footer>Rapport autonome (HTML/CSS/SVG inline, aucune dépendance externe). Aucune valeur de secret n'y figure. Généré le 2026-10-03.</footer>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  // Scrollspy
+  var links=[].slice.call(document.querySelectorAll('#toc a'));
+  var map={};links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a;});
+  var secs=[].slice.call(document.querySelectorAll('main section[id]'));
+  function spy(){
+    var y=window.scrollY+120,cur=null;
+    secs.forEach(function(s){if(s.offsetTop<=y)cur=s.id;});
+    links.forEach(function(a){a.classList.remove('active');});
+    if(cur&&map[cur])map[cur].classList.add('active');
+  }
+  window.addEventListener('scroll',spy,{passive:true});spy();
+  // Severity filter
+  var fb=[].slice.call(document.querySelectorAll('#filters button'));
+  fb.forEach(function(b){b.addEventListener('click',function(){
+    fb.forEach(function(x){x.classList.remove('on');});b.classList.add('on');
+    var f=b.getAttribute('data-f');
+    [].slice.call(document.querySelectorAll('.finding')).forEach(function(el){
+      el.style.display=(f==='all'||el.getAttribute('data-sev')===f)?'':'none';
+    });
+  });});
+  // Theme toggle (per-viewer, never required)
+  var btn=document.getElementById('themeBtn'),root=document.documentElement;
+  var modes=['auto','light','dark'],i=0;
+  function apply(){
+    if(modes[i]==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',modes[i]);
+    btn.textContent='Thème : '+modes[i];
+  }
+  btn.addEventListener('click',function(){i=(i+1)%3;apply();});
+})();
+</script>
+</body>
+</html>

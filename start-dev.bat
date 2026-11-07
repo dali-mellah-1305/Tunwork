@@ -14,7 +14,7 @@ echo   - MongoDB doit deja tourner (service natif Windows,
 echo     ou "docker compose up -d mongo")
 echo.
 
-echo [1/3] Runtime OCR PaddleOCR (http://127.0.0.1:8080)...
+echo [1/3] Runtime OCR PaddleOCR PP-OCRv5 CPU (http://127.0.0.1:8080)...
 start "AI CV Generator - PaddleOCR" cmd /k "%~f0" ocr
 
 echo [2/3] Backend FastAPI (http://127.0.0.1:8000)...
@@ -26,9 +26,9 @@ start "AI CV Generator - Frontend" cmd /k "%~f0" frontend
 echo.
 echo Les trois services demarrent chacun dans leur propre fenetre.
 echo.
-echo Note : le runtime PaddleOCR charge son modele au demarrage et met
-echo environ une minute avant de repondre. Tant qu'il n'est pas pret,
-echo l'import d'un CV renvoie une erreur 503 (service OCR indisponible).
+echo Note : le runtime PaddleOCR charge ses modeles au demarrage (quelques
+echo secondes en PP-OCRv5). Tant qu'il n'est pas pret, l'import d'un CV
+echo scanne ou d'une image echoue (service OCR indisponible).
 echo.
 echo Appuyez sur une touche pour fermer cette fenetre.
 echo Les trois autres fenetres restent ouvertes.
@@ -48,8 +48,6 @@ goto :eof
 
 :run_ocr
 cd /d "%~dp0ocr-runtime"
-rem Seuil memoire abaisse : le defaut de start.ps1 (2048 Mio) n'est jamais
-rem atteint sur ce poste 8 Gio en cours de dev, alors que le chargement
-rem PaddleOCR a ete observe comme fonctionnel bien en dessous.
-powershell -ExecutionPolicy Bypass -File ".\start.ps1" -MinimumAvailableMemoryMB 400
+rem Moteur et device : ocr-runtime\runtime_config.yaml (PP-OCRv5 CPU par defaut).
+powershell -ExecutionPolicy Bypass -File ".\start.ps1"
 goto :eof

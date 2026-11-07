@@ -76,7 +76,7 @@ Quatre processus séparés, chacun avec sa propre responsabilité et son propre 
         ┌────────────────────┐  │      └─────────────┘
         │  OCR-RUNTIME       │  │
         │  PaddleOCR (CPU)   │  │  HTTPS (API OpenAI-compatible)
-        │  PP-OCRv5 Mobile   │  │
+        │  PaddleOCR-VL-1.5   │  │
         │  Paddle · PyMuPDF  │  ▼
         │  :8080             │   LLM : Baseten → NVIDIA → Gemini
         └────────────────────┘   (chaîne de repli, §4)
@@ -90,12 +90,13 @@ Quatre processus séparés, chacun avec sa propre responsabilité et son propre 
 |---|---|---|
 | **frontend/** | UI, éditeur, prévisualisation, proxy `/api/*` | — |
 | **backend/** | API REST, auth, orchestration métier, persistance | — |
-| **ocr-runtime/** | OCR pur (image/PDF → lignes + bbox) | PaddlePaddle + PaddleOCR pèsent plusieurs centaines de Mo et bloquent le rechargement à chaud du backend ; l'isolation garde le backend léger et redémarrable en une seconde |
+| **ocr-runtime/** | OCR et layout (image/PDF → blocs + bbox) | PaddlePaddle + PaddleOCR pèsent plusieurs centaines de Mo et bloquent le rechargement à chaud du backend ; l'isolation garde le backend léger et redémarrable en une seconde |
 | **MongoDB** | `users`, `cvs`, `cv_versions`, `job_offers`, `scraping_runs`, `admin_notifications`, `counters` | Schéma de CV très imbriqué et évolutif (7 sections répétables + sections libres) |
 
 **Le backend ne contient ni PaddlePaddle ni PaddleOCR** : il dialogue avec l'OCR en HTTP
-(`services/ocr_service.py`) et reconstruit lui-même l'ordre de lecture depuis les bbox
-(`services/ocr_layout.py`).
+(`services/ocr_service.py`). Les blocs, leur ordre de lecture et leurs bbox sont fournis
+nativement par le moteur PaddleOCR-VL-1.5 ; `services/ocr_layout.py` est un reste LEGACY
+(contrat PP-OCRv5 « lignes »), non atteint par le runtime actuel.
 
 ---
 
@@ -135,8 +136,8 @@ l'orchestration passe par des **Contexts React + hooks maison** (§5.1).
 
 | Techno | Version | Note |
 |---|---|---|
-| PaddleOCR | 3.7.0 | Pipeline **PP-OCRv5 Mobile** : détection + reconnaissance **latine** (`fr`, `en`, ...) |
-| PaddlePaddle | 3.3.1 (CPU) | Dernière roue Windows cp39 disponible ; **jamais de roue CUDA** ici |
+| PaddleOCR | 3.7.0 + doc-parser | Explicit PaddleOCRVL v1.5, multilingual layout |
+| PaddlePaddle | 3.3.1 (CPU default) | GPU requires a compatible separate installation |
 | PyMuPDF | 1.26.4 | Rasterisation PDF → image (pas de dépendance binaire poppler) |
 | FastAPI + uvicorn + PyYAML | — | Serveur HTTP du runtime, config dans `runtime_config.yaml` |
 
@@ -182,13 +183,17 @@ bug local **ne rebascule jamais** — sinon la même erreur serait payée trois 
 
 | Modèle | Rôle |
 |---|---|
-| **PP-OCRv5_mobile_det** (PaddleOCR) | Détection des zones de texte, retourne des boîtes englobantes |
-| **latin_PP-OCRv5_mobile_rec** (PaddleOCR) | Reconnaissance du texte de chaque boîte (alphabet latin) |
-| Deskew (`preprocessing.py`) | Redressement, appliqué aux PDF comme aux images |
+| **PP-DocLayoutV3** | Layout: columns, headings, tables and text blocks |
+| **PaddleOCR-VL-1.5-0.9B** | Multilingual visual document recognition |
+| Deskew (`preprocessing.py`) | Conditional image preprocessing |
 
-PaddleOCR (pipeline PP-OCRv5 Mobile) ne fait **que** détection + reconnaissance ligne par ligne : la
-reconstruction des colonnes, des blocs et de l'ordre de lecture est faite côté backend par
-`services/ocr_layout.py`.
+The isolated runtime preserves native block labels and reading order. The
+backend passes these identified blocks to the existing extraction LLM,
+normalizes and validates the candidate data, and returns `CvImportDraft`.
+All PDFs use VL layout analysis; DOCX keeps native extraction. See
+[installation and configuration](ocr-runtime/README.md). Dates retain their
+source precision; the existing storage adapter uses an ISO date plus a
+precision field, which prevents the UI from displaying invented components.
 
 ### 4.3 Modèles de matching (sans LLM)
 
@@ -258,7 +263,7 @@ app/          pages fines, composition pure — aucune logique métier
 **Patterns appliqués :**
 
 - **Client HTTP unique** (`services/apiClient.ts`) — tout `fetch` y passe. Point unique pour les
-  timeouts différenciés (30 s standard / 200 s IA / 420 s import / 45 s export), la détection
+  timeouts différenciés (30 s standard / 200 s IA / 870 s import / 45 s export), la détection
   hors-ligne, la classe `ApiError` (status + erreurs par champ) et les messages contextualisés
   502/503/504/413. `credentials: "include"` : **aucun token ne transite par JavaScript**.
 - **Provider + hook gardien** — `AuthContext`, `CvEditorContext`, `ToastContext`, chacun avec son
@@ -346,7 +351,7 @@ tué en plein vol (index partiel unique par source).
 **Proxy same-origin plutôt que CORS navigateur.**
 Le frontend appelle `/api/*` sur sa propre origine ; Next.js réécrit vers le backend. Le cookie
 httpOnly fonctionne sans `SameSite=None`, et aucun préflight CORS n'est nécessaire depuis le
-navigateur. Le `proxyTimeout` est porté à **450 s** — au-dessus du timeout client (420 s), pour que
+navigateur. Le `proxyTimeout` est porté à **900 s** — au-dessus du timeout client (870 s, lui-même > OCR max 660 s + budget IA 170 s), pour que
 ce soit le client qui abandonne avec un message clair, plutôt que le proxy avec un 500 opaque.
 
 ---
@@ -400,7 +405,7 @@ AI_Cv_Genarator/
 
 ### Prérequis
 
-- **Python 3.9** (contrainte du runtime OCR : dernières roues Windows cp39 pour paddlepaddle/PyMuPDF)
+- **Python >= 3.10** pour le runtime PaddleOCR-VL-1.5
 - **Node.js 18+**
 - **MongoDB 7** — via Docker (`docker compose up -d mongo`) ou service natif
 - Au moins **une clé LLM** parmi `BASETEN_API_KEY`, `AI_API_KEY` (NVIDIA), `GEMINI_API_KEY`

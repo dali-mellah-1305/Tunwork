@@ -2,16 +2,17 @@ import { ApiError, type ApiErrorBody } from "@/types";
 
 const DEFAULT_TIMEOUT_MS = 30000;
 // Les appels IA simples (resume, reecriture, amelioration d'experience)
-// traversent une chaine de secours cote backend (Baseten -> NVIDIA -> Gemini,
-// voir ai/service.py::_build_attempt_chain) : chaque palier peut consommer
-// jusqu'a AI_TIMEOUT_SECONDS/GEMINI_TIMEOUT_SECONDS (90s chacun, core/config.py)
-// avant de basculer au suivant. Pire cas reel : ~180s (NVIDIA indisponible +
-// Gemini en dernier recours). Une marge trop courte ici fait echouer cote
-// client une requete que le backend aurait fini par honorer.
+// passent par Gemini cote backend (GEMINI_MODEL puis GEMINI_FALLBACK_MODELS,
+// voir ai/service.py::_build_attempt_chain) : chaque modele peut consommer
+// jusqu'a GEMINI_TIMEOUT_SECONDS (90s, core/config.py) avant de basculer au
+// suivant. Pire cas avec un repli : ~180s. Une marge trop courte ici fait
+// echouer cote client une requete que le backend aurait fini par honorer.
 export const AI_TIMEOUT_MS = 200000;
-// L'import de CV peut en plus passer par l'OCR (PDF scanne, image) avant la
-// structuration IA : la latence cumulee peut depasser AI_TIMEOUT_MS.
-export const CV_IMPORT_TIMEOUT_MS = 420000;
+// L'import de CV est un job de fond borne cote backend a
+// CV_IMPORT_TIMEOUT_SECONDS (120 s), qui passe lui-meme en erreur "timeout" :
+// cette valeur n'est que le filet du polling (services/cv.ts::importCv) si le
+// serveur ne repond plus, avec une marge pour la file d'attente et le reseau.
+export const CV_IMPORT_TIMEOUT_MS = 150000;
 // Le PDF/PNG/JPEG passe par un navigateur headless cote backend (navigation
 // + rendu + capture, voir services/cv_export_service.py). Depuis la boucle de
 // validation "une page" (_render_via_browser), ce n'est plus UN rendu mais

@@ -1,3 +1,6 @@
+> **Document historique** (migration PP-OCRv5, 2026-09). Le moteur actuel est **PaddleOCR-VL-1.5** :
+> voir `ocr-runtime/README.md` et `ocr_audit.html`. Les mesures et choix ci-dessous concernent l'ancien moteur.
+
 # Import d'un ancien CV — passage à PaddleOCR PP-OCRv5 Mobile
 
 Spécification de travail. Objectif : importer un ancien CV (PNG / JPEG / PDF **uniquement**), en
