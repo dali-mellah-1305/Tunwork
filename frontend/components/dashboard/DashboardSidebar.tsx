@@ -40,6 +40,16 @@ const NAV_ITEMS = [
     ),
   },
   {
+    href: "/dashboard/letters",
+    label: "Lettres de motivation",
+    icon: (
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="3" y="4.5" width="14" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="m3.5 5.5 6.5 5 6.5-5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
     href: "/dashboard/profile",
     label: "Mon profil",
     icon: (
@@ -52,7 +62,7 @@ const NAV_ITEMS = [
 ];
 
 NAV_ITEMS.push({ href: "/dashboard/subscription", label: "Abonnement", icon: <span aria-hidden="true">◇</span> });
-const [MES_CV_ITEM, OFFRES_ITEM, PROFILE_ITEM, SUBSCRIPTION_ITEM] = NAV_ITEMS;
+const [MES_CV_ITEM, OFFRES_ITEM, LETTERS_ITEM, PROFILE_ITEM, SUBSCRIPTION_ITEM] = NAV_ITEMS;
 
 function genericErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Une erreur est survenue. Merci de réessayer.";
@@ -115,6 +125,7 @@ export function DashboardSidebar() {
         {navLink(MES_CV_ITEM)}
         {actions}
         {navLink(OFFRES_ITEM)}
+        {navLink(LETTERS_ITEM)}
         {navLink(PROFILE_ITEM)}
         {navLink(SUBSCRIPTION_ITEM)}
       </div>

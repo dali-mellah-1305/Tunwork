@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/types";
 import { validateLoginForm } from "@/utils/validation";
 import { billingReturn } from "@/utils/billing";
+import { letterReturn } from "@/utils/coverLetter";
 import { OAuthButtons, type ProfileType } from "@/components/auth/OAuthButtons";
 
 export default function LoginPage() {
@@ -28,7 +29,7 @@ function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const resume = billingReturn(searchParams.get("next"));
+  const resume = billingReturn(searchParams.get("next")) ?? letterReturn(searchParams.get("next"));
   const justRegistered = searchParams.get("registered") === "1";
   const justResetPassword = searchParams.get("reset") === "1";
 

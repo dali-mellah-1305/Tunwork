@@ -26,6 +26,7 @@ from app.api.routers import (
     admin_scraping_router,
     ai_router,
     auth_router,
+    cover_letters_router,
     oauth_router,
     cv_import_router,
     cv_improve_router,
@@ -198,6 +199,7 @@ app.include_router(cv_templates_router, prefix=settings.API_PREFIX)
 app.include_router(cv_versions_router, prefix=settings.API_PREFIX)
 app.include_router(cv_improve_router, prefix=settings.API_PREFIX)
 app.include_router(ai_router, prefix=settings.API_PREFIX)
+app.include_router(cover_letters_router, prefix=settings.API_PREFIX)
 app.include_router(cv_import_router, prefix=settings.API_PREFIX)
 app.include_router(admin_router, prefix=settings.API_PREFIX)
 app.include_router(admin_ai_usage_router, prefix=settings.API_PREFIX)

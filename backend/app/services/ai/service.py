@@ -153,6 +153,25 @@ def _fallback_reason(exc: Exception) -> Optional[str]:
 _MODEL_LEVEL_REASONS = (
     {"provider_server_error", "model_unavailable"} | _TOKEN_LIMIT_ERROR_CODES | _MODEL_UNAVAILABLE_ERROR_CODES
 )
+# Pannes du modele lui-meme (surcharge, indisponibilite) qui declenchent une mise a l'ecart temporaire. Les limites
+# de tokens en sont exclues : elles dependent de la requete, pas de la sante du modele.
+_COOLDOWN_REASONS = {"provider_server_error", "model_unavailable"} | _MODEL_UNAVAILABLE_ERROR_CODES
+
+# modele -> instant (time.monotonic) jusqu'auquel il est ecarte. Etat du processus : volontairement non partage.
+_model_cooldowns: Dict[str, float] = {}
+
+
+def _start_cooldown(model: str) -> None:
+    seconds = settings.GEMINI_MODEL_COOLDOWN_SECONDS
+    if seconds > 0:
+        _model_cooldowns[model] = time.monotonic() + seconds
+
+
+def _models_in_cooldown(models: List[str]) -> set:
+    """Modeles encore ecartes parmi `models` ; jamais tous (sinon aucun appel ne serait tente)."""
+    now = time.monotonic()
+    cooling = {model for model in set(models) if _model_cooldowns.get(model, 0.0) > now}
+    return set() if cooling >= set(models) else cooling
 
 
 def _is_fallback_worthy(exc: Exception) -> bool:
@@ -262,7 +281,7 @@ def _complete_with_model(
     # repetes sur chaque cle). Seules les pannes de CLE (429, 401/403) passent
     # a la cle suivante du meme modele. Un timeout ou une erreur reseau
     # essaie aussi la cle suivante, dans la limite du budget total.
-    skipped_models: set = set()
+    skipped_models: set = _models_in_cooldown([tier.model for tier in chain])
 
     def _following(attempt_index: int) -> Tuple[Optional[_Tier], Optional[str]]:
         following = next((t for t in chain[attempt_index + 1:] if t.model not in skipped_models), None)
@@ -310,6 +329,8 @@ def _complete_with_model(
                 fallback_reason = "key_rejected"
             if fallback_reason in _MODEL_LEVEL_REASONS:
                 skipped_models.add(tier.model)
+                if fallback_reason in _COOLDOWN_REASONS:
+                    _start_cooldown(tier.model)
                 next_tier, next_label = _following(attempt)
                 is_last_attempt = next_tier is None
             if not is_last_attempt and fallback_reason is not None:
@@ -412,9 +433,15 @@ def _complete_with_model(
     raise AIServiceUnavailableError("Le service IA est momentanement indisponible.") from last_exc
 
 
-def _complete(system_prompt: str, user_content: str, max_tokens: int = 1024, temperature: float = 0.7) -> str:
+def _complete(
+    system_prompt: str,
+    user_content: str,
+    max_tokens: int = 1024,
+    temperature: float = 0.7,
+    **extra_create_kwargs: Any,
+) -> str:
     content, _model = _complete_with_model(
-        system_prompt, user_content, max_tokens=max_tokens, temperature=temperature
+        system_prompt, user_content, max_tokens=max_tokens, temperature=temperature, **extra_create_kwargs
     )
     return content
 
@@ -469,13 +496,23 @@ def complete_text(system_prompt: str, user_content: str, *, max_tokens: int = 10
 
 
 def complete_json(
-    system_prompt: str, user_content: str, *, max_tokens: int, temperature: float = 0.7
+    system_prompt: str,
+    user_content: str,
+    *,
+    max_tokens: int,
+    temperature: float = 0.7,
+    **extra_create_kwargs: Any,
 ) -> Dict[str, Any]:
     """API publique : reponse JSON (objet) via la chaine canonique.
 
-    Leve `AIServiceUnavailableError` si la reponse n'est pas un objet JSON.
+    `extra_create_kwargs` (ex. `response_format`, `reasoning_effort`) est transmis tel quel
+    au fournisseur. Leve `AIServiceUnavailableError` si la reponse n'est pas un objet JSON.
     """
-    return _extract_json(_complete(system_prompt, user_content, max_tokens=max_tokens, temperature=temperature))
+    return _extract_json(
+        _complete(
+            system_prompt, user_content, max_tokens=max_tokens, temperature=temperature, **extra_create_kwargs
+        )
+    )
 
 
 def _parse_cv_request_options() -> Dict[str, Any]:

@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from pymongo import ReturnDocument
 from pymongo.database import Database
 
-from app.models_mongo.job_offer import ACTIVE_STATUS, JobOffer
+from app.models_mongo.job_offer import ACTIVE_STATUS, EXPIRED_STATUS, JobOffer
 from app.schemas.job_offer import JobOfferUpdate
 from app.services.scraping.normalizer import html_to_text
 from app.services.scraping.sanitize import sanitize_html
@@ -92,6 +92,18 @@ def list_offers_public(
 
 def get_offer_public(db: Database, offer_id: int) -> JobOffer:
     document = db.job_offers.find_one({"_id": offer_id, "status": ACTIVE_STATUS})
+    if document is None:
+        raise JobOfferNotFoundError(offer_id)
+    return JobOffer.from_document(document)
+
+
+def get_offer_for_application(db: Database, offer_id: int) -> JobOffer:
+    """Offre utilisable pour une candidature : `ACTIVE` ou `EXPIRED`, jamais `INACTIVE` (masquee par un admin).
+
+    Un candidat peut encore vouloir ecrire pour une offre dont la date limite est depassee (candidature
+    spontanee a la meme entreprise) : l'interface l'en avertit, le backend ne bloque pas.
+    """
+    document = db.job_offers.find_one({"_id": offer_id, "status": {"$in": [ACTIVE_STATUS, EXPIRED_STATUS]}})
     if document is None:
         raise JobOfferNotFoundError(offer_id)
     return JobOffer.from_document(document)

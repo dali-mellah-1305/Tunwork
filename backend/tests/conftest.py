@@ -58,7 +58,9 @@ def _disable_real_external_llm_calls(monkeypatch) -> Generator[None, None, None]
     from app.services.ai import service as ai_service
 
     monkeypatch.setattr(ai_service, "get_gemini_clients", lambda: ())
+    ai_service._model_cooldowns.clear()  # etat du processus : jamais d'un test a l'autre
     yield
+    ai_service._model_cooldowns.clear()
 
 
 @pytest.fixture

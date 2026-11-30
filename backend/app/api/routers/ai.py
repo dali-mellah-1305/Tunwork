@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from pymongo.database import Database
 
+from app.api.ai_errors import ai_unavailable as _unavailable, quota_exceeded as _quota_exceeded
 from app.api.billing_security import rate_limit
 from app.api.deps import get_current_user
 from app.core.config import settings
@@ -41,34 +42,6 @@ def text_rate_limit(db: Database, user: User) -> None:
     """Debit borne des appels IA "texte court" (budget partage entre toutes ces routes)."""
     if settings.AI_TEXT_RATE_LIMIT_PER_MINUTE > 0:
         rate_limit(db, "ai-text:{0}".format(user.id), settings.AI_TEXT_RATE_LIMIT_PER_MINUTE, 60)
-
-
-def _unavailable() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="Le service IA est momentanément indisponible.",
-    )
-
-
-def _quota_exceeded(state: ai_quota_service.QuotaState) -> HTTPException:
-    """429 : quota profil et/ou appareil epuise. Compose AVANT tout appel IA (3_Essaies.md section G)."""
-    quota = QuotaRead.from_state(state)
-    headers = None
-    if quota.next_available_at is not None:
-        local_time = quota.next_available_at.astimezone().strftime("%H:%M")
-        message = (
-            "Limite de génération atteinte. Votre prochaine génération sera "
-            "disponible à partir de {0}.".format(local_time)
-        )
-        retry_after = max(1, int((quota.next_available_at - datetime.now(timezone.utc)).total_seconds()))
-        headers = {"Retry-After": str(retry_after)}
-    else:
-        message = "Limite de génération atteinte. Réessayez dans quelques instants."
-    return HTTPException(
-        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail={"message": message, "reason": "RATE_LIMIT_REACHED", "quota": quota.model_dump(mode="json")},
-        headers=headers,
-    )
 
 
 @router.get("/status", response_model=AiStatus, summary="Etat du service IA")

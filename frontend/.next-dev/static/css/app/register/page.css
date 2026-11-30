@@ -1,0 +1,443 @@
+/*!*********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/auth/AuthLayout.module.css ***!
+  \*********************************************************************************************************************************************************************************************************************************************************************************/
+.AuthLayout_wrapper__C8lBX {
+  min-height: calc(100vh - var(--header-height));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  background: radial-gradient(circle at 50% 0%, var(--color-accent-surface) 0%, var(--color-paper) 55%);
+}
+
+/*!*************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Logo.module.css ***!
+  \*************************************************************************************************************************************************************************************************************************************************************************/
+.Logo_logo__xc4SQ {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.Logo_mark__FU8vI {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--color-accent);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+
+.Logo_name__VvC_B {
+  font-weight: 800;
+  font-size: 17px;
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+}
+
+/*!*******************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/auth/AuthCard.module.css ***!
+  \*******************************************************************************************************************************************************************************************************************************************************************************/
+.AuthCard_card__whYrx {
+  width: 100%;
+  max-width: 440px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 40px;
+  animation: AuthCard_cardFadeUp__8y_nI 0.4s ease both;
+}
+
+.AuthCard_header__HT3al {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.AuthCard_title__zIwL6 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.AuthCard_subtitle___Dd_u {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.AuthCard_form__rFRyM {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.AuthCard_footerText__M9lLU {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.AuthCard_footerText__M9lLU a {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.AuthCard_footerText__M9lLU a:hover {
+  color: var(--color-accent-hover);
+}
+
+@keyframes AuthCard_cardFadeUp__8y_nI {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .AuthCard_card__whYrx {
+    padding: 28px 20px;
+  }
+}
+
+/*!***************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/auth/PasswordStrength.module.css ***!
+  \***************************************************************************************************************************************************************************************************************************************************************************************/
+.PasswordStrength_wrapper__3cgB_ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.PasswordStrength_track__e1CTj {
+  flex: 1 1;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  overflow: hidden;
+}
+
+.PasswordStrength_fill__7hcjm {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.PasswordStrength_label__LwW9V {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 44px;
+  text-align: right;
+}
+
+.PasswordStrength_fillWeak__69aZf {
+  background: var(--color-danger);
+}
+
+.PasswordStrength_fillMedium__LDKAf {
+  background: #c9971f;
+}
+
+.PasswordStrength_fillStrong__j7kMD {
+  background: var(--color-accent);
+}
+
+.PasswordStrength_labelWeak__GmaAP {
+  color: var(--color-danger);
+}
+
+/* #a87814 (previous value) measured 3.92:1 on white, below WCAG AA (4.5:1)
+   for 12px text. #966400 clears it at ~5.10:1. */
+.PasswordStrength_labelMedium__7gjuz {
+  color: #966400;
+}
+
+.PasswordStrength_labelStrong__I4dn2 {
+  color: var(--color-accent-strong);
+}
+
+/*!***************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Button.module.css ***!
+  \***************************************************************************************************************************************************************************************************************************************************************************/
+.Button_button__96uC6 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.Button_button__96uC6:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.Button_button__96uC6:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.Button_primary__6_Dls {
+  background: var(--color-accent);
+  color: var(--color-accent-on);
+}
+
+.Button_primary__6_Dls:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.Button_primary__6_Dls:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Button_secondary__uuOdH {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+
+.Button_secondary__uuOdH:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_ghost__gZqlA {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: transparent;
+}
+
+.Button_ghost__gZqlA:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_fullWidth__MEYBG {
+  width: 100%;
+}
+
+.Button_small__pgXYR {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/*!****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Spinner.module.css ***!
+  \****************************************************************************************************************************************************************************************************************************************************************************/
+.Spinner_spinner__lWskE {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  animation: Spinner_localSpin__B10HM 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes Spinner_localSpin__B10HM {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Alert.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Alert_alert__NYBTp {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 1.4;
+  border: 1px solid transparent;
+}
+
+.Alert_icon__EjIvC {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.Alert_error___eV5C {
+  background: var(--color-danger-surface);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.Alert_success__8lr_o {
+  background: var(--color-accent-surface);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.Alert_info__17vlO {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+/*!******************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/FormField.module.css ***!
+  \******************************************************************************************************************************************************************************************************************************************************************************/
+.FormField_field__6e39G {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.FormField_label__4q0fg {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.FormField_optional__MZhVN {
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
+.FormField_error__hrMWM {
+  font-size: 13px;
+  color: var(--color-danger);
+}
+
+.FormField_hint__y68rO {
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+/*!***********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/auth/OAuthButtons.module.css ***!
+  \***********************************************************************************************************************************************************************************************************************************************************************************/
+.OAuthButtons_root__zhtGU { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.OAuthButtons_select__oYB5A { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; color: var(--color-text); background: var(--color-surface); font: inherit; }
+.OAuthButtons_hint__UO_DC { color: var(--color-text-muted); font-size: 0.85rem; text-align: center; margin: 0; }
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Input.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Input_input__lCd4B {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.Input_input__lCd4B::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.Input_input__lCd4B:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-glow);
+}
+
+.Input_input__lCd4B[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.Input_input__lCd4B[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-border);
+}
+
+.Input_input__lCd4B:disabled {
+  background: var(--color-surface-muted);
+  cursor: not-allowed;
+}
+
+/*!**********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/PasswordInput.module.css ***!
+  \**********************************************************************************************************************************************************************************************************************************************************************************/
+.PasswordInput_wrapper__TV5h0 {
+  position: relative;
+}
+
+.PasswordInput_input__OfjZ6 {
+  padding-right: 48px;
+}
+
+.PasswordInput_toggle__5SR5y {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 48px;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.PasswordInput_toggle__5SR5y:hover {
+  color: var(--color-ink);
+}
+
+.PasswordInput_toggle__5SR5y:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/*!*****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Checkbox.module.css ***!
+  \*****************************************************************************************************************************************************************************************************************************************************************************/
+.Checkbox_wrapper__D39iv {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.Checkbox_input__X_r7n {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--color-accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.Checkbox_label__rqJO0 {
+  cursor: pointer;
+}
+
+.Checkbox_label__rqJO0 a {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.Checkbox_label__rqJO0 a:hover {
+  color: var(--color-accent-hover);
+}
+

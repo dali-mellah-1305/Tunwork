@@ -1,0 +1,533 @@
+/*!**********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/layout/Container.module.css ***!
+  \**********************************************************************************************************************************************************************************************************************************************************************************/
+.Container_container__Demda {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+@media (max-width: 640px) {
+  .Container_container__Demda {
+    padding: 0 20px;
+  }
+}
+
+/*!***************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Select.module.css ***!
+  \***************************************************************************************************************************************************************************************************************************************************************************/
+.Select_select__o060w {
+  width: 100%;
+  height: 48px;
+  padding: 0 40px 0 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  -webkit-appearance: none;
+     -moz-appearance: none;
+          appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2357534a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.Select_select__o060w:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-glow);
+}
+
+.Select_select__o060w[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.Select_select__o060w:disabled {
+  background-color: var(--color-surface-muted);
+  cursor: not-allowed;
+}
+
+/*!*****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Skeleton.module.css ***!
+  \*****************************************************************************************************************************************************************************************************************************************************************************/
+.Skeleton_skeleton__qPv9I {
+  display: inline-block;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-muted) 25%,
+    var(--color-surface-sunken) 37%,
+    var(--color-surface-muted) 63%
+  );
+  background-size: 400% 100%;
+  animation: Skeleton_shimmer__Exx_t 1.4s ease infinite;
+}
+
+.Skeleton_sm__I1Q_A {
+  border-radius: var(--radius-sm);
+}
+
+.Skeleton_md__KNk2_ {
+  border-radius: var(--radius-md);
+}
+
+.Skeleton_lg__evpor {
+  border-radius: var(--radius-lg);
+}
+
+.Skeleton_pill__k_HSS {
+  border-radius: var(--radius-pill);
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Alert.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Alert_alert__NYBTp {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 1.4;
+  border: 1px solid transparent;
+}
+
+.Alert_icon__EjIvC {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.Alert_error___eV5C {
+  background: var(--color-danger-surface);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.Alert_success__8lr_o {
+  background: var(--color-accent-surface);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.Alert_info__17vlO {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+/*!***************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Button.module.css ***!
+  \***************************************************************************************************************************************************************************************************************************************************************************/
+.Button_button__96uC6 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.Button_button__96uC6:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.Button_button__96uC6:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.Button_primary__6_Dls {
+  background: var(--color-accent);
+  color: var(--color-accent-on);
+}
+
+.Button_primary__6_Dls:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.Button_primary__6_Dls:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Button_secondary__uuOdH {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+
+.Button_secondary__uuOdH:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_ghost__gZqlA {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: transparent;
+}
+
+.Button_ghost__gZqlA:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_fullWidth__MEYBG {
+  width: 100%;
+}
+
+.Button_small__pgXYR {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/*!****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Spinner.module.css ***!
+  \****************************************************************************************************************************************************************************************************************************************************************************/
+.Spinner_spinner__lWskE {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  animation: Spinner_localSpin__B10HM 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes Spinner_localSpin__B10HM {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/dashboard/EmptyState.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************************/
+.EmptyState_root__OYM9k {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 64px 24px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-alt);
+}
+
+.EmptyState_title__v5H79 {
+  font-size: 20px;
+}
+
+.EmptyState_description__fgGUS {
+  max-width: 420px;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.EmptyState_action__rnH0r {
+  margin-top: 10px;
+}
+
+/*!**********************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/dashboard/RecommendedJobCard.module.css ***!
+  \**********************************************************************************************************************************************************************************************************************************************************************************************/
+.RecommendedJobCard_card__B1nxT {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.RecommendedJobCard_card__B1nxT:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.RecommendedJobCard_header__ol_SY {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.RecommendedJobCard_headline__L5i2F {
+  min-width: 0;
+}
+
+.RecommendedJobCard_title__SJgST {
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.RecommendedJobCard_company__g8h5B {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.RecommendedJobCard_meta__FxEiJ {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.RecommendedJobCard_skills__jSmMK {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.RecommendedJobCard_skillChip__ZW2YR {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.RecommendedJobCard_skillChipMatched__VzMSo {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.RecommendedJobCard_excerpt__f7y6_ {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.RecommendedJobCard_reasons__iF46x {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.RecommendedJobCard_reasons__iF46x li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.RecommendedJobCard_reasons__iF46x li span[aria-hidden] {
+  color: var(--color-accent-strong);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.RecommendedJobCard_ctas__0odWg {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.RecommendedJobCard_srOnly__KnqLe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.RecommendedJobCard_cta__5Yfvx {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-accent-strong);
+}
+
+.RecommendedJobCard_cta__5Yfvx:hover {
+  color: var(--color-accent-hover);
+}
+
+/*!*******************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/dashboard/MatchScoreBadge.module.css ***!
+  \*******************************************************************************************************************************************************************************************************************************************************************************************/
+.MatchScoreBadge_badge__uViTL {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.MatchScoreBadge_score__oo1Pl {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.MatchScoreBadge_label__3emR6 {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.MatchScoreBadge_excellent__pOrjC {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  border-color: var(--color-accent-border);
+}
+
+.MatchScoreBadge_very-good__GJ1Da {
+  background: var(--color-accent-surface);
+  color: var(--color-accent);
+  border-color: var(--color-accent-border);
+}
+
+.MatchScoreBadge_good__YZX6r {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  border-color: var(--color-border-strong);
+}
+
+.MatchScoreBadge_low__EHzhn {
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+}
+
+/*!*********************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./app/dashboard/(with-sidebar)/jobs/page.module.css ***!
+  \*********************************************************************************************************************************************************************************************************************************************************************************************/
+.page_page__bJDYw {
+  padding: 48px 32px 80px;
+}
+
+.page_header__uUX3a {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.page_title__Dwi47 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.page_subtitle__PszAu {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  max-width: 60ch;
+}
+
+.page_cvPicker__n_1ES {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  min-width: 220px;
+}
+
+.page_filters__lK3FU {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.page_scoreFilter__oBKNy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.page_scoreSlider__CDa0B {
+  accent-color: var(--color-accent);
+  width: 140px;
+}
+
+.page_emptyActions__v5eLJ {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.page_grid__sGTvE {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-gap: 20px;
+  gap: 20px;
+}
+
+.page_skeletonCard__wkf6V {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 640px) {
+  .page_page__bJDYw {
+    padding: 32px 20px 60px;
+  }
+
+  .page_header__uUX3a {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page_cvPicker__n_1ES {
+    min-width: 0;
+  }
+
+  .page_filters__lK3FU {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page_scoreSlider__CDa0B {
+    flex: 1 1;
+  }
+}
+

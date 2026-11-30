@@ -1,0 +1,81 @@
+{
+  "pages": {
+    "/login/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/login/page.css",
+      "static/chunks/app/login/page.js"
+    ],
+    "/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/layout.css",
+      "static/chunks/app/layout.js"
+    ],
+    "/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/page.css",
+      "static/chunks/app/page.js"
+    ],
+    "/register/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/register/page.css",
+      "static/chunks/app/register/page.js"
+    ],
+    "/dashboard/(with-sidebar)/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/(with-sidebar)/page.css",
+      "static/chunks/app/dashboard/(with-sidebar)/page.js"
+    ],
+    "/dashboard/(with-sidebar)/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/(with-sidebar)/layout.css",
+      "static/chunks/app/dashboard/(with-sidebar)/layout.js"
+    ],
+    "/dashboard/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/layout.css",
+      "static/chunks/app/dashboard/layout.js"
+    ],
+    "/dashboard/(with-sidebar)/letters/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/(with-sidebar)/letters/page.css",
+      "static/chunks/app/dashboard/(with-sidebar)/letters/page.js"
+    ],
+    "/dashboard/(with-sidebar)/letters/new/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/(with-sidebar)/letters/new/page.css",
+      "static/chunks/app/dashboard/(with-sidebar)/letters/new/page.js"
+    ],
+    "/cv/import/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/cv/import/page.css",
+      "static/chunks/app/cv/import/page.js"
+    ],
+    "/cv/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/cv/layout.css",
+      "static/chunks/app/cv/layout.js"
+    ],
+    "/dashboard/(with-sidebar)/jobs/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/(with-sidebar)/jobs/page.css",
+      "static/chunks/app/dashboard/(with-sidebar)/jobs/page.js"
+    ],
+    "/_not-found/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/_not-found/page.js"
+    ]
+  }
+}

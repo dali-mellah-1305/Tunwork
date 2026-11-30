@@ -47,6 +47,16 @@ describe("DashboardSidebar - navigation", () => {
     expect(cvLink).not.toHaveAttribute("aria-current");
   });
 
+  it("propose « Lettres de motivation » et le marque actif sur /dashboard/letters/new", () => {
+    currentPathname = "/dashboard/letters/new";
+    renderSidebar();
+
+    const lettersLink = screen.getAllByRole("link").find((link) => link.getAttribute("href") === "/dashboard/letters");
+
+    expect(lettersLink).toHaveTextContent("Lettres de motivation");
+    expect(lettersLink).toHaveAttribute("aria-current", "page");
+  });
+
   it("le lien « Importer mon ancien CV » pointe vers /cv/import", () => {
     renderSidebar();
     const importLinks = screen.getAllByRole("link", { name: /Importer mon ancien CV/ });

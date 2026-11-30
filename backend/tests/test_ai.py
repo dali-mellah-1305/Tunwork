@@ -562,3 +562,63 @@ def test_experience_improve_rejects_oversized_achievement(client, valid_payload,
     payload = {"job_title": "Dev", "company": "Acme", "description": "API", "achievements": ["x" * 501]}
 
     assert client.post("/api/ai/experience/improve", json=payload).status_code == 422
+
+
+# --------------------------------------------------------------------------
+# Mise a l'ecart temporaire d'un modele en panne (cooldown)
+# --------------------------------------------------------------------------
+
+
+def test_server_error_sidelines_the_model_for_the_next_calls(gemini_chain):
+    client = gemini_chain(_ChainClient([_status_error(openai.InternalServerError, 503)]))
+
+    first = ai_service._complete_with_model("system", "user")
+    second = ai_service._complete_with_model("system", "user")
+
+    assert first[1] == _FALLBACK_MODEL and second[1] == _FALLBACK_MODEL
+    # Primaire (503), repli, puis - sans reperdre de temps sur le primaire - repli directement.
+    assert client.calls_by_model == [settings.GEMINI_MODEL, _FALLBACK_MODEL, _FALLBACK_MODEL]
+
+
+def test_sidelined_model_is_tried_again_after_the_cooldown(gemini_chain, monkeypatch):
+    client = gemini_chain(_ChainClient([_status_error(openai.InternalServerError, 503)]))
+    ai_service._complete_with_model("system", "user")
+
+    monkeypatch.setitem(ai_service._model_cooldowns, settings.GEMINI_MODEL, 0.0)  # delai ecoule
+    _content, model = ai_service._complete_with_model("system", "user")
+
+    assert model == settings.GEMINI_MODEL
+    assert client.calls_by_model[-1] == settings.GEMINI_MODEL
+
+
+def test_cooldown_is_disabled_by_zero(gemini_chain, monkeypatch):
+    monkeypatch.setattr(settings, "GEMINI_MODEL_COOLDOWN_SECONDS", 0)
+    client = gemini_chain(_ChainClient([_status_error(openai.InternalServerError, 503)]))
+
+    ai_service._complete_with_model("system", "user")
+    ai_service._complete_with_model("system", "user")
+
+    assert client.calls_by_model == [settings.GEMINI_MODEL, _FALLBACK_MODEL, settings.GEMINI_MODEL]
+
+
+def test_a_rate_limited_key_or_a_token_limit_does_not_sideline_the_model(gemini_chain):
+    client = gemini_chain(_ChainClient([_status_error(openai.RateLimitError, 429)]))
+
+    ai_service._complete_with_model("system", "user")
+    ai_service._complete_with_model("system", "user")
+
+    assert ai_service._model_cooldowns == {}
+    assert client.calls_by_model[-1] == settings.GEMINI_MODEL
+
+
+def test_never_sidelines_every_model_at_once(gemini_chain):
+    client = gemini_chain(
+        _ChainClient([_status_error(openai.InternalServerError, 503), _status_error(openai.InternalServerError, 503)])
+    )
+    with pytest.raises(ai_service.AIServiceUnavailableError):
+        ai_service._complete_with_model("system", "user")
+    assert set(ai_service._model_cooldowns) == {settings.GEMINI_MODEL, _FALLBACK_MODEL}
+
+    content, _model = ai_service._complete_with_model("system", "user")  # tous ecartes : on retente quand meme
+
+    assert content and len(client.calls_by_model) == 3

@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     # Debit maximal des appels IA "texte court" par utilisateur et par minute
     # (aucun essai de generation consomme). 0 desactive la limite.
     AI_TEXT_RATE_LIMIT_PER_MINUTE: int = 20
+    # Lettres de motivation (services/cover_letter_*) : budget de sortie du modele,
+    # effort de raisonnement (vide = defaut du fournisseur) et plafond de lettres
+    # enregistrees par candidat (borne le stockage). 0 desactive le plafond.
+    COVER_LETTER_MAX_TOKENS: int = 2048
+    COVER_LETTER_REASONING_EFFORT: str = "low"
+    COVER_LETTER_MAX_PER_USER: int = 100
     # Cookie httpOnly identifiant l'appareil (PAS une adresse MAC : voir
     # 3_Essaies.md section B - le navigateur/le proxy Next.js ne permettent
     # pas d'obtenir une vraie adresse materielle). ~400 jours, comme le cookie
@@ -134,6 +140,10 @@ class Settings(BaseSettings):
     # les deux ont repondu 200 sur les cles du pool Cavi le 2026-10-02.
     GEMINI_FALLBACK_MODELS: str = "gemini-3.5-flash,gemini-flash-latest"
     GEMINI_TIMEOUT_SECONDS: int = 90
+    # Apres une erreur serveur (5xx) ou une indisponibilite du MODELE, ce modele est ecarte pendant ce delai :
+    # les appels suivants passent directement au modele de repli au lieu de reperdre le temps d'un echec
+    # (observe : 503 apres 11 s, ou jusqu'a 36 s pour une requete triviale, a chaque import). 0 desactive.
+    GEMINI_MODEL_COOLDOWN_SECONDS: int = 60
     # Budget total d'un appel IA, replis compris. Reste sous AI_TIMEOUT_MS du
     # frontend (200 s) : au-dela, le navigateur a abandonne et un nouveau palier
     # ne ferait que consommer des tokens pour rien.
@@ -149,7 +159,9 @@ class Settings(BaseSettings):
     # tokens de reflexion s'imputent sur max_tokens et la reponse JSON d'un CV de
     # 2 pages etait tronquee (finish_reason=length) apres ~50 s ; "low" la rend
     # complete en quelques secondes.
-    GEMINI_PARSE_REASONING_EFFORT: str = "low"
+    # "none" : mesure sur un CV de quelques lignes, "low" met 47 a 89 s (le modele "reflechit") contre 8 a 20 s avec
+    # "none", pour une extraction equivalente ; au-dela de GEMINI_PARSE_TIMEOUT_SECONDS l'import echouait.
+    GEMINI_PARSE_REASONING_EFFORT: str = "none"
     # Delai d'un appel de structuration de CV : sous GEMINI_TIMEOUT_SECONDS pour
     # qu'un modele bloque laisse le temps d'en essayer un autre dans le budget
     # de l'import (reponses reussies mesurees : 10 a 41 s).

@@ -1,0 +1,653 @@
+/*!**********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/layout/Container.module.css ***!
+  \**********************************************************************************************************************************************************************************************************************************************************************************/
+.Container_container__Demda {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+@media (max-width: 640px) {
+  .Container_container__Demda {
+    padding: 0 20px;
+  }
+}
+
+/*!***************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Button.module.css ***!
+  \***************************************************************************************************************************************************************************************************************************************************************************/
+.Button_button__96uC6 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.Button_button__96uC6:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.Button_button__96uC6:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.Button_primary__6_Dls {
+  background: var(--color-accent);
+  color: var(--color-accent-on);
+}
+
+.Button_primary__6_Dls:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.Button_primary__6_Dls:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Button_secondary__uuOdH {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+
+.Button_secondary__uuOdH:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_ghost__gZqlA {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: transparent;
+}
+
+.Button_ghost__gZqlA:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_fullWidth__MEYBG {
+  width: 100%;
+}
+
+.Button_small__pgXYR {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/*!****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Spinner.module.css ***!
+  \****************************************************************************************************************************************************************************************************************************************************************************/
+.Spinner_spinner__lWskE {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  animation: Spinner_localSpin__B10HM 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes Spinner_localSpin__B10HM {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Input.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Input_input__lCd4B {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.Input_input__lCd4B::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.Input_input__lCd4B:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-glow);
+}
+
+.Input_input__lCd4B[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.Input_input__lCd4B[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-border);
+}
+
+.Input_input__lCd4B:disabled {
+  background: var(--color-surface-muted);
+  cursor: not-allowed;
+}
+
+/*!******************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/FormField.module.css ***!
+  \******************************************************************************************************************************************************************************************************************************************************************************/
+.FormField_field__6e39G {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.FormField_label__4q0fg {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.FormField_optional__MZhVN {
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
+.FormField_error__hrMWM {
+  font-size: 13px;
+  color: var(--color-danger);
+}
+
+.FormField_hint__y68rO {
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Modal.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Modal_backdrop__cHrhx {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 27, 23, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1100;
+  animation: Modal_fadeUp__CpMP4 0.15s ease;
+}
+
+.Modal_dialog__4_T5_ {
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+
+.Modal_dialog__4_T5_.Modal_lg__eULZO {
+  max-width: 720px;
+}
+
+/* Largeur d'une page A4 (210mm ~ 794px) plus les marges de la scene : un
+   apercu de CV y tient a 100% sans etre reduit d'office. */
+.Modal_dialog__4_T5_.Modal_xl__seAcz {
+  max-width: 900px;
+}
+
+.Modal_header__vbr_B {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.Modal_title__SEF__ {
+  font-size: 18px;
+}
+
+.Modal_close__uWCX2 {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-subtle);
+  font-size: 15px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  line-height: 1;
+}
+
+.Modal_close__uWCX2:hover {
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+}
+
+.Modal_close__uWCX2:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Modal_body__X8P8o {
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.Modal_footer__eBdD3 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .Modal_backdrop__cHrhx {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .Modal_dialog__4_T5_ {
+    max-width: none;
+    max-height: 92vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
+/*!*****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Skeleton.module.css ***!
+  \*****************************************************************************************************************************************************************************************************************************************************************************/
+.Skeleton_skeleton__qPv9I {
+  display: inline-block;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-muted) 25%,
+    var(--color-surface-sunken) 37%,
+    var(--color-surface-muted) 63%
+  );
+  background-size: 400% 100%;
+  animation: Skeleton_shimmer__Exx_t 1.4s ease infinite;
+}
+
+.Skeleton_sm__I1Q_A {
+  border-radius: var(--radius-sm);
+}
+
+.Skeleton_md__KNk2_ {
+  border-radius: var(--radius-md);
+}
+
+.Skeleton_lg__evpor {
+  border-radius: var(--radius-lg);
+}
+
+.Skeleton_pill__k_HSS {
+  border-radius: var(--radius-pill);
+}
+
+/*!*************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Menu.module.css ***!
+  \*************************************************************************************************************************************************************************************************************************************************************************/
+.Menu_root__blYcV {
+  position: relative;
+  display: inline-block;
+}
+
+.Menu_trigger__mEMa3 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+.Menu_trigger__mEMa3:hover {
+  background: var(--color-surface-muted);
+}
+
+.Menu_trigger__mEMa3:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Menu_popover__fXgvg {
+  position: absolute;
+  top: calc(100% + 6px);
+  min-width: 180px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  z-index: 50;
+  animation: Menu_fadeUp__gNOw0 0.12s ease;
+}
+
+.Menu_right__lphVy {
+  right: 0;
+}
+
+.Menu_left__mq0WM {
+  left: 0;
+}
+
+.Menu_item__yVM1K {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.Menu_item__yVM1K:hover {
+  background: var(--color-surface-muted);
+}
+
+.Menu_item__yVM1K:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: -2px;
+}
+
+.Menu_danger__ZFfOH {
+  color: var(--color-danger);
+}
+
+/*!**********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/dashboard/CvCard.module.css ***!
+  \**********************************************************************************************************************************************************************************************************************************************************************************/
+.CvCard_card__juwFz {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.CvCard_card__juwFz:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.CvCard_header__79aQd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.CvCard_status__fG9Bz {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+
+.CvCard_completed__ecMOM {
+  background: var(--color-accent-surface);
+  color: var(--color-accent-strong);
+}
+
+.CvCard_titleLink__dDiJp {
+  display: block;
+}
+
+.CvCard_title__LqTil {
+  font-size: 18px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.CvCard_titleLink__dDiJp:hover .CvCard_title__LqTil {
+  color: var(--color-accent-strong);
+}
+
+.CvCard_progress__2TUtk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.CvCard_progressTrack__yKMKJ {
+  flex: 1 1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.CvCard_progressFill__moZas {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: var(--radius-pill);
+  transition: width 0.2s ease;
+}
+
+.CvCard_progressLabel__02CRI {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--color-text-subtle);
+}
+
+.CvCard_updatedAt__FwoOQ {
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.CvCard_openLink__agnWQ {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-accent-strong);
+}
+
+.CvCard_openLink__agnWQ:hover {
+  color: var(--color-accent-hover);
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/dashboard/EmptyState.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************************/
+.EmptyState_root__OYM9k {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 64px 24px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-alt);
+}
+
+.EmptyState_title__v5H79 {
+  font-size: 20px;
+}
+
+.EmptyState_description__fgGUS {
+  max-width: 420px;
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.EmptyState_action__rnH0r {
+  margin-top: 10px;
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Toast.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Toast_viewport__qOql3 {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: calc(100vw - 40px);
+  width: 360px;
+}
+
+.Toast_toast__ETwJm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: Toast_fadeUp__NAalb 0.2s ease;
+}
+
+.Toast_icon__s4CQi {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.Toast_message__VmdVc {
+  flex: 1 1;
+}
+
+.Toast_dismiss__Eg61e {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-subtle);
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.Toast_dismiss__Eg61e:hover {
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+}
+
+.Toast_dismiss__Eg61e:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Toast_error__kPWot {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.Toast_success__uL6zu {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.Toast_info__NtuCN {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 640px) {
+  .Toast_viewport__qOql3 {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}
+
+/*!****************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./app/dashboard/(with-sidebar)/page.module.css ***!
+  \****************************************************************************************************************************************************************************************************************************************************************************************/
+.page_page__Rt_eL {
+  padding: 48px 32px 80px;
+}
+
+.page_header__sGUR3 {
+  margin-bottom: 32px;
+}
+
+.page_title__0tg_Q {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.page_subtitle__ihzhN {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.page_grid__Tzo5G {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-gap: 20px;
+  gap: 20px;
+}
+
+.page_skeletonCard__Orj29 {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.page_dangerButton__qKNBX {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.page_dangerButton__qKNBX:hover:not(:disabled) {
+  background: var(--color-danger);
+  opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+  .page_page__Rt_eL {
+    padding: 32px 20px 60px;
+  }
+}
+

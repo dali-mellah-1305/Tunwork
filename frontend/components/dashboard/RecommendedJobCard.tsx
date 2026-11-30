@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { RecommendedJob } from "@/types/jobs";
+import { newLetterHref } from "@/utils/coverLetter";
 import styles from "./RecommendedJobCard.module.css";
 import { MatchScoreBadge } from "./MatchScoreBadge";
 
@@ -11,9 +13,11 @@ function formatDate(value?: string | null): string | null {
 
 interface RecommendedJobCardProps {
   job: RecommendedJob;
+  /** CV selectionne sur la page : propose par defaut pour la lettre de motivation. */
+  cvId?: number;
 }
 
-export function RecommendedJobCard({ job }: RecommendedJobCardProps) {
+export function RecommendedJobCard({ job, cvId }: RecommendedJobCardProps) {
   const publishedAt = formatDate(job.publication_date);
   const visibleSkills = job.required_skills.slice(0, 6);
   const extraSkillsCount = job.required_skills.length - visibleSkills.length;
@@ -64,9 +68,27 @@ export function RecommendedJobCard({ job }: RecommendedJobCardProps) {
         </ul>
       ) : null}
 
-      <a href={job.job_url} target="_blank" rel="noopener noreferrer" className={styles.cta}>
-        Voir l&rsquo;offre →
-      </a>
+      <div className={styles.ctas}>
+        <a href={job.job_url} target="_blank" rel="noopener noreferrer" className={styles.cta}>
+          Voir l&rsquo;offre →
+        </a>
+        {job.job_url ? (
+          <Link
+            href={newLetterHref({
+              jobUrl: job.job_url,
+              title: job.job_title,
+              company: job.company,
+              location: job.location ?? undefined,
+              contract: job.contract_type ?? undefined,
+              cvId,
+            })}
+            className={styles.cta}
+          >
+            Lettre de motivation IA
+            <span className={styles.srOnly}> pour {job.job_title}</span>
+          </Link>
+        ) : null}
+      </div>
     </article>
   );
 }

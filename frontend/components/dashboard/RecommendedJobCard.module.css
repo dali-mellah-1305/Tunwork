@@ -99,9 +99,24 @@
   flex-shrink: 0;
 }
 
-.cta {
+.ctas {
   margin-top: auto;
   padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cta {
   font-size: 14px;
   font-weight: 700;
   color: var(--color-accent-strong);

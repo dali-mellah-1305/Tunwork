@@ -180,7 +180,7 @@ export default function RecommendedJobsPage() {
           ) : (
             <div className={styles.grid}>
               {filteredJobs.map((job) => (
-                <RecommendedJobCard key={`${job.job_url || job.job_title}-${job.company}`} job={job} />
+                <RecommendedJobCard key={`${job.job_url || job.job_title}-${job.company}`} job={job} cvId={selectedCvId ?? undefined} />
               ))}
             </div>
           )}

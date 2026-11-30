@@ -7,9 +7,11 @@ import { useParams } from "next/navigation";
 import { Container } from "@/components/layout/Container";
 import { Alert } from "@/components/ui/Alert";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useAuth } from "@/hooks/useAuth";
 import { jobOffersService } from "@/services/jobOffers";
 import { ApiError } from "@/types";
 import type { JobOfferPublic } from "@/types/jobOffer";
+import { letterLoginHref, newLetterHref } from "@/utils/coverLetter";
 import { genericErrorMessage } from "@/utils/errorMessage";
 import styles from "./page.module.css";
 
@@ -119,6 +121,7 @@ function JobDetailSkeleton() {
 export default function JobDetailPage() {
   const params = useParams<{ id: string }>();
   const offerId = Number(params.id);
+  const { isAuthenticated } = useAuth();
 
   const [job, setJob] = useState<JobOfferPublic | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -216,6 +219,16 @@ export default function JobDetailPage() {
     </a>
   );
 
+  // Visiteur non connecte : connexion d'abord, puis retour au generateur (voir `letterReturn`, page de connexion).
+  const letterCta = (
+    <Link
+      href={letterLoginHref(newLetterHref({ jobId: job.id }), isAuthenticated)}
+      className={[styles.cta, styles.ctaSecondary].join(" ")}
+    >
+      Générer une lettre de motivation avec l&rsquo;IA
+    </Link>
+  );
+
   return (
     <div className={styles.page}>
       <Container>
@@ -255,6 +268,7 @@ export default function JobDetailPage() {
 
               <div className={styles.heroActions}>
                 {cta}
+                {letterCta}
                 <p className={styles.source}>
                   Source&nbsp;: <span className={styles.sourceName}>{job.source}</span>
                 </p>

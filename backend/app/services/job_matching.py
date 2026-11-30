@@ -158,6 +158,16 @@ def get_indexed_jobs() -> Tuple[List[JobRecord], Dict[str, float]]:
         return jobs, idf
 
 
+def find_job_record(job_url: str) -> Optional[JobRecord]:
+    """Offre du corpus dont l'URL est exactement `job_url` (celle renvoyee par les recommandations), ou None."""
+    try:
+        jobs, _idf = get_indexed_jobs()
+    except JobDataUnavailableError:
+        return None
+    wanted = job_url.strip()
+    return next((job for job in jobs if job.job_url == wanted), None)
+
+
 # ---------------------------------------------------------------------------
 # Similarite semantique : TF-IDF + cosinus, pure Python (corpus trop petit
 # pour justifier numpy/scikit-learn, et surtout des embeddings/torch : voir

@@ -22,6 +22,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pymongo.database import Database
 
+from app.api.ai_errors import ai_unavailable as _unavailable, quota_exceeded as _quota_exceeded
 from app.api.deps import get_current_user
 from app.api.device import get_device_hash
 from app.database import get_db
@@ -71,36 +72,6 @@ def _get_owned_cv(db: Database, cv_id: int, current_user: User):
         return cv_service.get_cv_or_404(db, cv_id, current_user.id)
     except cv_service.CvNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CV introuvable.")
-
-
-def _unavailable() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="Le service IA est momentanément indisponible.",
-    )
-
-
-def _quota_exceeded(state: ai_quota_service.QuotaState) -> HTTPException:
-    """429 : quota profil et/ou appareil epuise. Compose AVANT tout appel IA (3_Essaies.md section G)."""
-    quota = QuotaRead.from_state(state)
-    headers = None
-    if quota.next_available_at is not None:
-        # Heure locale du serveur : aucune notion de fuseau utilisateur n'existe
-        # ailleurs dans ce projet (deploiement mono-fuseau) - voir 3_Essaies.md.
-        local_time = quota.next_available_at.astimezone().strftime("%H:%M")
-        message = (
-            "Limite de génération atteinte. Votre prochaine génération sera "
-            "disponible à partir de {0}.".format(local_time)
-        )
-        retry_after = max(1, int((quota.next_available_at - datetime.now(timezone.utc)).total_seconds()))
-        headers = {"Retry-After": str(retry_after)}
-    else:
-        message = "Limite de génération atteinte. Réessayez dans quelques instants."
-    return HTTPException(
-        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail={"message": message, "reason": "RATE_LIMIT_REACHED", "quota": quota.model_dump(mode="json")},
-        headers=headers,
-    )
 
 
 def _checked_to_read(item: cv_proposal_service.CheckedProposal) -> ProposalCheckRead:

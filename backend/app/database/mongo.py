@@ -109,6 +109,9 @@ def _ensure_indexes(db: Database) -> None:
     # champs : un index compose n'apporterait rien ici.
     db.ai_usage.create_index([("created_at", -1)])
 
+    # Lettres de motivation : liste d'un candidat, plus recentes d'abord (services/cover_letter_service.py).
+    db.cover_letters.create_index([("user_id", 1), ("updated_at", -1)])
+
     # Quota de generations IA (3 / 24h glissantes, voir 3_Essaies.md) : un
     # document par essai reserve. Deux index de lecture (fenetre glissante par
     # profil, puis par appareil) et un index d'idempotence - c'est lui qui

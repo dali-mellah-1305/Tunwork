@@ -1,0 +1,580 @@
+/*!**********************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/layout/Container.module.css ***!
+  \**********************************************************************************************************************************************************************************************************************************************************************************/
+.Container_container__Demda {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+@media (max-width: 640px) {
+  .Container_container__Demda {
+    padding: 0 20px;
+  }
+}
+
+/*!***************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Button.module.css ***!
+  \***************************************************************************************************************************************************************************************************************************************************************************/
+.Button_button__96uC6 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.Button_button__96uC6:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.Button_button__96uC6:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.Button_primary__6_Dls {
+  background: var(--color-accent);
+  color: var(--color-accent-on);
+}
+
+.Button_primary__6_Dls:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.Button_primary__6_Dls:focus-visible {
+  outline: 3px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Button_secondary__uuOdH {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+
+.Button_secondary__uuOdH:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_ghost__gZqlA {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: transparent;
+}
+
+.Button_ghost__gZqlA:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.Button_fullWidth__MEYBG {
+  width: 100%;
+}
+
+.Button_small__pgXYR {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/*!****************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Spinner.module.css ***!
+  \****************************************************************************************************************************************************************************************************************************************************************************/
+.Spinner_spinner__lWskE {
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  animation: Spinner_localSpin__B10HM 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes Spinner_localSpin__B10HM {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*!******************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/cv-import/ImportDropzone.module.css ***!
+  \******************************************************************************************************************************************************************************************************************************************************************************************/
+.ImportDropzone_wrapper__ccuPW {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ImportDropzone_dropzone__0a_Lq {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 56px 24px;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-alt);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ImportDropzone_dropzone__0a_Lq:hover,
+.ImportDropzone_dropzone__0a_Lq:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-accent-surface);
+  outline: none;
+}
+
+.ImportDropzone_active__ua6hF {
+  border-color: var(--color-accent);
+  background: var(--color-accent-surface);
+}
+
+.ImportDropzone_icon__81lRK {
+  font-size: 40px;
+}
+
+.ImportDropzone_text__o6JwB {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.ImportDropzone_hiddenInput__XunrA {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.ImportDropzone_hint__TS9u3 {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--color-text-subtle);
+}
+
+/* Certains messages sont longs et explicatifs (ex. PDF scanne sans couche de
+   texte) : un bloc aligne a gauche reste lisible la ou du texte rouge centre
+   sur plusieurs lignes ne l'est pas. */
+.ImportDropzone_error__8hVxF {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-danger-border);
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.ImportDropzone_errorIcon__657T3 {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Alert.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Alert_alert__NYBTp {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 1.4;
+  border: 1px solid transparent;
+}
+
+.Alert_icon__EjIvC {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.Alert_error___eV5C {
+  background: var(--color-danger-surface);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.Alert_success__8lr_o {
+  background: var(--color-accent-surface);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.Alert_info__17vlO {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/ui/Toast.module.css ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+.Toast_viewport__qOql3 {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: calc(100vw - 40px);
+  width: 360px;
+}
+
+.Toast_toast__ETwJm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: Toast_fadeUp__NAalb 0.2s ease;
+}
+
+.Toast_icon__s4CQi {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.Toast_message__VmdVc {
+  flex: 1 1;
+}
+
+.Toast_dismiss__Eg61e {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-subtle);
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.Toast_dismiss__Eg61e:hover {
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+}
+
+.Toast_dismiss__Eg61e:focus-visible {
+  outline: 2px solid var(--color-accent-glow);
+  outline-offset: 2px;
+}
+
+.Toast_error__kPWot {
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.Toast_success__uL6zu {
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.Toast_info__NtuCN {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 640px) {
+  .Toast_viewport__qOql3 {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}
+
+/*!*****************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./components/cv-import/ImportSummary.module.css ***!
+  \*****************************************************************************************************************************************************************************************************************************************************************************************/
+.ImportSummary_root__ocjq3 {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ImportSummary_summaryCard__OiNMO {
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-alt);
+}
+
+.ImportSummary_photoBlock__9N4yR {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-alt);
+}
+
+.ImportSummary_photo__cVW9_ {
+  width: 96px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+
+.ImportSummary_photoChoice__m_kRv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ImportSummary_name__5d4fF {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.ImportSummary_headline__hrpTo {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-accent-strong);
+  margin-top: 2px;
+}
+
+.ImportSummary_target__PAfUK {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.ImportSummary_objective__DLHXz {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.ImportSummary_contactList___gjnC {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.ImportSummary_countList__zCz5Z {
+  margin: 16px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.ImportSummary_detectedGrid__a2Pw4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 14px;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.ImportSummary_detectedGroup__HklGm {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.ImportSummary_detectedGroup__HklGm h3 {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.ImportSummary_detectedGroup__HklGm ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ImportSummary_evidencePanel__PxZM0 {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+}
+
+.ImportSummary_evidencePanel__PxZM0 summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ImportSummary_evidenceIntro__OEFqS {
+  margin: 10px 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.ImportSummary_evidenceList__cB5MQ {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.ImportSummary_evidenceItem__wgEft {
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.ImportSummary_lowConfidence__oIwzE {
+  border-color: var(--color-warning, #b7791f);
+  background: color-mix(in srgb, var(--color-warning, #b7791f) 7%, var(--color-surface));
+}
+
+.ImportSummary_evidenceItem__wgEft code {
+  color: var(--color-accent-strong);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.ImportSummary_evidenceItem__wgEft p {
+  margin: 5px 0;
+  color: var(--color-text);
+  font-size: 12px;
+  white-space: pre-line;
+}
+
+.ImportSummary_evidenceItem__wgEft span {
+  color: var(--color-text-subtle);
+  font-size: 11px;
+}
+
+.ImportSummary_warningList__VDE44 {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  list-style: disc;
+  padding-left: 30px;
+}
+
+.ImportSummary_rawTextBlock__LYoxP {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ImportSummary_rawTextLabel__GTKQR {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.ImportSummary_rawText__OHll4 {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ImportSummary_actions__bMxcK {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .ImportSummary_detectedGrid__a2Pw4 {
+    grid-template-columns: 1fr;
+  }
+
+  .ImportSummary_actions__bMxcK {
+    flex-direction: column-reverse;
+  }
+}
+
+/*!*************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./app/cv/import/page.module.css ***!
+  \*************************************************************************************************************************************************************************************************************************************************************************/
+.page_page__xkMct {
+  max-width: 720px;
+  padding: 56px 32px 80px;
+}
+
+.page_header__6VrS_ {
+  margin-bottom: 32px;
+}
+
+.page_title__EQZgN {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.page_description__V9Z8n {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+
+.page_privacy__hWWpl {
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+@media (max-width: 640px) {
+  .page_page__xkMct {
+    padding: 32px 20px 60px;
+  }
+}
+
