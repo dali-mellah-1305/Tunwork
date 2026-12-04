@@ -459,12 +459,6 @@ MongoDB n'est pas géré par ce script : le démarrer avant.
 
 ### Points d'entrée
 
-| URL | Contenu |
-|---|---|
-| http://localhost:3000 | Application |
-| http://127.0.0.1:8000/api/docs | Documentation OpenAPI interactive |
-| http://127.0.0.1:8000/api/health | Sonde de santé |
-| http://127.0.0.1:8080 | Runtime OCR |
 
 ---
 
